@@ -1,11 +1,11 @@
 #!/bin/bash
 # steamac: graphics path for Proton games before Steam starts (ExecStartPre of steam.service: Steam is not running,
 # it rewrites config.vdf only when it exits). Kernel command line steamac.gfx=dxmt|vulkan, the launcher's Settings >
-# Advanced Allow DXMT.
+# Advanced Allow DXMT (DXMT is the default; steamac.gfx=vulkan turns it off).
 #   dxmt    steam-dxmt-tool builds the thin DXMT compatibility tools (symlinks into a stock Proton plus DXMT's
-#           files, no stock file written) whose payload the layer carries, then steam-compat-default maps the games
-#           whose profile selects DXMT to the best available one.
-#   vulkan  (or no steamac.gfx=, or no DXMT files) steam-compat-default removes its mappings.
+#           files, no stock file written) whose payload the layer carries, then steam-compat-default maps every
+#           installed Windows game to the best available one unless its profile selects Vulkan or GPTK.
+#   vulkan  (steamac.gfx=vulkan, or no DXMT files) steam-compat-default removes its mappings.
 # Both: layers before the thin tools swapped DXMT into x86-64 Protons in place (DXVK's d3d11, dxgi, d3d10core, and
 # vkd3d-proton's d3d12, kept in $STATE/orig; winemetal next to Wine's builtins and in the prefix template; a
 # winemetal.dll placeholder in prefixes). That is undone here: Proton's own files go back byte for byte (from the
@@ -25,9 +25,9 @@ DLLS="dxvk/d3d11 dxvk/dxgi dxvk/d3d10core vkd3d-proton/d3d12"
 MARK=.steamac-dxmt
 log() { echo "steam-gfx-path: $*" >&2; }
 
-mode=vulkan
+mode=dxmt
 cmdline=$(cat "$CMDLINE" 2>/dev/null)
-[[ $cmdline =~ (^|[[:space:]])steamac\.gfx=dxmt($|[[:space:]]) ]] && mode=dxmt
+[[ $cmdline =~ (^|[[:space:]])steamac\.gfx=vulkan($|[[:space:]]) ]] && mode=vulkan
 if [[ $mode == dxmt && ! -f $PAYLOAD/x86_64-unix/winemetal.so && ! -f $PAYLOAD/aarch64-unix/winemetal.so ]]; then
     log "no DXMT files in $PAYLOAD; using Vulkan"; mode=vulkan
 fi

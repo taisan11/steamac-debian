@@ -135,7 +135,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
             case .controller: return String(localized: "Controller")
             case .sound: return String(localized: "Sound")
             case .streaming: return String(localized: "Streaming")
-            case .games: return String(localized: "Games", comment: "Settings tab: game statistics")
+            case .games: return String(localized: "Games", comment: "Settings tab: per-game profiles")
             case .shaders: return String(localized: "Shaders", comment: "Settings tab: shader compilation and cache")
             case .advanced: return String(localized: "Advanced")
             }
@@ -149,7 +149,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
             case .controller: return "gamecontroller"
             case .sound: return "speaker.wave.2"
             case .streaming: return "antenna.radiowaves.left.and.right"
-            case .games: return "chart.bar.xaxis"
+            case .games: return "gamecontroller"
             case .shaders: return "square.stack.3d.up"
             case .advanced: return "slider.horizontal.3"
             }
@@ -279,7 +279,7 @@ private struct SettingsTabRoot: View {
                 case .controller: ControllerTab()
                 case .sound: SoundTab()
                 case .streaming: StreamingTab()
-                case .games: GamesTab()
+                case .games: ProfilesTab()
                 case .shaders: ShadersTab()
                 case .advanced: AdvancedTab()
                 }
@@ -529,11 +529,6 @@ private struct GeneralTab: View {
                     Label2(title: "Use the Mac's time zone and clock format",
                            detail: String(localized: "SteamOS gets the Mac's time zone and 12/24-hour format at every start, until you change each in SteamOS or Steam."),
                            now: false, key: .followMacTime)
-                }
-                Toggle(isOn: $settings.followMacKeyboard) {
-                    Label2(title: "Use the Mac's keyboard layouts in Desktop Mode",
-                           detail: String(localized: "Desktop Mode follows the Mac's keyboard layouts (Fn/Globe, Control-Space) until you change the layouts in SteamOS. The first sync replaces existing layouts; later user edits win."),
-                           now: true, key: .followMacKeyboard)
                 }
             }
             Section {

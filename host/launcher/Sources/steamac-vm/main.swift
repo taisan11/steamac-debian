@@ -376,7 +376,6 @@ do {
         RollingLog.console.append(BootProgress.stripANSI(line))
         progress.consoleLine(line)
         CrashReporting.consoleLine(line)
-        GameSessionTracker.consoleLine(line)
     }
     let progressPort = try ProgressPort()
     progress.onShrink = { ok, reason in
@@ -572,20 +571,15 @@ do {
     let gamePause = GamePause(settings: settings, progress: progress) { progressPort.send($0) }
     gamePause.onChange = { stall.paused = $0; compiles.gamePaused = $0 }
     // Game statistics (Settings > Games): one report per game run, frames counted while it has focus.
-    let gameStats = GameSessionTracker(options: options, progress: progress) { [weak wc] in wc?.window }
-    DebugControl.gameStats = gameStats
+    let gameStats = GameSessionTracker(options: options, progress: progress)
     gamePause.onConfirmedChange = { [weak wc] in wc?.gamePaused($0); gameStats.gamePaused($0) }
     // Settings > General "Share clipboard with SteamOS" (fx.clipboard).
     let clipboard = clipboardPort.map { ClipboardSync(port: $0, settings: settings) }
-    // Settings > General "Use the Mac's keyboard layouts in Desktop Mode" (fx.progress).
-    let keyboardLayouts = KeyboardLayoutSync(settings: settings) { progressPort.send($0) }
-    let focusBeforeKeyboard = progress.onFocus
+    let focusBeforeGamepad = progress.onFocus
     progress.onFocus = { f in
-        focusBeforeKeyboard?(f)
-        keyboardLayouts.focused(f)
+        focusBeforeGamepad?(f)
         gamepad?.setGuestFocus(f)
     }
-    keyboardLayouts.start()
     let streamCapture = StreamCapture(presenter: presenter, renderer: renderer, view: wc.view)
     let streamInput = StreamInput(inputs: inputs!, gamepads: gamepad)
     let streamDisplay = StreamDisplayControl(begin: { [weak wc] width, height in
@@ -659,12 +653,12 @@ do {
     // contexts go away; LineScanner.isTeardown), so nothing is reported by itself: after a game
     // the player saw closes after a short session or under memory pressure
     // (GameSessionTracker.offersReportAfterExit), a notice offers Report… with this session's logs.
-    gameStats.onGameEnd = { id, title, report, how in
-        guard how == .exit, report.launched,
-              GameSessionTracker.offersReportAfterExit(playS: report.playS,
+    gameStats.onGameEnd = { id, title, playS, launched, how in
+        guard how == .exit, launched,
+              GameSessionTracker.offersReportAfterExit(playS: playS,
                                                        hostPressure: CrashReporting.HostMemory.current().pressure)
         else { return }
-        let minutes = max(1, (report.playS + 30) / 60)
+        let minutes = max(1, (playS + 30) / 60)
         wc.noticeView.show(symbol: "questionmark.circle.fill", tint: 0x66c0f4,
                            title: String(localized: "\(title) closed"),
                            detail: String(localized: "Did it close by itself? Report it with the logs of this session."),
@@ -724,7 +718,7 @@ do {
     }
     console.start()
     vm.start()
-    withExtendedLifetime((presenter, gamepad, progressPort, keyboardLayouts, supervisorWatch, perfSubscription, gamePause, suspender, clipboard,
+    withExtendedLifetime((presenter, gamepad, progressPort, supervisorWatch, perfSubscription, gamePause, suspender, clipboard,
                           gameStats, streamCapture, streamInput, streamHost, streamPrompt, streamSubscription, streamStatusSubscription)) {
         app.run()
     }

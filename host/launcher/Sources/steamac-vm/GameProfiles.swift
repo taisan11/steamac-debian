@@ -49,12 +49,16 @@ struct GameProfile: Codable, Equatable {
     }
 
     var summary: String {
-        let graphics = gfx == "dxmt" ? "DXMT" : "Vulkan"
-        let driverName = driver.flatMap(LauncherSettings.VulkanDriver.init(rawValue:))?.name
-        return ([graphics] + (driverName.map { [$0] } ?? []) + (env.isEmpty ? [] : [env])).joined(separator: " · ")
+        let graphics: String
+        switch gfx {
+        case "vulkan": graphics = "Vulkan"
+        case "gptk": graphics = "GPTK (D3DMetal)"
+        default: graphics = "DXMT"
+        }
+        return ([graphics] + (env.isEmpty ? [] : [env])).joined(separator: " · ")
     }
 
-    static let securityText = String(localized: "Games use DXMT only when their profile selects it. Their D3D11 and D3D10 draw through DXMT directly with the Mac's Metal using native ARM64EC Proton when installed, or Proton 10.0 (x86-64) otherwise; games with Default graphics stay on Vulkan. DXMT has compatibility gaps, including no D3D11 stream output. Allowing DXMT takes effect on the next VM start. Security risk: while on, programs in SteamOS can run code on the Mac with your user's rights. The executor runs inside the VM process and trusts the guest; a fault can stop the VM.")
+    static let securityText = String(localized: "Windows games use DXMT by default: their D3D11 and D3D10 draw through DXMT directly with the Mac's Metal using native ARM64EC Proton when installed, or Proton 10.0 (x86-64) otherwise. Choose Vulkan per game when DXMT does not work for it. DXMT has compatibility gaps, including no D3D11 stream output. Security risk: programs in the guest can run code on the Mac with your user's rights. The executor runs inside the VM process and trusts the guest; a fault can stop the VM.")
     static func selfCheck() -> [String] {
         var failures: [String] = []
         if sanitizedEnv("DXVK_A=1 PROTON_B=2 DXVK_A=3 BAD=secret WINE_X=$(id)") != "DXVK_A=3 PROTON_B=2" { failures.append("profiles: env canonicalization") }
@@ -62,8 +66,6 @@ struct GameProfile: Codable, Equatable {
             if validEnv(value) { failures.append("profiles: accepted invalid env") }
         }
         if !validEnv("VKD3D_CONFIG=dxr;dxr11 MTL_HUD_ENABLED=1") || !validEnv("") { failures.append("profiles: valid env rejected") }
-        let data = Data(#"{"recommended":{"driver":"moltenvk","gfx":"vulkan","env":null,"installs":2,"sessions":3,"ratings":{"well":2,"issues":0,"unplayable":0,"no_start":0},"fps_avg_median":29,"launch_rate":1}}"#.utf8)
-        if (try? JSONDecoder().decode(GameRecommendation.Response.self, from: data).recommended?.profile) != GameProfile(gfx: "vulkan", driver: "moltenvk") { failures.append("profiles: recommendation decoding") }
         let progress = BootProgress()
         var event: GuestGameEvent?
         progress.onGameEvent = { event = $0 }
@@ -78,51 +80,6 @@ struct GameProfile: Codable, Equatable {
     }
 }
 
-struct GameRecommendation: Decodable {
-    let driver: String
-    let gfx: String
-    let env: String?
-    var profile: GameProfile { GameProfile(gfx: gfx, driver: driver, env: GameProfile.sanitizedEnv(env ?? "")) }
-    var usable: Bool {
-        guard let choice = LauncherSettings.VulkanDriver(rawValue: driver) else { return false }
-        return ["dxmt", "vulkan"].contains(gfx) && choice.unavailableReason == nil
-    }
-    struct Response: Decodable { let recommended: GameRecommendation? }
-}
-
-/// Lifetime is one Games tab opening. A lookup sends the appid and this Mac's limits to the
-/// statistics service, so it runs only when the player asks for it (Get Recommendation), never
-/// on its own; a failed lookup can be asked for again.
-final class GameRecommendations: ObservableObject {
-    enum State { case loading, unavailable, found(GameRecommendation) }
-    @Published private(set) var rows: [Int: State] = [:]
-    private var generation = UUID()
-    func reset() { generation = UUID(); rows = [:] }
-    func fetch(_ appid: Int) {
-        if case .loading = rows[appid] { return }
-        guard let base = ProcessInfo.processInfo.environment[GameStatsStore.urlEnv].flatMap(URL.init(string:))
-                ?? (Bundle.main.object(forInfoDictionaryKey: "SteamacGameStatsURL") as? String).flatMap(URL.init(string:)),
-              var c = URLComponents(url: base.appendingPathComponent("v1/games/\(appid)"), resolvingAgainstBaseURL: false) else {
-            rows[appid] = .unavailable; return
-        }
-        let mac = GameStatsMac.current
-        c.queryItems = [URLQueryItem(name: "max_ram_gb", value: String(mac.ramGB))]
-            + (mac.gpuCores.map { [URLQueryItem(name: "max_gpu_cores", value: String($0))] } ?? [])
-            + (mac.pcores.map { [URLQueryItem(name: "max_pcores", value: String($0))] } ?? [])
-        guard let url = c.url else { rows[appid] = .unavailable; return }
-        rows[appid] = .loading
-        let generation = generation
-        URLSession.shared.dataTask(with: url) { [weak self] data, response, _ in
-            let result = data.flatMap { try? JSONDecoder().decode(GameRecommendation.Response.self, from: $0).recommended }
-            DispatchQueue.main.async {
-                guard self?.generation == generation else { return }
-                if let result, (response as? HTTPURLResponse)?.statusCode == 200 { self?.rows[appid] = .found(result) }
-                else { self?.rows[appid] = .unavailable }
-            }
-        }.resume()
-    }
-}
-
 /// One boot's profile synchronization and user-approved restart offers.
 final class GameProfileController {
     private let settings: LauncherSettings
@@ -133,8 +90,6 @@ final class GameProfileController {
     private var subscription: AnyCancellable?
     private var agentUp = false
     private var promptedPayload: String?
-    private var offeredGames: Set<Int> = []
-    private var alert: NSAlert?
     private var prompt: NSPanel?
 
     init(settings: LauncherSettings, progress: BootProgress, port: ProgressPort, options: Options,
@@ -148,16 +103,6 @@ final class GameProfileController {
             if let self, let id = Supervisor.profileLaunchAppID { _ = self.port.send("launch \(id)") }
         }
         progress.onProfilesOK = { [weak self] hash, pending in self?.acknowledged(hash, pending: pending) }
-        let event = progress.onGameEvent
-        progress.onGameEvent = { [weak self] e in
-            event?(e)
-            if case .start(let id) = e { self?.offerDriver(id) }
-        }
-        let focus = progress.onFocus
-        progress.onFocus = { [weak self] f in
-            focus?(f)
-            if case .game(let id) = f { self?.offerDriver(id) }
-        }
         subscription = settings.$profiles.dropFirst().debounce(for: .milliseconds(350), scheduler: DispatchQueue.main).sink { [weak self] _ in self?.send() }
     }
 
@@ -202,22 +147,5 @@ final class GameProfileController {
         prompt = panel
         panel.center()
         panel.makeKeyAndOrderFront(nil)
-    }
-    private func offerDriver(_ appid: Int) {
-        let raw = settings.profile(for: appid).driver ?? settings.vulkanDriver.rawValue
-        guard appid > 0, !offeredGames.contains(appid), alert == nil, prompt == nil,
-              let driver = LauncherSettings.VulkanDriver(rawValue: raw), driver != options.vulkanDriver,
-              driver.unavailableReason == nil, let window = window() else { return }
-        offeredGames.insert(appid)
-        let name = settings.gameName(appid) ?? String(appid)
-        let a = NSAlert(); alert = a
-        a.messageText = String(localized: "Restart the VM with \(driver.name) for \(name)?")
-        a.informativeText = LauncherSettings.VulkanDriver.switchNote
-        a.addButton(withTitle: String(localized: "Restart")); a.addButton(withTitle: String(localized: "Not now"))
-        a.beginSheetModal(for: window) { [weak self] response in
-            guard let self else { return }
-            self.alert = nil
-            if response == .alertFirstButtonReturn, Supervisor.queueProfileBoot(driver: driver, appid: appid) { self.restart() }
-        }
     }
 }

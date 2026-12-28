@@ -397,7 +397,6 @@ final class DisplayBackend {
         guard s.presentWrite(rect: damage) else { return STEAMAC_KRUN_DISPLAY_INVALID_PARAM }
         if id == 0 {
             PerfStats.shared?.framePresented()
-            FrameMeter.flushed()
         }
         sink?.framePresented(s)
         return 0

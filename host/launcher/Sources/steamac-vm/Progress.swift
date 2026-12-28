@@ -33,7 +33,7 @@ enum GuestGraphicsPath: String {
 
 /// A Steam game's lifecycle in the guest, from the agent's cgroup scan (games.rs): its
 /// `app-steam-app<appid>-*.scope` scopes appeared / are gone, its memory every 5 s, the Proton
-/// prefix version and graphics path it runs with. Feeds GameStats and crash reporting.
+/// prefix version and graphics path it runs with.
 enum GuestGameEvent: Equatable {
     case start(appid: Int)
     /// Anonymous memory of the game's scopes and the guest's used memory (MemTotal - MemAvailable).

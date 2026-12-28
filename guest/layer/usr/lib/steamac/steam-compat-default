@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""steamac: select a DXMT tool only for installed Windows games whose profiles request it.
+"""steamac-debian: select a DXMT tool for every installed Windows game (DXMT is the default).
 
 Prefer the thin ARM64EC tool built by steam-dxmt-tool over Proton 11.0 (ARM64), then its thin
 x86-64 tool over Proton 10.0 (x86-64 under FEX). Neither changes a stock Proton, so a game the
@@ -7,10 +7,10 @@ user sets to any stock Proton keeps DXVK. Without either tool and without Proton
 to Proton 10.0 (proton_10, appid 3658110) itself so that Steam downloads it: that run has DXVK,
 and the next Steam start builds the x86-64 tool and moves the games to it. With Proton 10.0 in
 place but no tool (one rejected or in use), DXMT games stay on Steam's default tool.
-Stock Proton 11 ARM64 stays on DXVK/Venus for all other games. Selection runs
-before Steam starts, only on a steamac.gfx=dxmt boot, using priority 250 (the
-priority of a tool chosen in Steam's Properties). Eligible appinfo entries are
-game/demo/application with Windows but not Linux in oslist. Installed games are
+Games whose profile selects Vulkan or GPTK (and Linux-native titles) are left on Steam's
+default tool. Selection runs before Steam starts, only on a steamac.gfx=dxmt boot (the default),
+using priority 250 (the priority of a tool chosen in Steam's Properties). Eligible appinfo
+entries are game/demo/application with Windows but not Linux in oslist. Installed games are
 read from libraryfolders.vdf. A game installed while Steam runs is mapped at the
 next Steam start. Our mappings move to the best available tool at each start;
 a user's explicit tool choice is preserved.
@@ -167,14 +167,15 @@ def windows_games(steam):
     return games
 
 
-def profile_dxmt():
+def profile_not_dxmt():
+    """Appids whose profile explicitly selects Vulkan or GPTK (not DXMT)."""
     persisted = Path.home() / ".config/steamac/game-profiles.json"
     runtime = Path(os.environ.get("XDG_RUNTIME_DIR") or "/run/user/" + str(os.getuid())) / "steamac/game-profiles.json"
     path = runtime if runtime.exists() else persisted
     if not path.exists() or not path.stat().st_size:
         return set()
     profiles = json.loads(path.read_text())
-    return {appid for appid, profile in profiles["games"].items() if profile.get("gfx") == "dxmt"}
+    return {appid for appid, profile in profiles["games"].items() if profile.get("gfx") in ("vulkan", "gptk")}
 
 
 def dxmt_tool(steam):
@@ -214,7 +215,7 @@ def main(mode):
 
     if mode == "dxmt" and tool is None:
         log("no DXMT compatibility tool available; DXMT games stay on Steam's default tool")
-    wanted = windows_games(steam) & profile_dxmt() if tool else set()
+    wanted = (windows_games(steam) - profile_not_dxmt()) if tool else set()
     removed = sorted(mapped - wanted)
     for appid in removed:
         text = set_mapping(text, appid, None)

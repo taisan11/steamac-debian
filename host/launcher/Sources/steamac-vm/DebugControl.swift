@@ -47,13 +47,10 @@ import Foundation
 ///   reclaim-memory        ask SteamOS to drop its page cache and compact memory now (MemoryReclaim)
 ///   memory-pressure LEVEL apply macOS memory pressure LEVEL (normal, warning, critical) to MemoryReclaim
 ///                         as if macOS had reported it
-///   stats …               game statistics (GameStatsStore.control: state, flush, ask, press
-///                         share|decline, dump PATH, reset-question)
 ///   stream-pin PIN        submit the four-digit PIN for a pending Moonlight pairing
 ///   stream-status         log Moonlight listener/session and pairing status
 enum DebugControl {
     nonisolated(unsafe) private static var settingsWindow: SettingsWindowController?
-    nonisolated(unsafe) static var gameStats: GameSessionTracker?
     nonisolated(unsafe) static var memoryReclaim: MemoryReclaim?
     nonisolated(unsafe) private static var gamepad: GamepadBridge?
 
@@ -237,7 +234,6 @@ enum DebugControl {
             if !LauncherSettings.shared.set(args[0], value) { log("control: set: unknown key or bad value") }
         case "report": MainActor.assumeIsolated { ReportControl.handle(args) }
         case "update": UpdateChecker.shared.control(args)
-        case "stats": GameStatsStore.shared.control(args, tracker: gameStats)
         case "reclaim-memory":
             guard let memoryReclaim else { log("control: no memory reclaim"); break }
             memoryReclaim.control()
