@@ -21,7 +21,16 @@ jobs:
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            work/cache
+            work/build
+            work/out/host/llvm15
+          key: wmtr-macos15-${{ hashFiles('host/dxmt/pin.env', 'host/dxmt/patches/*', 'wmtr/**') }}
+          restore-keys: wmtr-macos15-
       - name: wmtr host executor tests
-        run: make -C wmtr test
+        # winemetal/airconv headers, LLVM 15 and the native DXMT libs must be built first
+        run: ./host/dxmt/build.sh fetch llvm native host
       - name: steam-compat-default tests (DXMT default mapping, Vulkan/GPTK profiles, fallback list)
         run: python3 scripts/test/steam-compat-default.py
