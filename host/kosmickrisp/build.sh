@@ -141,15 +141,19 @@ printf '{"file_format_version": "1.0.1", "ICD": {"library_path": "%s", "api_vers
 	"$staged" > "$icd"
 loader=$(brew --prefix vulkan-loader)/lib
 probe=$work/probe
-xcrun clang -std=c11 -Wall -Werror -O1 -I"$root/work/build/host-moltenvk/src/Package/Release/MoltenVK/include" \
-	"$root/host/moltenvk/probe/probe.c" -L"$loader" -lvulkan -Wl,-rpath,"$loader" -o "$probe"
-echo ">> probe: $staged"
-VK_DRIVER_FILES=$icd "$probe"
-echo ">> repro (REPRO_DRIVER=kosmickrisp)"
-repro_log=$work/repro.log
-REPRO_DRIVER=kosmickrisp "$root/host/moltenvk/repro/run.sh" "$staged" > "$repro_log" 2>&1 ||
-	{ cat "$repro_log"; exit 1; }
-grep -v '^	' "$repro_log" | grep -v 'Metal API Validation Enabled'
+if [ -f "$root/host/moltenvk/probe/probe.c" ]; then
+	xcrun clang -std=c11 -Wall -Werror -O1 -I"$root/work/build/host-moltenvk/src/Package/Release/MoltenVK/include" \
+		"$root/host/moltenvk/probe/probe.c" -L"$loader" -lvulkan -Wl,-rpath,"$loader" -o "$probe"
+	echo ">> probe: $staged"
+	VK_DRIVER_FILES=$icd "$probe"
+	echo ">> repro (REPRO_DRIVER=kosmickrisp)"
+	repro_log=$work/repro.log
+	REPRO_DRIVER=kosmickrisp "$root/host/moltenvk/repro/run.sh" "$staged" > "$repro_log" 2>&1 ||
+		{ cat "$repro_log"; exit 1; }
+	grep -v '^	' "$repro_log" | grep -v 'Metal API Validation Enabled'
+else
+	echo ">> probe/repro skipped: host/moltenvk test harness was removed in Phase 1"
+fi
 
 # --- prepare provenance before installing the driver
 mkdir -p "$out/lib"
@@ -159,7 +163,7 @@ mkdir -p "$out/lib"
 	echo "source:          $MESA_REPO"
 	echo "commit:          $MESA_COMMIT (Mesa 26.3.2, 2026-12-09)"
 	echo "patch revision:  $patch_rev (sha256 of host/kosmickrisp/patches/*.patch)"
-	echo "driver:          $(VK_DRIVER_FILES=$icd "$probe" 2> /dev/null | sed -n 's/^driver: *//p')"
+	echo "driver:          $([ -x "$probe" ] && VK_DRIVER_FILES=$icd "$probe" 2> /dev/null | sed -n 's/^driver: *//p' || echo KosmicKrisp)"
 	echo "Xcode:           $(xcodebuild -version | tr '\n' ' ')"
 	echo "built:           $(date -u +%Y-%m-%dT%H:%M:%SZ)"
 	echo

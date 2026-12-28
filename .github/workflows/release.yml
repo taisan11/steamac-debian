@@ -70,7 +70,7 @@ jobs:
         id: cache
         with:
           path: work/out/mesa-debian
-          key: mesa-debian-${{ hashFiles('guest/mesa/versions.env', 'guest/mesa/patches/**', 'scripts/debian/build-mesa.sh', 'scripts/debian/mesa-in-container.sh') }}
+          key: mesa-debian-${{ hashFiles('guest/mesa/versions.env', 'guest/mesa/patches/*', 'scripts/debian/build-mesa.sh', 'scripts/debian/mesa-in-container.sh') }}
       - name: Build Debian Mesa (Venus + zink) from source
         if: steps.cache.outputs.cache-hit != 'true'
         run: STEAMAC_RUNNER=docker bash scripts/debian/build-mesa.sh
@@ -99,7 +99,7 @@ jobs:
           path: |
             work/cache
             work/src/dxmt
-          key: dxmt-src-${{ hashFiles('host/dxmt/pin.env', 'host/dxmt/patches/**') }}
+          key: dxmt-src-${{ hashFiles('host/dxmt/pin.env', 'host/dxmt/patches/*') }}
       - run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq --no-install-recommends gcc libc6-dev make binutils git curl patch
@@ -127,7 +127,7 @@ jobs:
             work/out/host/llvm15
             work/out/dxmt
             work/out/dxmt-arm64ec
-          key: dxmt-macos-${{ hashFiles('host/dxmt/pin.env', 'host/dxmt/patches/**', 'host/dxmt/build.sh', 'wmtr/**') }}
+          key: dxmt-macos-${{ hashFiles('host/dxmt/pin.env', 'host/dxmt/patches/*', 'host/dxmt/build.sh', 'wmtr/src/*') }}
       - run: |
           brew install meson ninja pkgconf
           xcodebuild -downloadComponent MetalToolchain || true
@@ -163,7 +163,7 @@ jobs:
             work/cache/kernel
             work/out/Image
             work/out/kernel.config
-          key: guest-kernel-${{ hashFiles('guest/kernel/**') }}
+          key: guest-kernel-${{ hashFiles('guest/kernel/config/*', 'guest/kernel/patches/*', 'guest/kernel/build.sh', 'guest/kernel/container-build.sh') }}
       - run: guest/kernel/build.sh
         if: steps.cache.outputs.cache-hit != 'true'
       - uses: actions/upload-artifact@v4
@@ -186,11 +186,11 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: work/out/mesa-debian
-          key: mesa-debian-${{ hashFiles('guest/mesa/versions.env', 'guest/mesa/patches/**', 'scripts/debian/build-mesa.sh', 'scripts/debian/mesa-in-container.sh') }}
+          key: mesa-debian-${{ hashFiles('guest/mesa/versions.env', 'guest/mesa/patches/*', 'scripts/debian/build-mesa.sh', 'scripts/debian/mesa-in-container.sh') }}
       - uses: actions/cache@v4
         with:
           path: work/out/dxmt
-          key: dxmt-payload-${{ hashFiles('host/dxmt/pin.env', 'host/dxmt/patches/**', 'host/dxmt/build.sh', 'wmtr/**') }}
+          key: dxmt-payload-${{ hashFiles('host/dxmt/pin.env', 'host/dxmt/patches/*', 'host/dxmt/build.sh', 'wmtr/src/*') }}
       - name: Fetch Mesa artifact (if built)
         if: needs.mesa.result == 'success'
         uses: actions/download-artifact@v4
@@ -215,7 +215,7 @@ jobs:
             work/out/debian.img
             work/out/debian.img.partuuids
             work/out/debian-rootfs.img
-          key: debian-disk-${{ hashFiles('scripts/debian/**', 'guest/debian/**', 'guest/layer/**', 'guest/progress-agent/src/**', 'guest/mesa/versions.env', 'host/dxmt/pin.env') }}
+          key: debian-disk-${{ hashFiles('scripts/debian/config.env', 'scripts/debian/in-container.sh', 'scripts/debian/make-disk.py', 'guest/debian/overlay/**/*', 'guest/layer/**/*', 'guest/progress-agent/Cargo.toml', 'guest/mesa/versions.env', 'host/dxmt/pin.env') }}
       - name: Install Rust (fx-progress-agent cross build)
         if: steps.diskcache.outputs.cache-hit != 'true'
         run: |
@@ -251,7 +251,7 @@ jobs:
             work/build
             work/out/host
             host/launcher/.build
-          key: host-macos-${{ hashFiles('host/**', 'build.sh', 'scripts/config.env') }}
+          key: host-macos-${{ hashFiles('host/launcher/build.sh', 'host/libkrun/build.sh', 'host/kosmickrisp/build.sh', 'host/virglrenderer/build.sh', 'build.sh', 'scripts/config.env') }}
       - run: ./build.sh host
         env:
           STEAMAC_IGNORE_MACOS: "1"
