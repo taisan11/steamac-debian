@@ -5,6 +5,7 @@ on:
   push:
     paths:
       - 'host/**'
+      - 'wmtr/**'
       - 'build.sh'
       - 'scripts/config.env'
       - '.github/workflows/host.yml'
