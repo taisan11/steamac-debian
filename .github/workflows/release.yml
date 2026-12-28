@@ -192,30 +192,26 @@ jobs:
         with:
           name: mesa-debian
           path: work/out/mesa-debian
-      - name: Reuse Mesa from the latest successful release run (if skipped)
-        if: needs.mesa.result == 'skipped' && !hashFiles('work/out/mesa-debian/usr/lib/libvulkan_virtio.so')
-        uses: dawidd6/action-download-artifact@v6
-        with:
-          workflow: release.yml
-          workflow_conclusion: success
-          name: mesa-debian
-          path: work/out/mesa-debian
-          if_no_artifact_found: false
       - name: Fetch DXMT payload artifact (if built)
         if: needs.dxmt-payload.result == 'success'
         uses: actions/download-artifact@v4
         with:
           name: dxmt-payload
           path: work/out/dxmt
-      - name: Reuse DXMT payload from the latest successful release run (if skipped)
-        if: needs.dxmt-payload.result == 'skipped' && !hashFiles('work/out/dxmt/x86_64-unix/winemetal.so')
-        uses: dawidd6/action-download-artifact@v6
-        with:
-          workflow: release.yml
-          workflow_conclusion: success
-          name: dxmt-payload
-          path: work/out/dxmt
-          if_no_artifact_found: false
+      - name: Reuse DXMT payload / Mesa from recent runs when jobs were skipped
+        if: needs.dxmt-payload.result == 'skipped' || needs.mesa.result == 'skipped'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          reuse() { # artifact dest
+            local name=$1 dest=$2 id
+            for id in $(gh run list --repo "${{ github.repository }}" --workflow release.yml --limit 40 --json databaseId -q '.[].databaseId'); do
+              if gh run download "$id" --repo "${{ github.repository }}" -n "$name" -D "$dest" 2>/dev/null; then echo "reused $name from run $id"; return 0; fi
+            done
+            return 0
+          }
+          [ -f work/out/dxmt/x86_64-unix/winemetal.so ] || reuse dxmt-payload work/out/dxmt
+          [ -f work/out/mesa-debian/usr/lib/libvulkan_virtio.so ] || reuse mesa-debian work/out/mesa-debian
       - uses: actions/cache@v4
         id: diskcache
         with:
@@ -223,7 +219,7 @@ jobs:
             work/out/debian.img.tar.gz
             work/out/debian.img.partuuids
             work/out/debian-rootfs.img
-          key: debian-disk-v2-${{ hashFiles('scripts/debian/config.env', 'scripts/debian/in-container.sh', 'scripts/debian/make-disk.py', 'guest/debian/overlay/usr/local/bin/steamac-steam', 'guest/progress-agent/Cargo.toml', 'guest/mesa/versions.env', 'host/dxmt/pin.env') }}
+          key: debian-disk-v3-${{ hashFiles('scripts/debian/config.env', 'scripts/debian/in-container.sh', 'scripts/debian/make-disk.py', 'guest/debian/overlay/usr/local/bin/steamac-steam', 'guest/progress-agent/Cargo.toml', 'guest/mesa/versions.env', 'host/dxmt/pin.env') }}
       - name: Install Rust (fx-progress-agent cross build)
         if: steps.diskcache.outputs.cache-hit != 'true'
         run: |
@@ -256,14 +252,21 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - name: Reuse Mesa, DXMT payload and kernel from the latest successful release run
-        uses: dawidd6/action-download-artifact@v6
-        with:
-          workflow: release.yml
-          workflow_conclusion: success
-          name: 'mesa-debian|dxmt-payload|guest-kernel'
-          path: artifacts
-          if_no_artifact_found: false
+      - name: Reuse Mesa, DXMT payload and kernel artifacts from recent runs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          reuse() { # artifact dest
+            local name=$1 dest=$2 id
+            [ -e "$dest/$name" ] && return 0
+            for id in $(gh run list --repo "${{ github.repository }}" --workflow release.yml --limit 40 --json databaseId -q '.[].databaseId'); do
+              if gh run download "$id" --repo "${{ github.repository }}" -n "$name" -D "$dest" 2>/dev/null; then echo "reused $name from run $id"; return 0; fi
+            done
+            return 0
+          }
+          reuse mesa-debian artifacts
+          reuse dxmt-payload artifacts
+          reuse guest-kernel artifacts
       - uses: actions/cache@v4
         with:
           path: work/out/Image
