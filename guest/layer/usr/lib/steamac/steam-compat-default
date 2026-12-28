@@ -178,6 +178,25 @@ def profile_not_dxmt():
     return {appid for appid, profile in profiles["games"].items() if profile.get("gfx") in ("vulkan", "gptk")}
 
 
+def vulkan_only():
+    """Appids that stay on Vulkan (DXMT-incompatible titles): /etc/steamac/dxmt-vulkan-games.txt
+    (one appid per line, # comments) plus STEAMAC_DXMT_VULKAN_ONLY (space/comma separated)."""
+    ids = set()
+    for path in (Path("/etc/steamac/dxmt-vulkan-games.txt"),
+                 Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "steamac/dxmt-vulkan-games.txt"):
+        try:
+            for line in path.read_text().splitlines():
+                line = line.split("#", 1)[0].strip()
+                if line.isdigit():
+                    ids.add(line)
+        except OSError:
+            pass
+    for word in os.environ.get("STEAMAC_DXMT_VULKAN_ONLY", "").replace(",", " ").split():
+        if word.isdigit():
+            ids.add(word)
+    return ids
+
+
 def dxmt_tool(steam):
     """The tool DXMT games go to now, or None (they stay on Steam's default tool)."""
     builder = Path(__file__).with_name("steam-dxmt-tool")
@@ -215,7 +234,10 @@ def main(mode):
 
     if mode == "dxmt" and tool is None:
         log("no DXMT compatibility tool available; DXMT games stay on Steam's default tool")
-    wanted = (windows_games(steam) - profile_not_dxmt()) if tool else set()
+    fallback = vulkan_only()
+    wanted = (windows_games(steam) - profile_not_dxmt() - fallback) if tool else set()
+    if fallback & windows_games(steam):
+        log("Vulkan fallback list keeps on Steam's default tool: " + " ".join(sorted(fallback & windows_games(steam))))
     removed = sorted(mapped - wanted)
     for appid in removed:
         text = set_mapping(text, appid, None)
