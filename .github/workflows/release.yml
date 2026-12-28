@@ -109,7 +109,7 @@ jobs:
   dxmt-payload:
     needs: [changes, dxmt-client]
     if: needs.changes.outputs.dxmt == 'true' || needs.changes.outputs.tag_push == 'true' || inputs.force
-    runs-on: macos-15
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/cache@v4
