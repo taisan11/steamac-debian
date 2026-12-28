@@ -29,6 +29,19 @@ jobs:
       - run: ./build.sh host
         env:
           STEAMAC_IGNORE_MACOS: "1"
+      # actions/cache's own post step skips saving when the build above fails, so a Swift compile
+      # error would rebuild KosmicKrisp, libkrun and LLVM 15 from scratch on every attempt.
+      - name: Save host build cache even when the build failed
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/.cargo
+            work/cache
+            work/build
+            work/out/host
+            host/launcher/.build
+          key: host-macos27-${{ github.run_id }}-${{ github.run_attempt }}
       - uses: actions/upload-artifact@v4
         with:
           name: host-app

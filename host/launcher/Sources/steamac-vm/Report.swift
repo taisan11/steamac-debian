@@ -3,6 +3,7 @@ import CryptoKit
 import Darwin
 import Foundation
 import Metal
+import SystemConfiguration
 
 /// "Report a Problem" (Help menu, Settings > General, the stall card, the offer after an unexpected
 /// VM exit): the user's description plus a bundle of logs is saved locally (ReportWindow.swift has

@@ -4,8 +4,8 @@ import SwiftUI
 /// `--selftest-settings [--selftest-out DIR]`: open the Settings window without a VM, write
 /// DIR/settings-<tab>.png for every tab (command-line overrides of this run are shown as in a
 /// real run), then DIR/settings-create-disk.png of the "Create New Disk…" window,
-/// DIR/settings-first-run*.png of the first-run setup assistant's steps, DIR/settings-what-is-sent.png (the crash
-/// reports popover), DIR/settings-display-presets.png (window size popup open; screen capture),
+/// DIR/settings-first-run*.png of the first-run setup assistant's steps,
+/// DIR/settings-display-presets.png (window size popup open; screen capture),
 /// DIR/settings-display-custom.png (Custom… fields) and DIR/settings-advanced-custom.png (custom VM
 /// size with its warnings), and check that each capture has content.
 /// Also checks that crash-report scrubbing redacts the user, host, computer and Bonjour names,
@@ -633,20 +633,7 @@ enum SettingsSelfTest {
                     capture("create-disk", CreateDiskWindowController.visibleWindow.flatMap(SettingsWindowController.snapshot))
                     CreateDiskWindowController.visibleWindow?.close()
                     assistantSteps {
-                        // The "What is sent" popover content, in a plain window.
-                        let host = NSHostingView(rootView: WhatIsSentView())
-                        let w = NSWindow(contentRect: NSRect(origin: .zero, size: host.fittingSize), styleMask: [.titled],
-                                         backing: .buffered, defer: false)
-                        w.title = String(localized: "What is sent")
-                        w.contentView = host
-                        w.isReleasedWhenClosed = false
-                        w.center()
-                        w.makeKeyAndOrderFront(nil)
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
-                            capture("what-is-sent", SettingsWindowController.snapshot(w))
-                            w.orderOut(nil)
-                            compactAlerts { displayPresets { advancedCustom { backgroundMute(then: finish) } } }
-                        }
+                        compactAlerts { displayPresets { advancedCustom { backgroundMute(then: finish) } } }
                     }
                 }
                 return

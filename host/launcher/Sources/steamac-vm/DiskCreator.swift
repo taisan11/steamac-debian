@@ -169,7 +169,7 @@ final class DiskCreator {
     /// Replace the rootfs partition (p1) with a new rootfs image, keeping the home partition (p2).
     /// The VM must be stopped; the caller holds the disk lock or this takes it.
     static func reimageRootfs(disk path: String, rootfsImage: String, progress: ((Double) -> Void)? = nil) throws {
-        let rootfs = (rootfsImage as NSString).standardizingPath()
+        let rootfs = (rootfsImage as NSString).standardizingPath
         let attrs = try FileManager.default.attributesOfItem(atPath: rootfs)
         let rootfsBytes = (attrs[.size] as? NSNumber)?.uint64Value ?? 0
         let fd = try DiskLock.lock(path, writable: true)

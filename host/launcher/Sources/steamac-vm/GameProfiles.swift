@@ -127,7 +127,7 @@ final class GameProfileController {
         port.send("profiles " + data.base64EncodedString())
     }
     private func acknowledged(_ hash: String, pending: Bool) {
-        guard pending, hash != promptedPayload, alert == nil, prompt == nil, window() != nil else { return }
+        guard pending, hash != promptedPayload, prompt == nil, window() != nil else { return }
         promptedPayload = hash
         let panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 380, height: 130),
                             styleMask: [.titled], backing: .buffered, defer: false)

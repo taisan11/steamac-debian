@@ -6,7 +6,7 @@ struct ProfilesTab: View {
     @EnvironmentObject var settings: LauncherSettings
 
     private var games: [LauncherSettings.Game] {
-        settings.games.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+        settings.games.sorted { ($0.name ?? "").localizedCaseInsensitiveCompare($1.name ?? "") == .orderedAscending }
     }
 
     var body: some View {
