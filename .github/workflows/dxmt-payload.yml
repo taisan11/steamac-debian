@@ -1,0 +1,68 @@
+name: DXMT payload (x86_64 + ARM64EC)
+
+# Builds the complete DXMT guest payload without a local Docker/OrbStack install:
+#   - wmtr guest client winemetal.so for linux/amd64 and linux/arm64 on GitHub Linux runners
+#   - DXMT x86_64 + ARM64EC PE dlls and the combined payload on a macOS runner
+# Download the "dxmt-payload" artifact and unpack it into work/out/dxmt/ (or the Debian rootfs
+# /usr/lib/steamac/dxmt/).
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'host/dxmt/**'
+      - 'wmtr/**'
+      - '.github/workflows/dxmt-payload.yml'
+
+jobs:
+  client:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            arch: x86_64
+          - runner: ubuntu-24.04-arm
+            arch: aarch64
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build wmtr guest client (linux/${{ matrix.arch }})
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends gcc libc6-dev make binutils git curl patch
+          ./host/dxmt/build.sh fetch
+          make -C wmtr CC=gcc DXMT="$PWD/work/src/dxmt" client-linux test-linux
+      - uses: actions/upload-artifact@v4
+        with:
+          name: winemetal-${{ matrix.arch }}
+          path: wmtr/build/${{ matrix.arch }}-linux/winemetal.so
+          if-no-files-found: error
+
+  payload:
+    needs: client
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Toolchain
+        run: |
+          brew install meson ninja pkgconf
+          xcodebuild -downloadComponent MetalToolchain || true
+      - name: Fetch DXMT and build x86_64 + ARM64EC PE dlls
+        run: ./host/dxmt/build.sh fetch llvm native pe pe-arm64ec
+      - uses: actions/download-artifact@v4
+        with:
+          name: winemetal-x86_64
+          path: wmtr/build/x86_64-linux
+      - uses: actions/download-artifact@v4
+        with:
+          name: winemetal-aarch64
+          path: wmtr/build/aarch64-linux
+      - name: Assemble combined payload
+        run: |
+          ./host/dxmt/build.sh payload payload-arm64ec
+          find work/out/dxmt -type f | sort
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dxmt-payload
+          path: work/out/dxmt
+          if-no-files-found: error
