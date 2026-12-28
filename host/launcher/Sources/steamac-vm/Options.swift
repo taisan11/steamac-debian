@@ -90,7 +90,6 @@ struct Options {
     var dpi: Int?
     var displayMM: (Int, Int)?
     var selftestOverlay = false
-    var overlayPreview = false
     var selftestStall = false
     var selftestPill = false
     var headless = false
@@ -186,7 +185,6 @@ struct Options {
                       [--no-memory-reclaim]
            steamac-vm --selftest-display [--headless] [--selftest-out DIR] [--display WxH]
            steamac-vm --selftest-overlay [--selftest-out DIR] [--display WxH]
-           steamac-vm --overlay-preview [--display WxH]
            steamac-vm --selftest-stall [--selftest-out DIR] [--display WxH]
            steamac-vm --selftest-pill [--selftest-out DIR] [--display WxH]
            steamac-vm --selftest-settings [--selftest-out DIR]
@@ -328,10 +326,8 @@ struct Options {
                            verify PNG dump, Metal render and (windowed) the presented drawable
       --input-selftest S   S seconds after boot, inject synthetic key/mouse/gamepad input, then
                            close the window (guest power key) 4 s later
-      --selftest-overlay   drive the FX boot/shutdown overlay with synthetic console and fx.progress
+      --selftest-overlay   drive the boot/shutdown overlay with synthetic console and fx.progress
                            input and write window captures at several progress points
-      --overlay-preview    play a scripted boot on the FX overlay in a window, without a VM, and
-                           replay it (⌘R); Preview menu switches the spark style (⌘1-⌘5)
       --selftest-stall     drive the GPU-idle indicator with synthetic GPU counters and heartbeats
                            and write window captures (indicator shown / hidden / not responding)
       --selftest-pill      boot overlay vs progress pill (click / key / menu collapse, download stages keep
@@ -479,7 +475,6 @@ struct Options {
             case "--selftest-display": o.selftestDisplay = true
             case "--selftest-out": o.selftestOut = try value(a)
             case "--selftest-overlay": o.selftestOverlay = true
-            case "--overlay-preview": o.overlayPreview = true
             case "--selftest-stall": o.selftestStall = true
             case "--selftest-pill": o.selftestPill = true
             case "--selftest-settings": o.selftestSettings = true
@@ -520,7 +515,7 @@ struct Options {
     }
 
     var isSelftest: Bool {
-        selftestDisplay || selftestOverlay || overlayPreview || selftestStall || selftestPill || selftestSettings || selftestRemotePlay
+        selftestDisplay || selftestOverlay || selftestStall || selftestPill || selftestSettings || selftestRemotePlay
             || selftestMetalCache || selftestPointer || selftestGameLayers || selftestStream || createDisk != nil || growDisk != nil
             || shrinkDisk != nil || reimageRootfs != nil || showSSHPassword != nil
     }

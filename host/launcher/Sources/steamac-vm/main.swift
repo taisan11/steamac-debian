@@ -48,7 +48,6 @@ if Supervisor.isChild && !settings.asyncShaderCompile {
 
 if options.selftestDisplay { SelfTest.run(options) }
 if options.selftestOverlay { OverlaySelfTest.run(options) }
-if options.overlayPreview { OverlayPreview.run(options) }
 if options.selftestStall { StallSelfTest.run(options) }
 if options.selftestPill { PillSelfTest.run(options) }
 if options.selftestSettings { SettingsSelfTest.run(options, overrides: settingsOverrides) }

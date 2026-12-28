@@ -33,14 +33,9 @@ let package = Package(
             sources: ["cnanors.c"],
             cSettings: [.headerSearchPath("nanors"), .headerSearchPath("nanors/deps/obl"), .unsafeFlags(["-w"])]
         ),
-        .target(
-            name: "CLaunchLogo",
-            path: "Sources/CLaunchLogo",
-            cxxSettings: [.unsafeFlags(["-fobjc-arc"])]
-        ),
         .executableTarget(
             name: "steamac-vm",
-            dependencies: ["CKrun", "CZstd", "CEnet", "CNanors", "CLaunchLogo", .product(name: "Sparkle", package: "Sparkle")],
+            dependencies: ["CKrun", "CZstd", "CEnet", "CNanors", .product(name: "Sparkle", package: "Sparkle")],
             path: "Sources/steamac-vm",
             linkerSettings: [
                 .linkedFramework("AppKit"),

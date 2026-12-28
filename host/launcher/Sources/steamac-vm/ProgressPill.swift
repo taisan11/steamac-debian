@@ -38,7 +38,7 @@ final class ProgressPillView: OverlayCardView {
     private let percentLayer = CATextLayer()
     private let detailLayer = CATextLayer()
     private let barTrack = CALayer()
-    private let barFill = CAGradientLayer()
+    private let barFill = CALayer()
     private(set) var content = Content(title: "", detail: "", fraction: nil)
     /// Click on the pill (only while `clickable` says so).
     var onClick: (() -> Void)?
@@ -53,9 +53,7 @@ final class ProgressPillView: OverlayCardView {
         percentLayer.alignmentMode = .right
         barTrack.backgroundColor = OverlayView.color(0xffffff, 0.08)
         barTrack.masksToBounds = true
-        barFill.colors = [OverlayView.color(0x1a9fff), OverlayView.color(0x66c0f4)]
-        barFill.startPoint = CGPoint(x: 0, y: 0.5)
-        barFill.endPoint = CGPoint(x: 1, y: 0.5)
+        barFill.backgroundColor = OverlayView.color(0x1a9fff)
         barFill.anchorPoint = CGPoint(x: 0, y: 0.5)
         barTrack.addSublayer(barFill)
         card.addSublayer(barTrack)
@@ -136,25 +134,11 @@ final class ProgressPillView: OverlayCardView {
     }
 
     private func updateIndeterminate() {
-        barFill.removeAnimation(forKey: "indeterminate")
         let w = barTrack.bounds.width
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         barFill.position = CGPoint(x: 0, y: barTrack.bounds.midY)
-        if content.indeterminate {
-            barFill.bounds.size.width = w * 0.28
-            if shown {
-                let a = CABasicAnimation(keyPath: "position.x")
-                a.fromValue = -w * 0.28
-                a.toValue = w
-                a.duration = 1.4
-                a.repeatCount = .infinity
-                a.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
-                barFill.add(a, forKey: "indeterminate")
-            }
-        } else {
-            barFill.bounds.size.width = w * CGFloat(max(0, min(1, content.fraction ?? 0)))
-        }
+        barFill.bounds.size.width = content.indeterminate ? w * 0.3 : w * CGFloat(max(0, min(1, content.fraction ?? 0)))
         CATransaction.commit()
     }
 
