@@ -1,9 +1,11 @@
 import Darwin
 import Foundation
 
-/// The SteamOS disk layout of scripts/steps/40-disk.sh (sizes from scripts/config.env):
-/// Valve's partition names, order and type GUIDs, 1 MiB alignment, 1 MiB in front (GPT) and
-/// 1 MiB behind home (backup GPT), so systemd-repart can grow home when the image is enlarged.
+/// The steamac-debian disk layout of scripts/debian/in-container.sh:
+///   p1 "rootfs"  Linux arm64 root, ext4 rootfs image (ROOTFS_PART_MIB = 3072 MiB)
+///   p2 "home"    home, last partition, grown on boot by fstab x-systemd.growfs
+/// 1 MiB alignment, 1 MiB in front (GPT) and 1 MiB behind home (backup GPT), so growing the image
+/// leaves room for the backup table.
 enum DiskLayout {
     struct Part {
         let name: String
@@ -11,32 +13,25 @@ enum DiskLayout {
         let sizeMiB: UInt64
     }
 
-    static let typeESP = UUID(uuidString: "C12A7328-F81F-11D2-BA4B-00A0C93EC93B")!
-    static let typeEFI = UUID(uuidString: "EBD0A0A2-B9E5-4433-87C0-68B6B72699C7")!
-    static let typeRoot = UUID(uuidString: "4F68BCE3-E8CD-4DB1-96E7-FBCAF984B709")!
-    static let typeVar = UUID(uuidString: "4D21B016-B534-45C2-A9FB-5C16E091FD2D")!
+    /// Linux arm64 root filesystem (Discoverable Partitions Specification).
+    static let typeRoot = UUID(uuidString: "B921B045-1DF0-41C3-AF44-4C6F2801E8F1")!
+    /// Linux /home (Discoverable Partitions Specification).
     static let typeHome = UUID(uuidString: "933AC7E1-2EB4-4F13-B844-0E14E2AEF915")!
 
-    /// PART_SIZE_* of scripts/config.env (MiB).
-    static let espMiB: UInt64 = 256, efiMiB: UInt64 = 64, rootMiB: UInt64 = 10240, varMiB: UInt64 = 1024
+    /// scripts/debian/config.env ROOTFS_PART_MIB (MiB).
+    static let rootMiB: UInt64 = 3072
     static let defaultHomeGiB = 64
     static let mib: UInt64 = 1 << 20
     static let sector: UInt64 = 512
 
-    static func parts(homeGiB: Int) -> [Part] {
-        [Part(name: "esp", type: typeESP, sizeMiB: espMiB),
-         Part(name: "efi-A", type: typeEFI, sizeMiB: efiMiB),
-         Part(name: "efi-B", type: typeEFI, sizeMiB: efiMiB),
-         Part(name: "rootfs-A", type: typeRoot, sizeMiB: rootMiB),
-         Part(name: "rootfs-B", type: typeRoot, sizeMiB: rootMiB),
-         Part(name: "var-A", type: typeVar, sizeMiB: varMiB),
-         Part(name: "var-B", type: typeVar, sizeMiB: varMiB),
+    static func parts(homeGiB: Int, rootMiB: UInt64 = DiskLayout.rootMiB) -> [Part] {
+        [Part(name: "rootfs", type: typeRoot, sizeMiB: rootMiB),
          Part(name: "home", type: typeHome, sizeMiB: UInt64(homeGiB) * 1024)]
     }
 
-    /// Partition table for a new disk: random disk GUID and PARTUUIDs (sgdisk -a 2048 placement).
-    static func table(homeGiB: Int) -> GPT {
-        let ps = parts(homeGiB: homeGiB)
+    /// Partition table for a new disk: random disk GUID and PARTUUIDs (1 MiB alignment).
+    static func table(homeGiB: Int, rootMiB: UInt64 = DiskLayout.rootMiB) -> GPT {
+        let ps = parts(homeGiB: homeGiB, rootMiB: rootMiB)
         let totalMiB = 1 + ps.reduce(0) { $0 + $1.sizeMiB } + 1
         var lba = mib / sector
         var entries: [GPT.Entry] = []

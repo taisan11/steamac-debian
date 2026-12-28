@@ -35,7 +35,7 @@ final class LauncherSettings: ObservableObject {
         case streamingHost
         // Advanced
         case cpus, memMiB, sshEnabled, sshPort, network, lanRemotePlay, diskImage, sharedFolder, sharedMount, sharedLibrary,
-             steamosBranch, steamClient, vulkanDriver, wmtr, wmtrLibrary, gptk, gptkFramework
+             steamClient, vulkanDriver, wmtr, wmtrLibrary, gptk, gptkFramework
         // Shaders
         case shaderCacheGiB, asyncShaderCompile, shaderCompilesBackground
 
@@ -394,7 +394,6 @@ final class LauncherSettings: ObservableObject {
     /// Register SteamLibrary inside the shared folder on the next start (Options.shareLibrary).
     @Published var sharedLibrary = true { didSet { save(.sharedLibrary, sharedLibrary) } }
     /// SteamOS update branch "Create New Disk…" installs (atomupd vr/<branch>.json).
-    @Published var steamosBranch = "stable" { didSet { save(.steamosBranch, steamosBranch) } }
     /// Steam client of the next start (`steamac.steam_client=`).
     @Published var steamClient = SteamClient.deck { didSet { save(.steamClient, steamClient.rawValue) } }
     /// Host Vulkan driver of the next start (VulkanDriver).
@@ -498,11 +497,6 @@ final class LauncherSettings: ObservableObject {
         string(.sharedMount, &sharedMount)
         if !Options.isValidShareMount(sharedMount) { sharedMount = Options.defaultShareMount }
         bool(.sharedLibrary, &sharedLibrary)
-        string(.steamosBranch, &steamosBranch)
-        if !DiskCreator.branches.contains(steamosBranch) {
-            log("settings: SteamOS branch \(steamosBranch) is not offered; falling back to stable")
-            steamosBranch = "stable"
-        }
         if let s = d.string(forKey: Key.steamClient.rawValue).flatMap(SteamClient.init(rawValue:)) { steamClient = s }
         if let v = d.string(forKey: Key.vulkanDriver.rawValue).flatMap(VulkanDriver.init(rawValue:)) { vulkanDriver = v }
         bool(.wmtr, &wmtr)
@@ -590,7 +584,6 @@ final class LauncherSettings: ObservableObject {
         case .sharedFolder: sharedFolder = text == "none" ? "" : text
         case .sharedMount: guard Options.isValidShareMount(text) else { return false }; sharedMount = text
         case .sharedLibrary: guard let b else { return false }; sharedLibrary = b
-        case .steamosBranch: guard DiskCreator.branches.contains(text) else { return false }; steamosBranch = text
         case .steamClient: guard let v = SteamClient(rawValue: text) else { return false }; steamClient = v
         case .vulkanDriver: guard let v = VulkanDriver(rawValue: text) else { return false }; vulkanDriver = v
         case .wmtr: guard let b else { return false }; wmtr = b
@@ -634,7 +627,7 @@ final class LauncherSettings: ObservableObject {
         lanRemotePlay = fresh.lanRemotePlay
         streamingHost = fresh.streamingHost
         diskImage = fresh.diskImage; sharedFolder = fresh.sharedFolder; sharedMount = fresh.sharedMount
-        sharedLibrary = fresh.sharedLibrary; steamosBranch = fresh.steamosBranch; steamClient = fresh.steamClient
+        sharedLibrary = fresh.sharedLibrary; steamClient = fresh.steamClient
         vulkanDriver = fresh.vulkanDriver; wmtr = fresh.wmtr; wmtrLibrary = fresh.wmtrLibrary
         gptk = fresh.gptk; gptkFramework = fresh.gptkFramework
         loading = false

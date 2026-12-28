@@ -152,24 +152,19 @@ struct Options {
     var fullscreen = false
     /// No main disk configured or found (app bundle launch): the first-run sheet asks for one.
     var needsDisk = false
-    /// This boot attaches the first-boot provisioning payload (Provision.attachPending).
-    var provisionPayload: String?
-    /// This boot attaches the disk's pending generated guest password (Provision.attachConfig).
-    var configPayload: Provision.ConfigPayload?
-    /// --create-disk PATH (no VM): build a new SteamOS disk without Docker (DiskCreator).
+    /// --create-disk PATH (no VM): build a new steamac-debian disk (DiskCreator).
     var createDisk: String?
+    /// --reimage-rootfs DISK (no VM): replace the rootfs partition with a new rootfs image, keeping home.
+    var reimageRootfs: String?
+    /// --rootfs IMAGE: rootfs partition image for --create-disk / --reimage-rootfs
+    /// (default: bundled or dev-tree debian-rootfs.img).
+    var createRootfs: String?
     /// --grow-disk PATH --home-gib N (no VM): enlarge an existing disk, never shrink.
     var growDisk: String?
     /// --shrink-disk PATH --home-gib N (no VM): shrink home capacity (FS must already fit, or
     /// use Settings Shrink Disk… for the initramfs pass).
     var shrinkDisk: String?
-    var createBranch: String?
     var createHomeGiB = DiskLayout.defaultHomeGiB
-    var createPassword: String?
-    var keepCache = false
-    /// --accept-eula: accept Valve's SteamOS EULA + Steam Subscriber Agreement (SteamOSLicense).
-    var acceptLicense = false
-    var selftestProvision = false
     var selftestMetalCache = false
     var referenceDisk: String?
     /// --ssh-password DISK: print the disk's generated guest password (GuestPassword) and exit.
@@ -195,13 +190,12 @@ struct Options {
            steamac-vm --selftest-stall [--selftest-out DIR] [--display WxH]
            steamac-vm --selftest-pill [--selftest-out DIR] [--display WxH]
            steamac-vm --selftest-settings [--selftest-out DIR]
-           steamac-vm --selftest-provision [--reference-disk IMG]
            steamac-vm --selftest-remote-play
            steamac-vm --selftest-stream
            steamac-vm --selftest-metal-cache
            steamac-vm --selftest-pointer
-           steamac-vm --create-disk PATH [--branch stable|rc] [--home-gib N]
-                      [--password PW] [--keep-cache] [--accept-eula]
+           steamac-vm --create-disk PATH [--home-gib N] [--rootfs IMAGE]
+           steamac-vm --reimage-rootfs DISK [--rootfs IMAGE]
            steamac-vm --ssh-password DISK
 
     Without a flag, next-start values come from the Settings window (defaults domain es.fxgam.steamac):
@@ -302,21 +296,15 @@ struct Options {
                            and no game runs (also 15 s after the last game quits), it drops it and
                            compacts memory, so free page reporting gives that RAM back to the Mac
 
-    Creating a SteamOS disk (no Docker; the same code as Settings > Advanced "Create New Disk…"):
-      --create-disk PATH   download the signed SteamOS bundle of the branch (default: the saved setting,
-                           else stable), verify it against Valve's CA, rebuild the rootfs with desync
-                           (resumable; cache in ~/Library/Caches/es.fxgam.steamac when PATH is on the home
-                           volume, else in PATH.cache), write a sparse GPT disk to PATH (never
-                           overwritten) plus PATH's .provision.img payload, which the first boot uses to
-                           format and fill the remaining partitions. One creation per cache at a time.
+    Creating a steamac-debian disk (the same code as Settings > Advanced "Create New Disk…"):
+      --create-disk PATH   write a sparse GPT disk to PATH (never overwritten): p1 "rootfs" gets the
+                           rootfs image (debian-rootfs.img, 3 GiB ext4), p2 "home" stays empty and is
+                           formatted and grown by the guest on first boot. One creation per cache at a time.
+      --reimage-rootfs DISK  replace DISK's rootfs partition with the rootfs image, keeping home
+                           (the VM must be stopped).
+      --rootfs IMAGE       rootfs partition image for --create-disk / --reimage-rootfs
+                           (default: bundled or dev-tree debian-rootfs.img)
       --home-gib N         size of the home partition (default 64; sparse)
-      --password PW        password of the guest user steamos (default: steamos for this dev launcher,
-                           none in the release .app; "" = none)
-      --keep-cache         keep the bundle and chunk cache after success
-      --accept-eula        accept Valve's End User License Agreement for SteamOS and Steam Client Back-Up
-                           Image (https://store.steampowered.com/steamos/download/?ver=steamframe) and the
-                           Steam Subscriber Agreement; required unless they were already accepted (Create
-                           SteamOS Disk window or an earlier --accept-eula), remembered afterwards
       --grow-disk PATH     grow an existing disk's home capacity to --home-gib N (grow only).
                            SteamOS must be stopped; partition and filesystem grow on its next boot.
       --shrink-disk PATH   shrink home capacity to --home-gib N (VM stopped). Refuses when used
@@ -497,22 +485,16 @@ struct Options {
             case "--selftest-settings": o.selftestSettings = true
             case "--selftest-remote-play": o.selftestRemotePlay = true
             case "--selftest-stream": o.selftestStream = true
-            case "--selftest-provision": o.selftestProvision = true
             case "--selftest-metal-cache": o.selftestMetalCache = true
             case "--selftest-pointer": o.selftestPointer = true
             case "--selftest-game-layers": o.selftestGameLayers = true
             case "--reference-disk": o.referenceDisk = try value(a)
             case "--create-disk": o.createDisk = try value(a)
+            case "--reimage-rootfs": o.reimageRootfs = try value(a)
+            case "--rootfs": o.createRootfs = try value(a)
             case "--grow-disk": o.growDisk = try value(a)
             case "--shrink-disk": o.shrinkDisk = try value(a)
-            case "--branch":
-                let v = try value(a)
-                guard DiskCreator.branches.contains(v) else { throw OptionError("--branch: stable or rc") }
-                o.createBranch = v
             case "--home-gib": o.createHomeGiB = try int(a)
-            case "--password": o.createPassword = try value(a)
-            case "--keep-cache": o.keepCache = true
-            case "--accept-eula": o.acceptLicense = true
             case "--ssh-password": o.showSSHPassword = try value(a)
             case "--resize-selftest":
                 let v = try value(a)
@@ -538,9 +520,9 @@ struct Options {
     }
 
     var isSelftest: Bool {
-        selftestDisplay || selftestOverlay || overlayPreview || selftestStall || selftestPill || selftestSettings || selftestProvision || selftestRemotePlay
+        selftestDisplay || selftestOverlay || overlayPreview || selftestStall || selftestPill || selftestSettings || selftestRemotePlay
             || selftestMetalCache || selftestPointer || selftestGameLayers || selftestStream || createDisk != nil || growDisk != nil
-            || shrinkDisk != nil || showSSHPassword != nil
+            || shrinkDisk != nil || reimageRootfs != nil || showSSHPassword != nil
     }
 
     /// Command line + saved settings (+ app bundle resources): what this boot runs with, and which
@@ -565,9 +547,6 @@ struct Options {
             AppBundle.fill(&o, settings: settings, overrides: &overrides)
             if Supervisor.isShrinkBoot {
                 try DiskShrinker.attachPending(&o)
-            } else {
-                Provision.attachPending(&o)
-                Provision.attachConfig(&o)
             }
             let words = o.cmdline.split(separator: " ")
             func add(_ key: String, _ value: @autoclosure () -> String?) {

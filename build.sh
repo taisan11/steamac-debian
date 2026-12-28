@@ -6,8 +6,8 @@
 #   ./build.sh            host stack, guest kernel, guest Venus Mesa, disk image
 #   ./build.sh host       only the macOS side (KosmicKrisp, libepoxy, virglrenderer, D3DMetal worker
 #                         and adapter, DXMT host executor + guest payload, libkrun, launcher)
-#   ./build.sh guest      only the guest side (kernel, rootfs, Mesa, Neptune, initramfs, layer, disk)
-#   ./build.sh guest-artifacts  guest artifacts for packaging, without building a guest disk
+#   ./build.sh guest      only the guest side (kernel, Debian rootfs + disk)
+#   ./build.sh guest-artifacts  guest artifacts for packaging (kernel + Debian disk/rootfs)
 #   ./build.sh dxmt       DXMT host executor + guest dlls/unixlib (requires Rosetta and linux/amd64 Docker)
 #   ./build.sh d3dmetal   D3DMetal renderer, adapter and Neptune payload (local GPTK tool with DXIL validators)
 set -euo pipefail
@@ -36,20 +36,13 @@ host() {
 
 guest_artifacts() {
     guest/kernel/build.sh
-    scripts/build-image.sh builder rootfs
-    # An explicit image override still goes through Mesa's verifier.
-    if [[ -z ${ROOTFS_IMG:-} ]] && python3 scripts/guest-artifacts.py check mesa >/dev/null 2>&1; then
-        echo ">> guest Mesa: reused verified libraries"
-    else
-        guest/mesa/build.sh
-    fi
-    guest/neptune/build.sh
-    scripts/build-image.sh initramfs layer
+    # Debian trixie minimal rootfs + GPT disk (p1 rootfs, p2 home): work/out/debian.img and
+    # work/out/debian-rootfs.img, built with Apple's `container` CLI (scripts/debian/build.sh).
+    scripts/build-image.sh
 }
 
 guest() {
     guest_artifacts
-    scripts/build-image.sh disk check
 }
 
 case ${1:-all} in

@@ -12,9 +12,9 @@ fi
 VM=${STEAMAC_VM:-"$APP/MacOS/steamac-vm"}
 GVPROXY=${STEAMAC_GVPROXY:-"$APP/Resources/gvproxy"}
 KERNEL=${STEAMAC_KERNEL:-"$OUT/Image"}
-DISK=${STEAMAC_DISK:-"$OUT/debian-rootfs.img"}
+DISK=${STEAMAC_DISK:-"$OUT/debian.img"}
 SSH_PORT=${STEAMAC_SSH_PORT:-2222}
-CMDLINE=${STEAMAC_CMDLINE:-"console=hvc0 root=/dev/vda rw rootwait"}
+CMDLINE=${STEAMAC_CMDLINE:-"console=hvc0 root=PARTLABEL=rootfs rw rootwait"}
 
 exec "$VM" \
     --kernel "$KERNEL" \

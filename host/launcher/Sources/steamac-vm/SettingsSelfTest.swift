@@ -611,37 +611,19 @@ enum SettingsSelfTest {
             step()
         }
 
-        /// The first-run assistant: DIR/settings-first-run.png (Welcome) and one PNG per later step,
-        /// Install with a made-up download status.
+        /// The first-run disk assistant: DIR/first-run.png.
         func assistantSteps(then: @escaping () -> Void) {
             CreateDiskWindowController.show(settings: settings, firstRun: true)
             guard let model = CreateDiskWindowController.visibleModel else {
                 failures.append("first-run: assistant did not open")
                 return then()
             }
-            let download = DiskCreator.Status(title: "Downloading SteamOS…", detail: "",
-                                              localizedTitle: String(localized: "Downloading SteamOS…"),
-                                              localizedDetail: String(localized: "\("42")% · \("1.9") of \("4.5") GB · \("38") MB/s"),
-                                              fraction: 0.33, stage: "reconstruct", stageFraction: 0.42)
-            var shots: ArraySlice<(String, () -> Void)> = [
-                ("first-run", { model.preview(step: .welcome) }),
-                ("first-run-setup", { model.preview(step: .setup) }),
-                ("first-run-license", { model.preview(step: .license) }),
-                ("first-run-install", { model.preview(step: .install, status: download, remaining: 7 * 60, running: true) }),
-                ("first-run-ready", { model.preview(step: .install, done: true) }),
-            ]
-            func shot() {
-                guard let (name, show) = shots.popFirst() else {
-                    CreateDiskWindowController.visibleWindow?.close()
-                    return then()
-                }
-                show()
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
-                    capture(name, CreateDiskWindowController.visibleWindow.flatMap(SettingsWindowController.snapshot))
-                    shot()
-                }
+            model.path = "/tmp/selftest-debian.img"
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
+                capture("first-run", CreateDiskWindowController.visibleWindow.flatMap(SettingsWindowController.snapshot))
+                CreateDiskWindowController.visibleWindow?.close()
+                then()
             }
-            shot()
         }
 
         func next() {

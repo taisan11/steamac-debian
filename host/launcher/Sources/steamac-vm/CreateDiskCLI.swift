@@ -1,32 +1,22 @@
 import Darwin
 import Foundation
 
-/// `steamac-vm --create-disk PATH`: DiskCreator without UI (same code as "Create New Disk…").
-/// Progress goes to stderr; SIGINT/SIGTERM cancel (downloaded chunks stay cached for a re-run).
-/// Downloads nothing until Valve's license is accepted (SteamOSLicense, `--accept-eula`).
+/// `steamac-vm --create-disk PATH [--home-gib N] [--rootfs IMAGE]`: DiskCreator without UI
+/// (same code as Settings > Advanced "Create New Disk…"). Progress goes to stderr; SIGINT/SIGTERM
+/// cancel. The rootfs image defaults to the bundled / dev build tree `debian-rootfs.img`.
 enum CreateDiskCLI {
     static func run(_ o: Options, settings: LauncherSettings) -> Never {
-        if SteamOSLicense.acceptedAt(settings) == nil {
-            guard o.acceptLicense else {
-                log("create-disk: \(SteamOSLicense.summary)\n"
-                    + "  End User License Agreement for SteamOS and Steam Client Back-Up Image: \(SteamOSLicense.eulaURL.absoluteString)\n"
-                    + "  Steam Subscriber Agreement: \(SteamOSLicense.ssaURL.absoluteString)\n"
-                    + "Read both and run again with --accept-eula to accept them.")
-                exit(2)
-            }
-            SteamOSLicense.accept(settings, via: "--accept-eula")
+        guard let rootfs = o.createRootfs ?? DiskCreator.defaultRootfsImage else {
+            log("create-disk: no rootfs image found (build it with scripts/debian/build.sh or pass --rootfs IMAGE)")
+            exit(2)
         }
         let creator = DiskCreator()
-        var request = DiskCreator.Request(path: o.createDisk!)
-        request.branch = o.createBranch ?? settings.steamosBranch
-        request.homeGiB = o.createHomeGiB
-        if let pw = o.createPassword { request.password = pw.isEmpty ? nil : pw }
-        request.keepCache = o.keepCache
+        let request = DiskCreator.Request(path: o.createDisk!, homeGiB: o.createHomeGiB, rootfsImage: rootfs)
         var lastLine = ""
         var lastPercent = -1
         creator.onStatus = { s in
             let pct = Int(s.fraction * 100)
-            let line = "\(s.title)"
+            let line = s.title
             guard line != lastLine || pct != lastPercent else { return }
             lastLine = line
             lastPercent = pct
@@ -43,17 +33,36 @@ enum CreateDiskCLI {
             src.resume()
             sources.append(src)
         }
-        log("create-disk: \(request.path) (branch \(request.branch), home \(request.homeGiB) GiB)")
+        log("create-disk: \(request.path) (rootfs \(rootfs), home \(request.homeGiB) GiB)")
         do {
             let r = try withExtendedLifetime(sources) { try creator.run(request) }
-            log("create-disk: done: \(r.path) = SteamOS \(r.buildID) (\(r.version)); first-boot payload \(r.payload)")
+            log("create-disk: done: \(r.path) (rootfs \(r.rootfsBytes >> 20) MiB, home \(request.homeGiB) GiB)")
             exit(0)
         } catch is DiskCreator.Cancelled {
-            log("create-disk: cancelled (run the same command again to resume; cache \(DiskCreator.cacheRoot(forDisk: (request.path as NSString).standardizingPath)))")
+            log("create-disk: cancelled")
             exit(130)
         } catch {
             log("create-disk: error: \(error)")
-            log("create-disk: \(NetworkFailure.message(error, server: .valve))")
+            exit(1)
+        }
+    }
+
+    /// `steamac-vm --reimage-rootfs DISK [--rootfs IMAGE]`: replace the rootfs partition (p1)
+    /// with a new rootfs image, keeping the home partition (p2). The VM must be stopped.
+    static func reimage(_ o: Options) -> Never {
+        guard let rootfs = o.createRootfs ?? DiskCreator.defaultRootfsImage else {
+            log("reimage-rootfs: no rootfs image found (build it with scripts/debian/build.sh or pass --rootfs IMAGE)")
+            exit(2)
+        }
+        do {
+            try DiskCreator.reimageRootfs(disk: o.reimageRootfs!, rootfsImage: rootfs) { f in
+                let pct = Int(f * 100)
+                if pct % 10 == 0 { log("reimage-rootfs: \(pct)%") }
+            }
+            log("reimage-rootfs: done: \(o.reimageRootfs!) (home kept)")
+            exit(0)
+        } catch {
+            log("reimage-rootfs: error: \(error)")
             exit(1)
         }
     }

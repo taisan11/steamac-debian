@@ -254,15 +254,13 @@ def rust_graph(manifest, features, target, prefix, location, runtime_only=False)
 
 rust_graph(krun / 'src/libkrun/Cargo.toml', krun_pin['FEATURES'], 'aarch64-apple-darwin',
            'libkrun-crate-', krun_location, runtime_only=True)
-rust_graph(root / 'guest/progress-agent/Cargo.toml', '', 'aarch64-unknown-linux-musl',
-           'progress-agent-crate-', res + '/steamac-layer.img:/usr/lib/steamac/fx-progress-agent')
 rust_graph(root / 'host/shader-store/Cargo.toml', '', 'aarch64-apple-darwin', 'shader-store-crate-',
            host + '/libsteamac_shader_store.dylib', runtime_only=True)
 
 # go version -m describes the exact binary (including versions other than the current
 # module graph). Download each module to an isolated, persistent cache, never a guess.
 goenv = dict(os.environ, GOMODCACHE=str(cache), GOWORK='off')
-for binary in ('gvproxy', 'desync'):
+for binary in ('gvproxy',):
     location = res + '/' + binary
     lines = run('go', 'version', '-m', str(bindir / binary)).splitlines()
     go_version = lines[0].split()[-1]
@@ -302,43 +300,19 @@ host_rust = re.search(r'^RUST_TOOLCHAIN=\$\{RUST_TOOLCHAIN:-([0-9.]+)\}',
                       krun_build, re.M)
 if not host_rust:
     raise RuntimeError('missing pinned host libkrun Rust toolchain')
-guest_rust = require(resources / 'steamac-layer.img.rustc-version').read_text().strip()
-if not re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+', guest_rust):
-    raise RuntimeError(f'invalid guest Rust toolchain version: {guest_rust}')
 for kind, version, location in (
-    ('host', host_rust.group(1), krun_location),
-    ('guest', guest_rust, res + '/steamac-layer.img:/usr/lib/steamac/fx-progress-agent')):
+    ('host', host_rust.group(1), krun_location),):
     url = 'https://github.com/rust-lang/rust/tree/' + version
     add('rust-runtime-' + kind, version, 'Apache-2.0 OR MIT', location, url,
         [(license, pinned_text('rust-' + version + '-' + license,
           'https://raw.githubusercontent.com/rust-lang/rust/' + version + '/' + license))
          for license in ('LICENSE-APACHE', 'LICENSE-MIT')])
 image = res + '/Image'
-init = res + '/initramfs.cpio.gz'
-layer = res + '/steamac-layer.img'
+layer = res + '/debian-rootfs.img'
 kernel_version = '7.2.9'
 archive('linux-kernel', kernel_version, 'GPL-2.0-only WITH Linux-syscall-note', image,
         'https://cdn.kernel.org/pub/linux/kernel/v7.x/linux-' + kernel_version + '.tar.xz',
         root / f'work/cache/kernel/linux-{kernel_version}.tar.xz', ('COPYING', 'LICENSES/exceptions/Linux-syscall-note', 'LICENSES/preferred/GPL-2.0'))
-# Use the package metadata recorded when the BusyBox binary was copied into the initramfs.
-busybox_version = require(resources / 'initramfs.cpio.gz.busybox-version').read_text().strip()
-if not busybox_version:
-    raise RuntimeError('missing BusyBox package version in initramfs.cpio.gz.busybox-version')
-busybox_copyright = require(resources / 'initramfs.cpio.gz.busybox-copyright')
-add('busybox-static', busybox_version, 'GPL-2.0-only', init + ':/bin/busybox',
-    'https://sources.debian.org/src/busybox/',
-    [('copyright', busybox_copyright.read_bytes()),
-     ('GPL-2.0', require(stage / 'linux-kernel/LICENSES/preferred/GPL-2.0').read_bytes())])
-archive('dosfstools', config['DOSFSTOOLS_VERSION'], 'GPL-3.0-or-later', init + ':/bin/{fsck.fat,mkfs.fat}',
-        config['DOSFSTOOLS_URL'], root / f"work/cache/dosfstools/{config['DOSFSTOOLS_VERSION']}/dosfstools-{config['DOSFSTOOLS_VERSION']}.tar.gz",
-        ('COPYING', 'LICENSE'))
-archive('e2fsprogs', config['E2FSPROGS_VERSION'], 'GPL-2.0-only AND LGPL-2.0-only AND BSD-3-Clause AND LicenseRef-MIT-SIPB',
-        init + ':/bin/mke2fs (static libext2fs/libuuid/libblkid/libcom_err)', config['E2FSPROGS_URL'],
-        root / f"work/cache/e2fsprogs/{config['E2FSPROGS_VERSION']}/e2fsprogs-{config['E2FSPROGS_VERSION']}.tar.xz",
-        ('NOTICE', 'debian/copyright', 'lib/uuid/COPYING'))
-archive('btrfs-progs', config['BTRFSPROGS_VERSION'], 'GPL-2.0-only', init + ':/bin/btrfstune',
-        config['BTRFSPROGS_URL'], root / f"work/cache/btrfs-progs/{config['BTRFSPROGS_VERSION']}/btrfs-progs-v{config['BTRFSPROGS_VERSION']}.tar.xz",
-        ('COPYING', 'LICENSE'))
 versions = {}
 for line in (root / 'guest/mesa/versions.env').read_text().splitlines():
     match = re.match(r'^([A-Z][A-Z0-9_]*)=(.*)$', line)

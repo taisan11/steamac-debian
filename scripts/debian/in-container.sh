@@ -95,16 +95,30 @@ rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/*.deb
 : > /etc/machine-id
 printf 'nameserver 1.1.1.1\nnameserver 8.8.8.8\n' > /etc/resolv.conf
 
-# --- copy the configured root filesystem into a fresh ext4 image (no loop device needed)
-rm -rf /rootfs /tmp/rootfs.tar
+# --- ext4 partition images (no loop device needed) and a GPT disk:
+#     p1 "rootfs" (ROOTFS_PART_MIB, ext4 with the configured tree)
+#     p2 "home"   (HOME_SIZE_GIB, ext4 skeleton with steam's .bash_profile; grows on boot)
+rm -rf /rootfs /tmp/rootfs.tar /tmp/rootfs.part /tmp/home.part /tmp/homestage
 mkdir -p /rootfs
 tar -C / --exclude=./proc --exclude=./sys --exclude=./dev --exclude=./work --exclude=./src \
     --exclude=./tmp --exclude=./run --exclude=./rootfs -cf /tmp/rootfs.tar .
 tar -C /rootfs -xf /tmp/rootfs.tar
 rm -f /tmp/rootfs.tar
 
-OUT=$WORK/out/debian-rootfs.img
-rm -f "$OUT"
-truncate -s "$ROOTFS_IMG_SIZE" "$OUT"
-mkfs.ext4 -q -F -L rootfs -d /rootfs "$OUT"
-echo "[debian-rootfs] $OUT: $(du -h "$OUT" | cut -f1) allocated, $(du -sh /rootfs | cut -f1) content"
+truncate -s "${ROOTFS_PART_MIB}M" /tmp/rootfs.part
+mkfs.ext4 -q -F -L rootfs -d /rootfs /tmp/rootfs.part
+
+mkdir -p /tmp/homestage/steam
+cp -a "$REPO/guest/debian/overlay/home/steam/." /tmp/homestage/steam/
+chown -R 1000:1000 /tmp/homestage/steam
+truncate -s "${HOME_SIZE_GIB}G" /tmp/home.part
+mkfs.ext4 -q -F -L home -m 0 -d /tmp/homestage /tmp/home.part
+
+# Also keep the bare rootfs partition image (bundled/downloaded for "Create New Disk…").
+dd if=/tmp/rootfs.part of=/work/out/debian-rootfs.img bs=1M conv=sparse status=none
+
+# GPT disk (p1 rootfs, p2 home), written by a dependency-free Python helper.
+python3 /src/scripts/debian/make-disk.py /work/out/debian.img /tmp/rootfs.part /tmp/home.part \
+    "$ROOTFS_PART_MIB" "$HOME_SIZE_GIB"
+rm -f /tmp/rootfs.part /tmp/home.part
+echo "[debian-disk] /work/out/debian.img: apparent $(du -h --apparent-size /work/out/debian.img | cut -f1), allocated $(du -h /work/out/debian.img | cut -f1); p1 rootfs ${ROOTFS_PART_MIB} MiB, p2 home ${HOME_SIZE_GIB} GiB"

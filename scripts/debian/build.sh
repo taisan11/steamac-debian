@@ -7,6 +7,7 @@ WORK=${STEAMAC_WORK:-$REPO/work}
 . "$REPO/scripts/debian/config.env"
 mkdir -p "$WORK/out" "$WORK/debian"
 exec container run --rm \
+    -e "HOME_SIZE_GIB=${HOME_SIZE_GIB:-64}" \
     -v "$REPO:/src:ro" \
     -v "$WORK:/work" \
     "$BUILDER_IMAGE" /src/scripts/debian/in-container.sh

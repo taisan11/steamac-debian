@@ -11,11 +11,10 @@
 #   Contents/Frameworks/Sparkle.framework  in-app updates (SparkleUpdates), build.sh's copy of
 #                                       SwiftPM's; without the XPC services (sandboxed apps only)
 #                                       and headers
-#   Contents/Resources/                 gvproxy, Image, initramfs.cpio.gz, steamac-layer.img,
-#                                       Intel virgl_render_server (Neptune; loads a user-supplied
-#                                       Apple D3DMetal framework at runtime),
-#                                       desync + steamdeck-images.pem (Valve RAUC CA) for
-#                                       "Create New Disk…", generated licenses/ notices,
+#   Contents/Resources/                 gvproxy, Image, debian-rootfs.img (p1 rootfs image for
+#                                       "Create New Disk…"), Intel virgl_render_server (Neptune; loads a
+#                                       user-supplied Apple D3DMetal framework at runtime),
+#                                       generated licenses/ notices,
 #                                       Assets.car + AppIcon.icns (app icon, see below),
 #                                       <lang>.lproj (string catalogs compiled by build.sh)
 # The SteamOS disk is not bundled (Settings > Advanced "Disk image" / "Create New Disk…"). Ad-hoc
@@ -38,8 +37,7 @@ ADAPTER="$KRUN_PREFIX/lib/libd3dmetal-native.dylib"
 die() { echo "bundle.sh: $*" >&2; exit 1; }
 
 # Fail before notices/staging (and before touching an existing app).
-python3 "$ROOT/scripts/guest-artifacts.py" check-release
-for f in Image initramfs.cpio.gz steamac-layer.img host/bin/gvproxy host/bin/desync Frameworks/Sparkle.framework/Sparkle; do
+for f in Image debian-rootfs.img host/bin/gvproxy Frameworks/Sparkle.framework/Sparkle; do
     [[ -f "$OUT/$f" ]] || die "missing $OUT/$f"
 done
 [[ -f "$WORKER" && -x "$WORKER" ]] || die "missing render worker: $WORKER (run host/virglrenderer/build.sh --neptune)"
@@ -145,18 +143,12 @@ while read -r dep; do
     [[ -e "$FW/${dep#@rpath/}" ]] || { echo "bundle.sh: $dep not bundled" >&2; exit 1; }
 done < <(otool -L "$exe" | awk 'NR > 1 {print $1}')
 
-# Resources (APFS clones where possible; the layer and kernel are rebuilt by the guest scripts).
-for f in Image initramfs.cpio.gz steamac-layer.img; do
+# Resources (APFS clones where possible).
+for f in Image debian-rootfs.img; do
     cp -c "$OUT/$f" "$TMP/Contents/Resources/$f" 2>/dev/null || cp "$OUT/$f" "$TMP/Contents/Resources/$f"
-    cp "$OUT/$f.inputs.json" "$TMP/Contents/Resources/$f.inputs.json"
-done
-for f in initramfs.cpio.gz.busybox-version initramfs.cpio.gz.busybox-copyright steamac-layer.img.rustc-version; do
-    cp "$OUT/$f" "$TMP/Contents/Resources/$f"
 done
 cp "$OUT/host/bin/gvproxy" "$TMP/Contents/Resources/gvproxy"
-cp "$OUT/host/bin/desync" "$TMP/Contents/Resources/desync"
-chmod 755 "$TMP/Contents/Resources/gvproxy" "$TMP/Contents/Resources/desync"
-cp "$ROOT/scripts/keys/steamdeck-images.pem" "$TMP/Contents/Resources/steamdeck-images.pem"
+chmod 755 "$TMP/Contents/Resources/gvproxy"
 for lproj in "$HERE/.build/l10n"/*.lproj; do
     [[ -d $lproj ]] || { echo "bundle.sh: no compiled localizations in $HERE/.build/l10n (run build.sh)" >&2; exit 1; }
     cp -R "$lproj" "$TMP/Contents/Resources/"
@@ -216,16 +208,12 @@ if failures:
 print(f'bundle.sh: Mach-O deployment targets <= macOS {minimum}')
 PY
 
-# Recheck the copied receipts and bytes before sealing the app. A concurrent
-# guest rebuild during assembly must not publish mismatched resources.
-python3 "$ROOT/scripts/guest-artifacts.py" check-bundle "$TMP/Contents/Resources"
-# Read the verified copy, not a possibly newer guest build in work/out.
 "$HERE/licenses.sh" "$TMP/Contents/Resources"
 [[ -s "$TMP/Contents/Resources/licenses/THIRD-PARTY-NOTICES.txt" ]] || { echo 'bundle.sh: missing notices index' >&2; exit 1; }
 
 # Sign inside-out: libraries, helper executables, Sparkle's helpers and framework, then the bundle
 # (executable + sealed resources). The worker has no extra entitlements.
-for f in "$FW"/*.dylib "$worker" "$TMP/Contents/Resources/gvproxy" "$TMP/Contents/Resources/desync" \
+for f in "$FW"/*.dylib "$worker" "$TMP/Contents/Resources/gvproxy" \
          "$FW/Sparkle.framework/Versions/B/Autoupdate" "$FW/Sparkle.framework/Versions/B/Updater.app" "$FW/Sparkle.framework"; do
     codesign --force --sign - --timestamp=none "$f"
 done

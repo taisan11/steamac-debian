@@ -65,7 +65,6 @@ for notice in virglrenderer-Neptune/COPYING virglrenderer-Neptune/LICENSE-neptun
               Neptune-guest-MinGW-w64/COPYING Neptune-guest-LLVM/LICENSE.TXT THIRD-PARTY-NOTICES.txt; do
     [[ -s "$SRC/Contents/Resources/licenses/$notice" ]] || die "missing Neptune license $notice in $SRC (rebuild the app)"
 done
-python3 "$ROOT/scripts/guest-artifacts.py" check-bundle "$SRC/Contents/Resources"
 # Releases ship every UI string in every language (build.sh only warns).
 python3 "$HERE/l10n.py" check --strict
 

@@ -125,11 +125,11 @@ enum AppBundle {
     /// Where a disk is looked for when Settings has none: Application Support, then the repo's
     /// work/out (next to the bundle, or the build tree recorded in Info.plist at bundle time).
     static func defaultDiskCandidates() -> [String] {
-        var c = [appSupportDir + "/steamos.img"]
-        let sibling = (Bundle.main.bundlePath as NSString).deletingLastPathComponent + "/steamos.img"
+        var c = [appSupportDir + "/debian.img"]
+        let sibling = (Bundle.main.bundlePath as NSString).deletingLastPathComponent + "/debian.img"
         if resources != nil { c.append(sibling) }
         if let out = Bundle.main.object(forInfoDictionaryKey: "SteamacBuildOut") as? String {
-            let p = out + "/steamos.img"
+            let p = out + "/debian.img"
             if !c.contains(p) { c.append(p) }
         }
         return c
@@ -156,7 +156,7 @@ enum AppBundle {
     }
 
     static var invalidDiskMessage: String {
-        String(localized: "Choose a raw SteamOS GPT disk with the SteamOS partitions (including esp, rootfs-A and home), not a recovery archive or Steam's macOS installer. Use Create SteamOS Disk to download and create the correct disk.")
+        String(localized: "Choose a raw steamac-debian disk image (with rootfs and home partitions), not a recovery archive or another installer's image. Use Create Disk to create the correct disk.")
     }
 
     /// Shared by both disk pickers: do not save a bad selection or silently ignore it.
