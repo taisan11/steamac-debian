@@ -51,6 +51,7 @@ jobs:
               - 'guest/debian/**'
               - 'guest/layer/**'
               - 'guest/progress-agent/**'
+              - '.github/workflows/release.yml'
       - id: meta
         run: echo "tag_push=${{ github.event_name == 'push' }}" >> "$GITHUB_OUTPUT"
 
