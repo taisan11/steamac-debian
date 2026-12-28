@@ -17,4 +17,27 @@ ln -sfn "$STEAMROOT" "$HOME/.steam/root"
 export VKD3D_DISABLE_EXTENSIONS=VK_KHR_shader_atomic_int64,VK_EXT_shader_image_atomic_int64
 /usr/lib/steamac/steam-gfx-path >/dev/null 2>&1 || true
 cd "$D"
-exec ./steam -deckard -steamos3 -gamepadui "$@"
+# First start / self-update: the bootstrapper applies the update and exits ("Update complete,
+# launching..."); start the updated client again (Steam-ARM's launcher does the same).
+BOOTLOG="$STEAMROOT/logs/bootstrap_log.txt"
+off=0
+[ -f "$BOOTLOG" ] && off=$(wc -c < "$BOOTLOG")
+tries=0
+while :; do
+    ./steam -deckard -steamos3 -gamepadui "$@"
+    rc=$?
+    n=0
+    while [ "$n" -lt 5 ] && ! pgrep -u "$(id -u)" -x steam >/dev/null 2>&1; do n=$((n + 1)); sleep 1; done
+    if pgrep -u "$(id -u)" -x steam >/dev/null 2>&1; then
+        while pgrep -u "$(id -u)" -x steam >/dev/null 2>&1; do sleep 2; done
+        exit 0
+    fi
+    if [ "$tries" -lt 2 ] && [ -f "$BOOTLOG" ] && [ "$(wc -c < "$BOOTLOG")" -gt "$off" ] \
+        && tail -c +$((off + 1)) "$BOOTLOG" | grep -q "Update complete, launching"; then
+        tries=$((tries + 1))
+        off=$(wc -c < "$BOOTLOG")
+        sleep 1
+        continue
+    fi
+    exit "$rc"
+done
