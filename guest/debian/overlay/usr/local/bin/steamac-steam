@@ -1,0 +1,20 @@
+#!/bin/sh
+# sway autostart: bootstrap Valve's ARM64 Steam client on first run, then start Big Picture.
+set -e
+STEAMROOT="$HOME/.local/share/Steam"
+D="$STEAMROOT/steamrtarm64"
+if [ ! -x "$D/steam" ]; then
+    /usr/local/bin/steamac-steam-bootstrap
+fi
+# Client-side links Steam expects (~/.steam/steam -> the client folder).
+mkdir -p "$HOME/.steam"
+ln -sfn "$STEAMROOT" "$HOME/.steam/steam"
+ln -sfn "$STEAMROOT" "$HOME/.steam/root"
+[ -d "$STEAMROOT/linuxarm64" ] && ln -sfn "$STEAMROOT/linuxarm64" "$HOME/.steam/sdkarm64"
+[ -d "$STEAMROOT/linux64" ] && ln -sfn "$STEAMROOT/linux64" "$HOME/.steam/sdk64"
+[ -d "$STEAMROOT/linux32" ] && ln -sfn "$STEAMROOT/linux32" "$HOME/.steam/sdk32"
+
+export VKD3D_DISABLE_EXTENSIONS=VK_KHR_shader_atomic_int64,VK_EXT_shader_image_atomic_int64
+/usr/lib/steamac/steam-gfx-path >/dev/null 2>&1 || true
+cd "$D"
+exec ./steam -deckard -steamos3 -gamepadui "$@"

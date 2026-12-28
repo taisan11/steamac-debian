@@ -1,0 +1,10 @@
+#!/bin/sh
+# Start the Steam Big Picture session under sway (Wayland + Xwayland) on tty1.
+uid=$(id -u)
+export XDG_RUNTIME_DIR="/run/user/$uid"
+i=0
+while [ ! -d "$XDG_RUNTIME_DIR" ] && [ "$i" -lt 100 ]; do i=$((i + 1)); sleep 0.1; done
+export XDG_SESSION_TYPE=wayland
+export XDG_CURRENT_DESKTOP=sway
+export LANG=C.UTF-8 LC_ALL=C.UTF-8
+exec dbus-run-session -- sway --config /etc/sway/config

@@ -1,0 +1,112 @@
+#!/usr/bin/python3
+"""Bootstrap Valve's ARM64 Steam client (Steam Frame build) into ~/.local/share/Steam/steamrtarm64.
+
+Approach ported from Steam-ARM (steam-arm-install.sh client_manifest/client_pkg): fetch
+steam_client_linuxarm64, download the bins_linuxarm64_linuxarm64 package, verify its checksum
+from the manifest, unpack it as the user and create the -deckard client's openvrpaths placeholder.
+The client updates itself afterwards.
+"""
+import hashlib
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import urllib.request
+import zipfile
+from pathlib import Path
+
+CDN = "https://client-update.steamstatic.com"
+MANIFEST = CDN + "/steam_client_linuxarm64"
+PKG = "bins_linuxarm64_linuxarm64"
+
+
+def log(msg):
+    print("steamac-steam-bootstrap: " + msg, file=sys.stderr, flush=True)
+
+
+def fetch(url, dest):
+    log("downloading " + url)
+    with urllib.request.urlopen(url, timeout=60) as r, open(dest, "wb") as f:
+        shutil.copyfileobj(r, f, 1 << 20)
+
+
+def main():
+    steamroot = Path.home() / ".local/share/Steam"
+    dest = steamroot / "steamrtarm64"
+    steamroot.mkdir(parents=True, exist_ok=True)
+    stage = Path(tempfile.mkdtemp(prefix="steam-client.", dir=str(steamroot)))
+    try:
+        manifest = stage / "manifest"
+        fetch(MANIFEST, manifest)
+        text = manifest.read_text(errors="replace")
+        entry = re.search(r'"' + re.escape(PKG) + r'\.zip\.[0-9a-f]+', text)
+        if not entry:
+            log("Valve's manifest has no %s package entry" % PKG)
+            return 1
+        entry = entry.group(0).lstrip('"')
+        m = re.search(r'"' + re.escape(PKG) + r'"\s*\{([^}]*)\}', text, re.S)
+        sha2 = None
+        if m:
+            sm = re.search(r'"sha2"\s+"([0-9a-f]{64})"', m.group(1))
+            if sm:
+                sha2 = sm.group(1)
+        zip_path = stage / "client.zip"
+        cached = Path.home() / ".cache/steamac-client.zip"
+        if cached.is_file():
+            log("using cached %s" % cached)
+            shutil.copyfile(cached, zip_path)
+        else:
+            fetch(CDN + "/" + entry, zip_path)
+        digest = hashlib.sha256(zip_path.read_bytes()).hexdigest() if sha2 else hashlib.sha1(zip_path.read_bytes()).hexdigest()
+        want = sha2 if sha2 else entry.rsplit(".", 1)[-1]
+        if digest != want:
+            log("client package checksum mismatch (got %s, want %s)" % (digest, want))
+            return 1
+        new = Path(tempfile.mkdtemp(prefix=".steamrtarm64-new.", dir=str(steamroot)))
+        count = 0
+        with zipfile.ZipFile(zip_path) as z:
+            for info in z.infolist():
+                name = info.filename.replace("\\", "/")
+                if name.endswith("/") or name.startswith("/") or ".." in name.split("/"):
+                    continue
+                out = new / name
+                out.parent.mkdir(parents=True, exist_ok=True)
+                with z.open(info) as src, open(out, "wb") as dst:
+                    shutil.copyfileobj(src, dst)
+                mode = (info.external_attr >> 16) & 0o777
+                if mode:
+                    os.chmod(out, mode & 0o755)
+                count += 1
+        log("extracted %d files" % count)
+        # Archive modes are unreliable: mark programs and scripts executable.
+        for p in (new / "steamrtarm64").rglob("*"):
+            if p.is_file():
+                try:
+                    head = p.read_bytes()[:4]
+                except OSError:
+                    continue
+                if head == b"\x7fELF" or p.suffix == ".sh":
+                    os.chmod(p, 0o755)
+        src_client = new / "steamrtarm64"
+        if not (src_client / "steam").exists():
+            log("client program missing after unpacking (Valve may have changed the layout)")
+            return 1
+        if dest.exists():
+            shutil.rmtree(dest)
+        src_client.rename(dest)
+        shutil.rmtree(new, ignore_errors=True)
+        # The -deckard client reads a VR runtime registry; an empty one keeps it quiet.
+        vr = Path.home() / ".config/openvr/openvrpaths.vrpath"
+        vr.parent.mkdir(parents=True, exist_ok=True)
+        if not vr.exists():
+            vr.write_text('{\n  "config": [],\n  "external_drivers": null,\n  "jsonid": "vrpathreg",\n  "log": [],\n  "runtime": [],\n  "version": 1\n}\n')
+        log("Steam client ready in %s" % dest)
+        return 0
+    finally:
+        shutil.rmtree(stage, ignore_errors=True)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

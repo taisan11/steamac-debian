@@ -1,0 +1,4 @@
+# steamac-debian: minimal sway config. Single fullscreen output; Steam Big Picture only.
+output * bg #000000 solid_color
+xwayland enable
+exec /usr/local/bin/steamac-steam

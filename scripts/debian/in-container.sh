@@ -1,0 +1,104 @@
+#!/bin/bash
+# Runs inside the arm64 Debian (trixie-slim) builder container. Apple's `container` cannot
+# mount/mknod, so debootstrap is not used: packages are installed into the container's own
+# root filesystem (a minimal trixie), configured, then copied into a fresh ext4 image
+# work/out/debian-rootfs.img (the VM's /dev/vda).
+set -euo pipefail
+REPO=/src
+WORK=/work
+. "$REPO/scripts/debian/config.env"
+export DEBIAN_FRONTEND=noninteractive
+
+# Never start services during package installation.
+printf '#!/bin/sh\nexit 101\n' > /usr/sbin/policy-rc.d
+chmod 0755 /usr/sbin/policy-rc.d
+
+apt-get update
+# shellcheck disable=SC2086
+apt-get install -y --no-install-recommends $DEBIAN_PACKAGES
+rm -f /usr/sbin/policy-rc.d
+
+# --- identity and login (dev default password: steam)
+echo steamac > /etc/hostname
+cat > /etc/hosts <<'EOF'
+127.0.0.1 localhost steamac
+::1 localhost
+EOF
+echo 'root:steam' | chpasswd
+for g in video render input audio; do getent group "$g" >/dev/null || groupadd --system "$g"; done
+useradd -m -s /bin/bash steam || true
+usermod -aG video,render,input,audio steam
+echo 'steam:steam' | chpasswd
+
+# --- overlay (autologin, sway session, Steam bootstrap, networkd, mesa env)
+cp -a "$REPO/guest/debian/overlay/." /
+chmod 0755 /usr/local/bin/steamac-* 2>/dev/null || true
+chmod 0644 /etc/sway/config /etc/systemd/network/20-wired.network
+chown -R 1000:1000 /home/steam
+
+# --- enable units
+WANTS=/etc/systemd/system/multi-user.target.wants
+mkdir -p "$WANTS" /etc/systemd/system/getty.target.wants \
+         /etc/systemd/system/sockets.target.wants
+ln -sf /usr/lib/systemd/system/ssh.service "$WANTS/ssh.service" 2>/dev/null || \
+    ln -sf /lib/systemd/system/ssh.service "$WANTS/ssh.service"
+ln -sf /lib/systemd/system/serial-getty@.service /etc/systemd/system/getty.target.wants/serial-getty@hvc0.service
+ln -sf /lib/systemd/system/systemd-networkd.service /etc/systemd/system/sockets.target.wants/systemd-networkd.socket 2>/dev/null || true
+mkdir -p /etc/systemd/system/sysinit.target.wants
+ln -sf /lib/systemd/system/systemd-networkd.service /etc/systemd/system/sysinit.target.wants/systemd-networkd.service
+ln -sf /lib/systemd/system/systemd-networkd.socket /etc/systemd/system/sockets.target.wants/systemd-networkd.socket
+ln -sf /lib/systemd/system/systemd-networkd.service "$WANTS/systemd-networkd.service"
+
+# --- Venus Mesa + DXMT/Neptune payloads (Phase 2 spike: reused from the upstream release layer
+#     extracted to work/out/upstream-layer; replaced by a built-from-source tree later)
+SRC_LAYER=/work/out/upstream-layer
+SRC_LAYER=/work/out/upstream-layer
+if [ -d "$SRC_LAYER/usr" ]; then
+    mkdir -p /usr/lib/dri /usr/lib/gbm /usr/share/vulkan/icd.d /usr/share/glvnd \
+             /usr/share/guestos /usr/lib/steamac/x86_64
+    cp -a "$SRC_LAYER/usr/lib/dri/." /usr/lib/dri/
+    cp -a "$SRC_LAYER/usr/lib/gbm/." /usr/lib/gbm/
+    cp -a "$SRC_LAYER/usr/lib/libgallium-26.3.2.so" /usr/lib/
+    cp -a "$SRC_LAYER/usr/lib/libEGL_mesa.so"* "$SRC_LAYER/usr/lib/libGLX_mesa.so"* \
+          "$SRC_LAYER/usr/lib/libgbm.so"* "$SRC_LAYER/usr/lib/libvulkan_virtio.so" /usr/lib/
+    cp -a "$SRC_LAYER/usr/share/vulkan/icd.d/." /usr/share/vulkan/icd.d/
+    cp -a "$SRC_LAYER/usr/share/glvnd/." /usr/share/glvnd/
+    cp -a "$SRC_LAYER/usr/share/drirc.d" /usr/share/
+    cp -a "$SRC_LAYER/usr/share/guestos/." /usr/share/guestos/
+    cp -a "$SRC_LAYER/usr/lib/steamac/x86_64/fault-report.so" /usr/lib/steamac/x86_64/ 2>/dev/null || true
+    cp -a "$SRC_LAYER/usr/lib/steamac/dxmt" /usr/lib/steamac/
+    cp -a "$SRC_LAYER/usr/lib/steamac/neptune-payload" /usr/lib/steamac/
+    cp -a "$SRC_LAYER/usr/lib/steamac/fossilize-replay" /usr/lib/steamac/ 2>/dev/null || true
+    # our fork's DXMT helper scripts
+    for f in steam-gfx-path steam-compat-default steam-dxmt-tool steam_vdf.py; do
+        cp -a "$REPO/guest/layer/usr/lib/steamac/$f" /usr/lib/steamac/
+    done
+    chmod 0755 /usr/lib/steamac/steam-gfx-path /usr/lib/steamac/steam-compat-default /usr/lib/steamac/steam-dxmt-tool
+    echo "[debian-rootfs] Mesa/DXMT overlay copied; missing shared libraries:"
+    for lib in /usr/lib/libvulkan_virtio.so /usr/lib/libgallium-26.3.2.so /usr/lib/libEGL_mesa.so.0.0.0 \
+               /usr/lib/libGLX_mesa.so.0.0.0 /usr/lib/dri/zink_dri.so /usr/lib/libgbm.so.1.0.0; do
+        [ -e "$lib" ] || continue
+        ldd "$lib" 2>/dev/null | grep "not found" | sed "s|^|  $lib: |" || true
+    done
+else
+    echo "[debian-rootfs] no $SRC_LAYER: building without Venus Mesa (software rendering only)" >&2
+fi
+
+# --- clean up
+rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/*.deb
+: > /etc/machine-id
+printf 'nameserver 1.1.1.1\nnameserver 8.8.8.8\n' > /etc/resolv.conf
+
+# --- copy the configured root filesystem into a fresh ext4 image (no loop device needed)
+rm -rf /rootfs /tmp/rootfs.tar
+mkdir -p /rootfs
+tar -C / --exclude=./proc --exclude=./sys --exclude=./dev --exclude=./work --exclude=./src \
+    --exclude=./tmp --exclude=./run --exclude=./rootfs -cf /tmp/rootfs.tar .
+tar -C /rootfs -xf /tmp/rootfs.tar
+rm -f /tmp/rootfs.tar
+
+OUT=$WORK/out/debian-rootfs.img
+rm -f "$OUT"
+truncate -s "$ROOTFS_IMG_SIZE" "$OUT"
+mkfs.ext4 -q -F -L rootfs -d /rootfs "$OUT"
+echo "[debian-rootfs] $OUT: $(du -h "$OUT" | cut -f1) allocated, $(du -sh /rootfs | cut -f1) content"
