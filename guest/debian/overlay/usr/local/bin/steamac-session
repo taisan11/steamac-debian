@@ -11,4 +11,8 @@ export LANG=C.UTF-8 LC_ALL=C.UTF-8
 export LD_LIBRARY_PATH="/usr/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 export MESA_LOADER_DRIVER_OVERRIDE=zink
 export MESA_GL_VERSION_OVERRIDE=4.6 MESA_GLSL_VERSION_OVERRIDE=460
+# Host contract services (fx.progress boot/session reporting, fx.clipboard).
+i=0
+while [ ! -S "$XDG_RUNTIME_DIR/bus" ] && [ "$i" -lt 50 ]; do i=$((i + 1)); sleep 0.1; done
+systemctl --user start fx-progress-agent.service fx-clipboard-agent.service 2>/dev/null || true
 exec dbus-run-session -- sway --config /etc/sway/config

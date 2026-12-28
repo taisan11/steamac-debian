@@ -75,11 +75,6 @@ if [ -d "$SRC_LAYER/usr" ]; then
     cp -a "$SRC_LAYER/usr/lib/steamac/dxmt" /usr/lib/steamac/
     cp -a "$SRC_LAYER/usr/lib/steamac/neptune-payload" /usr/lib/steamac/
     cp -a "$SRC_LAYER/usr/lib/steamac/fossilize-replay" /usr/lib/steamac/ 2>/dev/null || true
-    # our fork's DXMT helper scripts
-    for f in steam-gfx-path steam-compat-default steam-dxmt-tool steam_vdf.py; do
-        cp -a "$REPO/guest/layer/usr/lib/steamac/$f" /usr/lib/steamac/
-    done
-    chmod 0755 /usr/lib/steamac/steam-gfx-path /usr/lib/steamac/steam-compat-default /usr/lib/steamac/steam-dxmt-tool
     echo "[debian-rootfs] Mesa/DXMT overlay copied; missing shared libraries:"
     for lib in /usr/lib/libvulkan_virtio.so /usr/lib/libgallium-26.3.2.so /usr/lib/libEGL_mesa.so.0.0.0 \
                /usr/lib/libGLX_mesa.so.0.0.0 /usr/lib/dri/zink_dri.so /usr/lib/libgbm.so.1.0.0; do
@@ -89,6 +84,32 @@ if [ -d "$SRC_LAYER/usr" ]; then
 else
     echo "[debian-rootfs] no $SRC_LAYER: building without Venus Mesa (software rendering only)" >&2
 fi
+
+# --- guest layer (Phase 4): steamac helper scripts, progress agent, systemd units, udev rules
+LAYER="$REPO/guest/layer/usr"
+mkdir -p /usr/lib/steamac /usr/lib/udev/rules.d
+for f in audio-layout compact-disk mac-clock-format reclaim-memory stage-d3dmetal-tool.py steam_vdf.py \
+         steam-compat-default steam-dxmt-tool steam-gfx-env steam-gfx-path steam-idle-screensaver \
+         steam-native-resolution steam-profiles-wait steam-shader-defaults steam-shader-precache \
+         steam-share-library steam-title-defaults; do
+    install -m 0755 "$LAYER/lib/steamac/$f" /usr/lib/steamac/$f
+done
+install -m 0755 /work/cache/progress-agent/fx-progress-agent /usr/lib/steamac/fx-progress-agent
+install -m 0644 "$LAYER/lib/udev/rules.d/70-fx-clipboard.rules" "$LAYER/lib/udev/rules.d/70-fx-progress.rules" /usr/lib/udev/rules.d/
+for d in coredump.conf.d logind.conf.d sleep.conf.d system.conf.d user.conf.d; do
+    [ -d "$LAYER/lib/systemd/$d" ] && cp -a "$LAYER/lib/systemd/$d" /usr/lib/systemd/
+done
+mkdir -p /usr/lib/systemd/system /usr/lib/systemd/user
+for f in fx-clock-sync.service fx-compact-disk.path fx-compact-disk.service fx-pad.service fx-pad@.service \
+         fx-reclaim-memory.path fx-reclaim-memory.service; do
+    install -m 0644 "$LAYER/lib/systemd/system/$f" /usr/lib/systemd/system/$f
+done
+for f in fx-clipboard-agent.service fx-progress-agent.service steamac-replay-memory.service \
+         steamac-shader-precache.service; do
+    install -m 0644 "$LAYER/lib/systemd/user/$f" /usr/lib/systemd/user/$f
+done
+ln -sf /usr/lib/systemd/system/fx-compact-disk.path /etc/systemd/system/multi-user.target.wants/fx-compact-disk.path
+ln -sf /usr/lib/systemd/system/fx-reclaim-memory.path /etc/systemd/system/multi-user.target.wants/fx-reclaim-memory.path
 
 # --- clean up
 rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/*.deb
