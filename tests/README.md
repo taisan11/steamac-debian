@@ -28,7 +28,7 @@ tests/
 │   ├── venus/                      * Vulkan commands, shared memory and fences
 │   ├── kosmickrisp/                * Guest Vulkan draws through KosmicKrisp
 │   ├── d3dmetal/                   * Direct3D rendering through Apple's toolkit
-│   ├── dxmt/                       * DXMT rendering through the WMTR transport
+│   ├── dxmt/                       * DXMT rendering through the WMTR transport (default path)
 │   ├── shader-cache/               * Cache reuse and invalidation across launches
 │   └── presentation/               * Guest frames, resizing and host display
 ├── proton/                         * Tool selection, DLL loading and prefix isolation
@@ -61,7 +61,7 @@ other games.
 ## Run the Dozen and Neptune checks
 
 Start with the [Dozen prerequisites](../guest/neptune/dozen/README.md#build-on-macos),
-a built host, current guest artifacts and a SteamOS disk with Proton 11.0 (ARM64).
+a built host, current guest artifacts and a Debian disk with Proton 11.0 (ARM64).
 Shut down any VM using that disk. The runner boots it **writable**, uses a temporary
 Proton prefix, keeps Steam stopped and powers off after the checks.
 
@@ -167,3 +167,19 @@ reaches the same Neptune swapchain through DXVK and Dozen. Without
 it still presented 120 frames, but the guest kernel reported three failed
 `RESOURCE_MAP_BLOB` commands. The check requires an initialized Neptune window
 and zero such errors during the probes. It does not cover Tekken's other crashes.
+
+## Debian guest tests (Phase 2-4)
+
+The SteamOS-only tests (initramfs provisioning, gamescope session, Desktop Mode, RAUC/shrink)
+were removed with the Debian port. The Debian guest is built and booted with:
+
+```sh
+scripts/debian/build.sh          # debian.img + debian-rootfs.img (Apple container CLI)
+scripts/debian/build-mesa.sh     # optional: Mesa 26.3.2 Venus + zink from source
+scripts/debian/run-spike.sh      # boot the Debian disk with the launcher binary
+```
+
+Guest scripts under `scripts/test/` that do not depend on SteamOS (steam-gfx-path,
+steam-compat-default, steam-dxmt-tool, audio-layout, mac-clock-format, vcpu-affinity,
+hid-passthrough, neptune, remote-play-discovery, shared-bgra, vk-minmax, dxmt-source-pin)
+remain valid.
