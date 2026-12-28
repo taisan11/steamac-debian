@@ -1,5 +1,5 @@
 #!/bin/sh
-# Build the host virglrenderer (Venus over MoltenVK or KosmicKrisp) that libkrun links against.
+# Build the host virglrenderer (Venus over KosmicKrisp) that libkrun links against.
 #
 #   host/virglrenderer/build.sh        build/refresh work/out/host/{lib,include}/virgl...
 #   host/virglrenderer/build.sh --neptune  also build the Intel render worker for D3DMetal
@@ -20,9 +20,8 @@
 # PR #2834, which the steamac MoltenVK (host/moltenvk, utmapp/MoltenVK 05604465) carries.
 #
 # Vulkan: no loader and no link-time driver. The driver dylib is opened at runtime
-# (vulkan-dload, patch 0013): VKR_VULKAN_DRIVER names it (@rpath/libvulkan_kosmickrisp.dylib
-# for KosmicKrisp, host/kosmickrisp), the steamac MoltenVK (@rpath/libMoltenVK.dylib, built
-# by host/moltenvk/build.sh if missing) when unset.
+# (vulkan-dload, patch 0013): VKR_VULKAN_DRIVER names it, and @rpath/libvulkan_kosmickrisp.dylib
+# (KosmicKrisp, host/kosmickrisp) is the default when unset. MoltenVK is not built or bundled.
 # Venus only runs behind virglrenderer's render server; it is built in "thread" mode
 # (server + workers are threads inside the VMM process, no extra executable).
 # Output install_name: @rpath/libvirglrenderer.1.dylib.
@@ -70,7 +69,7 @@ UPSTREAM_COMMIT=aafa9bd234a43c31004ec768ce000b21cf7b99ca
 PYYAML_VERSION=6.0.3
 MAKO_VERSION=1.3.10
 BREW_DEPS="meson ninja pkgconf"
-export MACOSX_DEPLOYMENT_TARGET=15.0
+export MACOSX_DEPLOYMENT_TARGET=27.0
 
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../.." && pwd)
@@ -80,7 +79,6 @@ build=$work/build
 worker=$work/worker-x86
 stage=$work/stage
 out=$root/work/out/host
-mvk_lib=$out/lib/libMoltenVK.dylib
 kk_lib=$out/lib/libvulkan_kosmickrisp.dylib
 
 case ${1:-} in
@@ -98,8 +96,9 @@ if [ ! -f "$out/lib/libepoxy.0.dylib" ] || [ ! -f "$out/lib/pkgconfig/epoxy.pc" 
 fi
 export PKG_CONFIG_PATH="$out/lib/pkgconfig"
 export PKG_CONFIG_LIBDIR="$out/lib/pkgconfig" # native dependencies come from our source builds
-if [ ! -f "$mvk_lib" ]; then
-	"$root/host/moltenvk/build.sh"
+if [ ! -f "$kk_lib" ]; then
+	echo "missing $kk_lib: run host/kosmickrisp/build.sh first (KosmicKrisp is the only host Vulkan driver)" >&2
+	exit 1
 fi
 
 mkdir -p "$work" "$out"
@@ -224,16 +223,12 @@ echo ">> $out/lib/libvirglrenderer.1.dylib"
 otool -L "$out/lib/libvirglrenderer.1.dylib"
 
 # --- standalone Venus check: renderer init, capset, context, host blob exported as shm fd,
-#     with every installed driver (MoltenVK by default, KosmicKrisp when built)
+#     with KosmicKrisp (the default and only host Vulkan driver)
 check=$work/venus_check
 clang -std=c11 -Wall -Werror -o "$check" "$here/test/venus_check.c" \
 	-I"$out/include" -L"$out/lib" -lvirglrenderer -Wl,-rpath,"$out/lib"
-echo ">> venus_check: MoltenVK"
-"$check"
-if [ -f "$kk_lib" ]; then
-	echo ">> venus_check: KosmicKrisp"
-	VKR_VULKAN_DRIVER=@rpath/libvulkan_kosmickrisp.dylib "$check"
-fi
+echo ">> venus_check: KosmicKrisp"
+VKR_VULKAN_DRIVER=@rpath/libvulkan_kosmickrisp.dylib "$check"
 echo ">> reply-resource (0022)"
 python3 "$here/test/reply-resource.py" "$build/src/libvirglrenderer.1.dylib"
 echo ">> context-diagnostics (0023)"

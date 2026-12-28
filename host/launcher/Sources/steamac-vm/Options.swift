@@ -113,7 +113,7 @@ struct Options {
     /// Settings > General "Use the Mac's time zone and clock format": MacTime kernel parameters.
     var macTime = true
     /// Host Vulkan driver of this boot (virglrenderer opens it; VM.start).
-    var vulkanDriver = LauncherSettings.VulkanDriver.moltenvk
+    var vulkanDriver = LauncherSettings.VulkanDriver.kosmickrisp
     /// Experimental wmtr context type: its executor library (STEAMAC_WMTR_LIB, set by VM.start
     /// with STEAMAC_WMTR=1); nil = off.
     var wmtrLibrary: String?
@@ -191,7 +191,7 @@ struct Options {
                       [--mouse auto|tablet|capture] [--no-gamepad] [--pad auto|xbox360|dualsense|dualshock4|steamcontroller]
                       [--krun-log-level 0-5] [--perf-stats]
                       [--no-crash-reports] [--steam-client frame|deck|deckbeta]
-                      [--vulkan-driver moltenvk|kosmickrisp] [--lan-remote-play | --no-lan-remote-play]
+                      [--lan-remote-play | --no-lan-remote-play]
                       [--wmtr-lib PATH | --no-wmtr] [--gptk PATH | --no-gptk] [--no-free-page-replace]
                       [--no-memory-reclaim]
            steamac-vm --selftest-display [--headless] [--selftest-out DIR] [--display WxH]
@@ -293,15 +293,10 @@ struct Options {
                            frame: Valve's Steam Frame client beta (stock; until an account is remembered
                            the Steam Deck client is used for its on-screen sign-in QR code).
                            Switching downloads the other client (~1 GB) when Steam starts.
-      --vulkan-driver D    host Vulkan driver behind Venus (default: Settings > Advanced "Vulkan driver",
-                           KosmicKrisp where available, else MoltenVK):
-                           kosmickrisp: Mesa's KosmicKrisp on Metal 4 (macOS 26 or newer, builds that
-                           include it: host/kosmickrisp);
-                           moltenvk: MoltenVK with steamac's patches (every Mac).
-                           Switching makes Steam and games rebuild their shader caches.
-      --wmtr-lib PATH      experimental: offer the guest the wmtr virtio-gpu context type (capset 30), DXMT's
+      --vulkan-driver D    host Vulkan driver behind Venus (only KosmicKrisp, Metal 4, macOS 27+)
+      --wmtr-lib PATH      offer the guest the wmtr virtio-gpu context type (capset 30), DXMT's
                            winemetal calls run on this Mac's Metal by the executor library PATH
-                           (default: Settings > Advanced "Allow DXMT", off unless changed)
+                           (default: Settings > Advanced "Allow DXMT", on unless turned off)
       --no-wmtr            the guest gets no wmtr context type for this run
       --gptk PATH          enable SteamMac D3DMetal for this boot using Apple's D3DMetal.framework at PATH
                            (experimental, needs Rosetta and Proton 11 ARM64; default: Settings > Advanced, off)
@@ -464,7 +459,7 @@ struct Options {
             case "--vulkan-driver":
                 let v = try value(a)
                 guard let d = LauncherSettings.VulkanDriver(rawValue: v) else {
-                    throw OptionError("--vulkan-driver: moltenvk or kosmickrisp")
+                    throw OptionError("--vulkan-driver: only kosmickrisp is supported")
                 }
                 o.vulkanDriver = d
             case "--wmtr-lib": o.wmtrLibrary = try value(a)
@@ -575,11 +570,7 @@ struct Options {
         var o = try parse(argv)
         var overrides = o.applySettings(settings)
         if !o.isSelftest, let reason = o.vulkanDriver.unavailableReason {
-            guard !o.explicit.contains("--vulkan-driver") else {
-                throw OptionError("--vulkan-driver \(o.vulkanDriver.rawValue): \(o.vulkanDriver.name) \(reason)")
-            }
-            log("gpu: \(o.vulkanDriver.name) \(reason); using MoltenVK")
-            o.vulkanDriver = .moltenvk
+            throw OptionError("\(o.vulkanDriver.name) \(reason)")
         }
         if !o.isSelftest, let lib = o.wmtrLibrary, let reason = LauncherSettings.Wmtr.unavailableReason(lib) {
             guard !o.explicit.contains("--wmtr-lib") else { throw OptionError("--wmtr-lib: \(reason)") }

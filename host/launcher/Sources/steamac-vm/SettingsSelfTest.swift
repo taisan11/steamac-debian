@@ -68,7 +68,7 @@ enum SettingsSelfTest {
             let boot = folder + "/boot"
             try Data().write(to: URL(fileURLWithPath: boot))
             let base = ["steamac-vm", "--kernel", boot, "--disk", boot, "--no-ssh",
-                        "--headless", "--frame-dump", "/dev/null", "--vulkan-driver", "moltenvk"]
+                        "--headless", "--frame-dump", "/dev/null", "--vulkan-driver", "kosmickrisp"]
             let cases: [(String, String, Bool, [String], [String], String?)] = [
                 ("no folder", "", true, [], [], nil),
                 ("folder enabled", folder, true, [], ["1"], nil),
@@ -181,7 +181,7 @@ enum SettingsSelfTest {
         }
         let missing = NSTemporaryDirectory() + "Missing GPTK \(UUID().uuidString)/D3DMetal.framework"
         let base = ["steamac-vm", "--kernel", "/dev/null", "--disk", "/dev/null", "--no-ssh",
-                    "--headless", "--frame-dump", "/dev/null", "--vulkan-driver", "moltenvk"]
+                    "--headless", "--frame-dump", "/dev/null", "--vulkan-driver", "kosmickrisp"]
         var failures: [String] = []
         func check(_ ok: Bool, _ name: String) {
             if !ok { failures.append("GPTK: \(name)") }

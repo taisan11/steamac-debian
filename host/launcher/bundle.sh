@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Assemble work/out/FX Steam Launcher.app (called by build.sh with the freshly built binary):
 #   Contents/MacOS/steamac-vm           launcher, rpath @executable_path/../Frameworks only
-#   Contents/Frameworks/*.dylib         libkrun, libvirglrenderer, libMoltenVK, libvulkan_kosmickrisp
-#                                       (when built: host/kosmickrisp, macOS 26+), libwmtr_host
+#   Contents/Frameworks/*.dylib         libkrun, libvirglrenderer, libvulkan_kosmickrisp
+#                                       (host/kosmickrisp, the only host Vulkan driver), libwmtr_host
 #                                       (when built: host/dxmt), libsteamac_shader_store (the
 #                                       shader store, host/shader-store; dlopened by the launcher),
 #                                       the Intel libd3dmetal-native adapter for Neptune,
@@ -97,10 +97,10 @@ copy_lib() {
     fi
 }
 
-# virglrenderer opens the Vulkan driver at runtime (@rpath, Settings > Advanced "Vulkan driver"):
-# MoltenVK always, KosmicKrisp when it was built (macOS 26+ build hosts).
-libs=(libkrun.2.dylib libvirglrenderer.1.dylib libMoltenVK.dylib)
-[[ -f "$KRUN_PREFIX/lib/libvulkan_kosmickrisp.dylib" ]] && libs+=(libvulkan_kosmickrisp.dylib)
+# virglrenderer opens the Vulkan driver at runtime (@rpath): KosmicKrisp only (macOS 27+).
+[[ -f "$KRUN_PREFIX/lib/libvulkan_kosmickrisp.dylib" ]] \
+    || die "missing $KRUN_PREFIX/lib/libvulkan_kosmickrisp.dylib (run host/kosmickrisp/build.sh)"
+libs=(libkrun.2.dylib libvirglrenderer.1.dylib libvulkan_kosmickrisp.dylib)
 [[ -f "$KRUN_PREFIX/lib/libwmtr_host.dylib" ]] && libs+=(libwmtr_host.dylib)
 [[ -f "$KRUN_PREFIX/lib/libsteamac_shader_store.dylib" ]] && libs+=(libsteamac_shader_store.dylib)
 for lib in "${libs[@]}"; do
@@ -176,7 +176,7 @@ fi
 rm -f "$STAGE/icon-info.plist"
 
 # Newer build hosts must not silently raise the bundle's minimum macOS version.
-# KosmicKrisp is the only exception: Settings gates its runtime dlopen on macOS 26+.
+# Every bundled Mach-O must stay <= the Info.plist minimum (macOS 27+).
 python3 - "$TMP" <<'PY'
 from pathlib import Path
 import plistlib
@@ -202,7 +202,7 @@ for directory in ('MacOS', 'Frameworks', 'Resources'):
         with path.open('rb') as f:
             if f.read(4) not in magic:
                 continue
-        limit = '26.0' if path == app / 'Contents/Frameworks/libvulkan_kosmickrisp.dylib' else minimum
+        limit = minimum
         result = subprocess.run(['xcrun', 'vtool', '-show-build', str(path)],
                                 capture_output=True, text=True)
         minos = re.findall(r'^\s*minos\s+([0-9.]+)\s*$', result.stdout, re.M)
@@ -213,7 +213,7 @@ for directory in ('MacOS', 'Frameworks', 'Resources'):
             failures.append(f'{relative}: LC_BUILD_VERSION minos {", ".join(minos)} exceeds macOS {limit}')
 if failures:
     sys.exit('bundle.sh: deployment target check failed:\n  ' + '\n  '.join(failures))
-print(f'bundle.sh: Mach-O deployment targets <= macOS {minimum} (KosmicKrisp <= 26.0)')
+print(f'bundle.sh: Mach-O deployment targets <= macOS {minimum}')
 PY
 
 # Recheck the copied receipts and bytes before sealing the app. A concurrent

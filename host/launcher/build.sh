@@ -27,22 +27,20 @@ for path in include/libkrun.h include/libkrun_steamac_gpu.h lib/libkrun.2.dylib;
 done
 
 # Info.plist embedded into the binary (-sectcreate) and copied into the .app by bundle.sh, plus the
-# build identity crash reports use (CrashReporting): SteamacGitCommit (release name
-# es.fxgam.steamac@<CFBundleShortVersionString>+<commit>), SteamacMVKPatchRevision (MoltenVK
-# MVK_PATCH_REVISION, from $KRUN_PREFIX/MOLTENVK.txt) and SteamacKosmicKrispRevision (patch revision
-# from $KRUN_PREFIX/KOSMICKRISP.txt, when KosmicKrisp is built). CFBundleVersion repeats
-# CFBundleShortVersionString: Sparkle orders updates by it (SparkleUpdates; 1.9.10 > 1.9.9).
+# build identity: SteamacGitCommit (release name
+# es.fxgam.steamac@<CFBundleShortVersionString>+<commit>) and SteamacKosmicKrispRevision (patch
+# revision from $KRUN_PREFIX/KOSMICKRISP.txt; KosmicKrisp is the only host Vulkan driver).
+# CFBundleVersion repeats CFBundleShortVersionString: Sparkle orders updates by it
+# (SparkleUpdates; 1.9.10 > 1.9.9).
 PLIST="$HERE/.build/Info.plist"
 mkdir -p "$HERE/.build"
 commit=$(git -C "$ROOT" rev-parse --short=10 HEAD 2>/dev/null || echo unknown)
-mvk_rev=$(sed -n 's/.*MVK_PATCH_REVISION (\([0-9a-f]\{8\}\).*/\1/p' "$KRUN_PREFIX/MOLTENVK.txt" 2>/dev/null | head -1)
 kk_rev=
 if [[ -f "$KRUN_PREFIX/lib/libvulkan_kosmickrisp.dylib" ]]; then
     kk_rev=$(sed -n 's/^patch revision: *\([0-9a-f]\{8\}\).*/\1/p' "$KRUN_PREFIX/KOSMICKRISP.txt" 2>/dev/null | head -1)
 fi
 cp "$HERE/Info.plist" "$PLIST.new"
 /usr/libexec/PlistBuddy -c "Add :SteamacGitCommit string $commit" "$PLIST.new"
-[[ -z $mvk_rev ]] || /usr/libexec/PlistBuddy -c "Add :SteamacMVKPatchRevision string 0x$mvk_rev" "$PLIST.new"
 [[ -z $kk_rev ]] || /usr/libexec/PlistBuddy -c "Add :SteamacKosmicKrispRevision string 0x$kk_rev" "$PLIST.new"
 version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$PLIST.new")
 /usr/libexec/PlistBuddy -c "Add :CFBundleVersion string $version" "$PLIST.new"
@@ -84,7 +82,7 @@ DSYMS="$OUT/dSYMs"
 rm -rf "$DSYMS.new"
 mkdir -p "$DSYMS.new"
 dsymutil "$BIN" -o "$DSYMS.new/steamac-vm.dSYM"
-for component in lib/{libkrun.2,libvirglrenderer.1,libMoltenVK,libvulkan_kosmickrisp,libd3dmetal-native}.dylib \
+for component in lib/{libkrun.2,libvirglrenderer.1,libvulkan_kosmickrisp,libd3dmetal-native}.dylib \
                  libexec/virgl_render_server; do
     [[ -f "$KRUN_PREFIX/$component" ]] || continue
     dsymutil "$KRUN_PREFIX/$component" -o "$DSYMS.new/${component##*/}.dSYM" 2>&1 | grep -v 'no debug symbols in executable' >&2 || true

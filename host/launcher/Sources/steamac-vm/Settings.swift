@@ -153,65 +153,40 @@ final class LauncherSettings: ObservableObject {
     }
 
     /// Host Vulkan driver behind Venus: virglrenderer, in the VM process, opens its dylib
-    /// (VKR_VULKAN_DRIVER, set by VM.start).
+    /// (VKR_VULKAN_DRIVER, set by VM.start). KosmicKrisp is the only driver (macOS 27+).
     enum VulkanDriver: String, CaseIterable, Identifiable {
-        /// MoltenVK with steamac's patches (host/moltenvk): every supported Mac; the default without KosmicKrisp.
-        case moltenvk
-        /// KosmicKrisp, Mesa's driver on Metal 4 (host/kosmickrisp): macOS 26 or newer, the default there.
+        /// KosmicKrisp, Mesa's driver on Metal 4 (host/kosmickrisp): macOS 27 or newer.
         case kosmickrisp
         var id: String { rawValue }
 
         /// Short name (boot overlay, logs, reports).
-        var name: String {
-            switch self {
-            case .moltenvk: return "MoltenVK"
-            case .kosmickrisp: return "KosmicKrisp"
-            }
-        }
+        var name: String { "KosmicKrisp" }
 
-        /// Main features and the oldest macOS it runs on (picker items).
-        var summary: String {
-            switch self {
-            case .moltenvk: return String(localized: "Metal 3 · macOS 15+")
-            case .kosmickrisp: return String(localized: "Metal 4 · macOS 26+")
-            }
-        }
+        /// Main features and the oldest macOS it runs on.
+        var summary: String { String(localized: "Metal 4 · macOS 27+") }
 
         var title: String { String(localized: "\(name) · \(summary)") }
 
         var detail: String {
-            let text: String
-            switch self {
-            case .moltenvk:
-                text = String(localized: "Vulkan on Metal 3 through MoltenVK with steamac's patches (macOS 15 or newer).")
-            case .kosmickrisp:
-                text = String(localized: "Mesa's Vulkan driver on Metal 4 (macOS 26 or newer). Faster than MoltenVK: Stellar Blade Demo runs at ~29 FPS instead of ~18 on an M1 Max.")
-            }
-            return self == Self.preferred ? text + " " + String(localized: "Default on this Mac.") : text
+            String(localized: "Mesa's Vulkan driver on Metal 4 (macOS 27 or newer).")
         }
 
-        /// The default: KosmicKrisp where this Mac and build have it, else MoltenVK (fixed for the process).
-        static let preferred: VulkanDriver = kosmickrisp.unavailableReason == nil ? .kosmickrisp : .moltenvk
+        /// The default (and only) driver.
+        static let preferred: VulkanDriver = .kosmickrisp
 
-        /// Switching changes the Venus driver identity: Steam and games rebuild their shader caches.
+        /// Kept for the settings UI until the driver picker is removed.
         static let switchNote = String(localized: "Switching makes Steam and games rebuild their shader caches.")
 
         /// The dylib virglrenderer opens through @rpath (the app's Frameworks, work/out/host/lib).
-        var library: String {
-            switch self {
-            case .moltenvk: return "libMoltenVK.dylib"
-            case .kosmickrisp: return "libvulkan_kosmickrisp.dylib"
-            }
-        }
+        var library: String { "libvulkan_kosmickrisp.dylib" }
 
         private enum Unavailability {
             case oldOS, missingLibrary
         }
 
         private var unavailability: Unavailability? {
-            guard self == .kosmickrisp else { return nil }
-            let tahoe = OperatingSystemVersion(majorVersion: 26, minorVersion: 0, patchVersion: 0)
-            guard ProcessInfo.processInfo.isOperatingSystemAtLeast(tahoe) else { return .oldOS }
+            let macOS27 = OperatingSystemVersion(majorVersion: 27, minorVersion: 0, patchVersion: 0)
+            guard ProcessInfo.processInfo.isOperatingSystemAtLeast(macOS27) else { return .oldOS }
             guard let handle = dlopen("@rpath/" + library, RTLD_LAZY | RTLD_LOCAL) else { return .missingLibrary }
             dlclose(handle)
             return nil
@@ -220,7 +195,7 @@ final class LauncherSettings: ObservableObject {
         /// English diagnostic for logs and command-line errors.
         var unavailableReason: String? {
             switch unavailability {
-            case .oldOS: return "needs macOS 26 or newer (Metal 4)"
+            case .oldOS: return "needs macOS 27 or newer (Metal 4)"
             case .missingLibrary: return "not included in this build (\(library))"
             case nil: return nil
             }
@@ -228,7 +203,7 @@ final class LauncherSettings: ObservableObject {
 
         var localizedUnavailableReason: String? {
             switch unavailability {
-            case .oldOS: return String(localized: "needs macOS 26 or newer (Metal 4)")
+            case .oldOS: return String(localized: "needs macOS 27 or newer (Metal 4)")
             case .missingLibrary: return String(localized: "not included in this build (\(library))")
             case nil: return nil
             }
@@ -431,9 +406,9 @@ final class LauncherSettings: ObservableObject {
     @Published var steamClient = SteamClient.deck { didSet { save(.steamClient, steamClient.rawValue) } }
     /// Host Vulkan driver of the next start (VulkanDriver).
     @Published var vulkanDriver = VulkanDriver.preferred { didSet { save(.vulkanDriver, vulkanDriver.rawValue) } }
-    /// Experimental wmtr context type (Wmtr) on the next start, and its executor library
+    /// wmtr context type (Wmtr, DXMT) on the next start: on by default, and its executor library
     /// ("" = the bundled libwmtr_host.dylib).
-    @Published var wmtr = false { didSet { save(.wmtr, wmtr) } }
+    @Published var wmtr = true { didSet { save(.wmtr, wmtr) } }
     @Published var wmtrLibrary = "" { didSet { save(.wmtrLibrary, wmtrLibrary) } }
     @Published var gptk = false { didSet { save(.gptk, gptk) } }
     @Published var gptkFramework = "" { didSet { save(.gptkFramework, gptkFramework) } }

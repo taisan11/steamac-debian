@@ -7,7 +7,7 @@ import MachO
 /// is a per-boot opt-in; hiding cannot unload its handlers (STEAMAC-59/7K/7Q/9X/9Y).
 enum MetalHUD {
     private(set) static var loaded = false
-    private(set) static var driver = LauncherSettings.VulkanDriver.moltenvk
+    private(set) static var driver = LauncherSettings.VulkanDriver.kosmickrisp
 
     /// Before the first Metal device, including CrashReporting's GPU-name query. An inherited
     /// MTL_HUD_ENABLED=1 must not inject the HUD into the supervisor or a headless/off VM.

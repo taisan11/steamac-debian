@@ -40,7 +40,7 @@ index dc1f42c4..71d743ed 100644
 +vkr_library_driver_path(void)
 +{
 +   const char *path = getenv("VKR_VULKAN_DRIVER");
-+   return path && *path ? path : "@rpath/libMoltenVK.dylib";
++   return path && *path ? path : "@rpath/libvulkan_kosmickrisp.dylib";
 +}
 +
 +static PFN_vkGetInstanceProcAddr

@@ -160,26 +160,7 @@ for name, path, location in (
     if run('git', '-C', str(dependency), 'rev-parse', 'HEAD') != version:
         raise RuntimeError(f'{name}: expected {repo} at {version}')
     source(name, version, 'Apache-2.0', location, repo + '/tree/' + version, dependency)
-mvk = root / 'work/build/host-moltenvk/src'
-source('MoltenVK', '05604465', 'Apache-2.0', host + '/libMoltenVK.dylib',
-       'https://github.com/utmapp/MoltenVK', mvk)
-revisions = mvk / 'ExternalRevisions'
-external = mvk / 'External'
-for name in ('SPIRV-Cross', 'Vulkan-Headers', 'SPIRV-Tools', 'cereal', 'Volk'):
-    path = root / 'work/build/host-moltenvk/SPIRV-Cross' if name == 'SPIRV-Cross' else external / name
-    version = require(revisions / (name + '_repo_revision')).read_text().strip()
-    extras = [str(p.relative_to(path)) for p in (path / 'LICENSES').rglob('*') if p.is_file()]
-    source('MoltenVK-' + name, version, 'Apache-2.0 OR MIT' if name == 'Vulkan-Headers' else None,
-           host + '/libMoltenVK.dylib',
-           'https://github.com/' + ('utmapp' if name == 'SPIRV-Cross' else 'KhronosGroup' if name != 'cereal' else 'USCiLab') + '/' + name,
-           path, extras)
-# SPIRV-Headers is checked out within SPIRV-Tools rather than External's top level.
-spv_headers = external / 'SPIRV-Tools/external/spirv-headers'
-source('MoltenVK-SPIRV-Headers', require(revisions / 'SPIRV-Headers_repo_revision').read_text().strip(),
-       'Apache-2.0', host + '/libMoltenVK.dylib', 'https://github.com/KhronosGroup/SPIRV-Headers', spv_headers,
-       [str(p.relative_to(spv_headers)) for p in (spv_headers / 'LICENSES').rglob('*') if p.is_file()])
-# Vulkan-Tools is fetched by MoltenVK for SDK tooling, not linked into the dylib.
-# KosmicKrisp (Mesa), bundled when host/kosmickrisp built it (macOS 26+ build hosts).
+# KosmicKrisp (Mesa) is the only host Vulkan driver (macOS 27+).
 if (root / 'work/out/host/lib/libvulkan_kosmickrisp.dylib').is_file():
     mesa = root / 'work/build/host-kosmickrisp/src'
     mesa_commit = re.search(r'^MESA_COMMIT=([0-9a-f]{40})$', (root / 'host/kosmickrisp/build.sh').read_text(), re.M)
