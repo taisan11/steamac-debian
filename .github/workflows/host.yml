@@ -25,6 +25,7 @@ jobs:
             work/out/host
             host/launcher/.build
           key: host-macos27-${{ hashFiles('host/launcher/build.sh', 'host/libkrun/build.sh', 'host/kosmickrisp/build.sh', 'host/virglrenderer/build.sh', 'build.sh', 'scripts/config.env') }}
+          restore-keys: host-macos27-
       - run: ./build.sh host
         env:
           STEAMAC_IGNORE_MACOS: "1"

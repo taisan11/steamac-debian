@@ -398,6 +398,9 @@ static void test_vr(id<MTLDevice> dev) {
     remote(146, &sub); remote(39, &sync);
     usleep(60000);
     struct unixcall_generic_obj_obj_uint64_noret se = {(obj_handle_t)gcb, (obj_handle_t)ev, 2};
+    /* The host records the signal while it handles call 17, so the local time just before the call
+     * is a lower bound for it (RENDER runs from that host timestamp to the GPU start). */
+    uint64_t t_pre17_30 = clock_gettime_nsec_np(CLOCK_UPTIME_RAW);
     remote(17, &se); remote(39, &sync);
     uint64_t t_signal30 = clock_gettime_nsec_np(CLOCK_UPTIME_RAW);
     [gcb commit];
@@ -409,7 +412,7 @@ static void test_vr(id<MTLDevice> dev) {
     uint64_t enc = s2.stage_ns[WMTR_VR_STAGE_ENCODE] - sg.stage_ns[WMTR_VR_STAGE_ENCODE], ren = s2.stage_ns[WMTR_VR_STAGE_RENDER] - sg.stage_ns[WMTR_VR_STAGE_RENDER];
     uint64_t sum2 = 0; for (int i = 0; i < WMTR_VR_STAGES; i++) sum2 += s2.stage_ns[i];
     uint64_t enc_max = t_signal30 > t_submit30 ? t_signal30 - t_submit30 : 0;
-    uint64_t ren_max = t_ready30 > t_signal30 ? t_ready30 - t_signal30 : 0;
+    uint64_t ren_max = t_ready30 > t_pre17_30 ? t_ready30 - t_pre17_30 : 0;
     CHECK(ok30 && u.s.frame_id == 30 && s2.stage_frames == 2 && enc >= 55000000ull && enc <= enc_max &&
           ren >= 55000000ull && ren <= ren_max &&
           sum2 - sum == (uint64_t)(u.s.ready_time - u.s.app_submit_time),
