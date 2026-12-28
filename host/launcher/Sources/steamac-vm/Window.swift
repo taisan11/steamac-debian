@@ -716,7 +716,6 @@ final class WindowController: NSObject, NSWindowDelegate {
     private func applyMetalHUD(_ on: Bool) {
         let shown = MetalHUD.visible(requested: on)
         view.metalHUD = shown
-        CrashReporting.metalHUDChanged()
         log("display: Metal Performance HUD \(shown ? "on" : "off") (library \(MetalHUD.loaded ? "loaded" : "not loaded"))")
         if on { log("display: \(MetalHUD.crashWarning)") }
         if on && !shown { log("display: enabling the Metal Performance HUD requires a VM restart") }

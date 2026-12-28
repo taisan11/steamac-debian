@@ -20,7 +20,7 @@ final class LauncherSettings: ObservableObject {
     /// Preference keys. `nextStart` keys are read once per boot (see Options.applySettings).
     enum Key: String, CaseIterable {
         // General
-        case showOverlay, showStallIndicator, showShaderCompiles, openFullscreen, perfStats, sendCrashReports, muteInBackground, pauseInBackground,
+        case showOverlay, showStallIndicator, showShaderCompiles, openFullscreen, perfStats, muteInBackground, pauseInBackground,
              closeAction, checkForUpdates, followMacTime, shareClipboard, shareConcealedClipboard
         // Display
         case dpiSource, fixedDPI, fixedWidthMM, fixedHeightMM, refreshRate, followWindowSize, windowWidth, windowHeight,
@@ -313,8 +313,6 @@ final class LauncherSettings: ObservableObject {
     @Published var showShaderCompiles = true { didSet { save(.showShaderCompiles, showShaderCompiles) } }
     @Published var openFullscreen = false { didSet { save(.openFullscreen, openFullscreen) } }
     @Published var perfStats = false { didSet { save(.perfStats, perfStats) } }
-    /// Crash reports and diagnostics through Sentry (CrashReporting); applies now.
-    @Published var sendCrashReports = true { didSet { save(.sendCrashReports, sendCrashReports) } }
     /// While the app is not active: mute the guest's sound / freeze the focused game.
     @Published var muteInBackground = true { didSet { save(.muteInBackground, muteInBackground) } }
     @Published var pauseInBackground = false { didSet { save(.pauseInBackground, pauseInBackground) } }
@@ -446,7 +444,6 @@ final class LauncherSettings: ObservableObject {
         bool(.shaderCompilesBackground, &shaderCompilesBackground)
         bool(.openFullscreen, &openFullscreen)
         bool(.perfStats, &perfStats)
-        bool(.sendCrashReports, &sendCrashReports)
         bool(.muteInBackground, &muteInBackground)
         bool(.pauseInBackground, &pauseInBackground)
         bool(.shareClipboard, &shareClipboard)
@@ -541,7 +538,6 @@ final class LauncherSettings: ObservableObject {
         case .shaderCompilesBackground: guard let b else { return false }; shaderCompilesBackground = b
         case .openFullscreen: guard let b else { return false }; openFullscreen = b
         case .perfStats: guard let b else { return false }; perfStats = b
-        case .sendCrashReports: guard let b else { return false }; sendCrashReports = b
         case .muteInBackground: guard let b else { return false }; muteInBackground = b
         case .pauseInBackground: guard let b else { return false }; pauseInBackground = b
         case .shareClipboard: guard let b else { return false }; shareClipboard = b
@@ -616,7 +612,7 @@ final class LauncherSettings: ObservableObject {
         showOverlay = fresh.showOverlay; showStallIndicator = fresh.showStallIndicator
         showShaderCompiles = fresh.showShaderCompiles; asyncShaderCompile = fresh.asyncShaderCompile
         shaderCompilesBackground = fresh.shaderCompilesBackground
-        openFullscreen = fresh.openFullscreen; perfStats = fresh.perfStats; sendCrashReports = fresh.sendCrashReports
+        openFullscreen = fresh.openFullscreen; perfStats = fresh.perfStats
         muteInBackground = fresh.muteInBackground; pauseInBackground = fresh.pauseInBackground
         shareClipboard = fresh.shareClipboard; shareConcealedClipboard = fresh.shareConcealedClipboard
         closeAction = fresh.closeAction; checkForUpdates = fresh.checkForUpdates

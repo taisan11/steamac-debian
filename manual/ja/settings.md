@@ -16,14 +16,14 @@
 
 | タブ | すぐに反映 | 次回起動時 |
 |---|---|---|
-| General | 起動/シャットダウンのオーバーレイ、GPU アイドル時の “Still working…” インジケーター、“When FX Steam Launcher is in the background”: **Mute sound** (デフォルトでオン: `krun_snd_control_set_volume(…, mute)` で約 150 ms かけて徐々にフェードアウトし、ウィンドウに戻ると音量が戻ります) と **Pause the game** (デフォルトでオフ: ゲストエージェントはフォーカス中のゲームだけを凍結します — `systemctl --user freeze app-steam-app<appid>-*.scope`、cgroup v2。Steam、ダウンロード、アップデートは動作し続けます。オンラインゲームは切断されることがあります)。エージェントが凍結を確認している間 (`game-frozen`/`game-thawed`)、ウィンドウは暗くなり、“Game paused · Click to resume” カードとタイトルの “— paused” が表示されます。ウィンドウをクリックするとゲームが再開し、そのクリックはゲストに渡されません。クラッシュレポート (`--no-crash-reports`、[クラッシュレポート](privacy-and-updates.md#クラッシュレポート-sentry)を参照)、**Check for updates at startup** (デフォルトでオン、[アップデートの確認](privacy-and-updates.md#アップデートの確認)を参照)、フレーム統計のログ (`--perf-stats`)、**Use the Mac's keyboard layouts in Desktop Mode** (デフォルトでオン、[デスクトップモード](desktop-mode.md#デスクトップモード)を参照) | 起動時のフルスクリーン、**Use the Mac's time zone and clock format** (デフォルトでオン。[ビルドと実行](building.md#ビルドと実行)を参照) |
+| General | 起動/シャットダウンのオーバーレイ、GPU アイドル時の “Still working…” インジケーター、“When FX Steam Launcher is in the background”: **Mute sound** (デフォルトでオン: `krun_snd_control_set_volume(…, mute)` で約 150 ms かけて徐々にフェードアウトし、ウィンドウに戻ると音量が戻ります) と **Pause the game** (デフォルトでオフ: ゲストエージェントはフォーカス中のゲームだけを凍結します — `systemctl --user freeze app-steam-app<appid>-*.scope`、cgroup v2。Steam、ダウンロード、アップデートは動作し続けます。オンラインゲームは切断されることがあります)。エージェントが凍結を確認している間 (`game-frozen`/`game-thawed`)、ウィンドウは暗くなり、“Game paused · Click to resume” カードとタイトルの “— paused” が表示されます。ウィンドウをクリックするとゲームが再開し、そのクリックはゲストに渡されません。**Check for updates at startup** (デフォルトでオン、[アップデートの確認](privacy-and-updates.md#アップデートの確認)を参照)、フレーム統計のログ (`--perf-stats`) | 起動時のフルスクリーン、**Use the Mac's time zone and clock format** (デフォルトでオン。[ビルドと実行](building.md#ビルドと実行)を参照) |
 | Display | ゲストがウィンドウサイズに追従、ウィンドウ右上の Apple の Metal Performance HUD (Ctrl+Cmd+P、View → Show Metal Performance HUD)、**MetalFX super resolution** (デフォルトでオフ): ウィンドウのピクセル数がゲストより多いとき (Retina 画面、拡大縮小された、またはフルスクリーンのウィンドウでは 2 倍)、リニア / ニアレストの拡大の代わりに、Apple の MetalFX 空間アップスケーラーでゲストの画像をウィンドウのピクセルサイズに拡大します。ランチャー内でゲストのフレームに対して実行されるため、すべてのゲームと Steam の UI で動作します | 物理サイズの取得元 (ディスプレイから自動 / DPI / mm — `--dpi`、`--display-mm`)、リフレッシュレート (`--refresh`)、ウィンドウサイズ (`--display`): 1280 × 800 (Steam Deck) から 3840 × 2560 までの標準的な 16:10、16:9、21:9、3:2 の解像度 (ディスプレイに収まらないものには “larger than this screen” と表示され、ウィンドウは従来どおり縮小されます)、“Fit to screen” (ディスプレイに合う最大サイズ、起動のたびに再計算)、または “Custom…” (W × H のフィールド)。**Retina resolution** (任意、デフォルトでオフ): ゲストのディスプレイは、同じ EDID の物理サイズのまま画面のピクセル密度 (ウィンドウのポイント × 画面のバッキングスケール。起動時に取得し、どの辺も 8192 px を超えないようにスケールを下げます) になります。そのため SteamOS は UI を同じサイズまで拡大し、文字がくっきり表示されます。ただしゲームは 4 倍のピクセルを描画し、各フレームのコピーも 4 倍の大きさになります。代わりにおすすめの設定: Retina resolution をオフ + MetalFX super resolution (Retina 画面では 2 倍のアップスケール) |
 | Mouse | ゲーム内での自動キャプチャ、ゲームの一覧 (`appmanifest_<appid>.acf` からの名前、Default/Auto/Off、削除) | **SteamOS cursor size** (SteamOS のカーソルサイズ): Small (24 × 24 px)、Medium (48 × 48 px)、Default、Large、Extra large。後ろの 3 つはゲストの解像度に応じて拡大縮小されます。Small または Medium が利用できない場合、SteamOS は Default を使います。 |
 | Controller | 仮想パッドを操作する物理コントローラー (GameController) (最初に接続されたもの、または選択したもの)、SteamOS にパッドを渡すかどうかと何として見せるか (`--no-gamepad`、`--pad`、[コントローラー](controllers.md#コントローラー)を参照)、DualSense をそのままパススルーするかどうか、追加のコントローラーをプレイヤー 2–4 にするかどうか、A/B と X/Y の入れ替え、スティックのデッドゾーン、ライブ入力テスト | — |
 | Sound | 出力デバイス (System default は macOS に追従、または特定の CoreAudio デバイス)、音量/ミュート、Low/Normal/Safe のバッファ — `krun_snd_control_set_*` 経由 (`dlsym` で検索します。これらの機能がないビルドではフィールドが無効になり、説明が表示されます) | サウンド (`--no-sound`) |
-| Games | **Share game statistics** (同意するまでオフ、[ゲーム統計](privacy-and-updates.md#ゲーム統計)を参照)、既知のゲームとセッションが記録されたゲーム: ゲームごとのプロファイル (グラフィックス、Vulkan ドライバー、起動オプション。後述)、セッション、プレイ時間、前回のセッションの FPS / 1% low / ゲームのメモリ / Vulkan ドライバー、任意の評価 (Runs well / Playable with issues / Starts, but unplayable / Does not start)、ゲームごとの **Share** スイッチ | プロファイルによっては Steam または VM の再起動が必要です (後述) |
+| Games | ゲームごとのプロファイル(グラフィックス: Default = DXMT / Vulkan / DXMT / GPTK、起動オプション。後述) | プロファイルによっては Steam の再起動が必要です (後述) |
 | Shaders | KosmicKrisp のコンパイル進捗表示、キャッシュのサイズと使用量。**Clear** はそのゲームが最後に使用したシェーダーを、**Clear Shader Cache…** はすべての項目を削除します。失敗した場合は、他のランチャーの書き込みが終わってから再試行してください。 | **Compile shaders without stopping the game** |
-| Advanced | — | vCPU (`--cpus`)、RAM (`--mem`)、SSH の有効/無効 + ポート (`--ssh-port`、`--no-ssh`) と生成されたパスワード、ネットワーク (`--no-net`)、ディスクイメージ (`--disk`)、Create New Disk…、Steam クライアント (`--steam-client`、[Steam クライアント](using.md#steam-クライアント)を参照)、Vulkan ドライバー (`--vulkan-driver`、[Vulkan ドライバー](vulkan-drivers.md#vulkan-ドライバー)を参照)、Allow DXMT (D3D11 on the Mac's Metal)、実験的機能 (`--wmtr-lib`、`--no-wmtr`、[Vulkan ドライバー](vulkan-drivers.md#vulkan-ドライバー)を参照)、共有フォルダー + SteamOS 内のマウントポイント + Steam ライブラリとしての使用 (`--share`、`--share-mount`、`--no-share`、`--share-library`、`--no-share-library`、[共有フォルダー](clipboard-and-shared-folder.md#共有フォルダー)を参照) |
+| Advanced | — | vCPU (`--cpus`)、RAM (`--mem`)、SSH の有効/無効 + ポート (`--ssh-port`、`--no-ssh`) と生成されたパスワード、ネットワーク (`--no-net`)、ディスクイメージ (`--disk`)、Create New Disk…、Steam クライアント (`--steam-client`、[Steam クライアント](using.md#steam-クライアント)を参照)、DXMT (D3D11 on the Mac's Metal。既定でオン)、実験的機能 (`--wmtr-lib`、`--no-wmtr`)、共有フォルダー + SteamOS 内のマウントポイント + Steam ライブラリとしての使用 (`--share`、`--share-mount`、`--no-share`、`--share-library`、`--no-share-library`、[共有フォルダー](clipboard-and-shared-folder.md#共有フォルダー)を参照) |
 
 **Display → Use the area behind the notch in full screen** (デフォルトでオフ) の変更は、次に
 フルスクリーンにしたときに反映されます。ノッチのある MacBook の内蔵ディスプレイではウィンドウが画面全体に
@@ -52,7 +52,7 @@ Performance に **Enable VRR** が表示されます。オンにすると、game
 256 MiB 単位で切り捨て) です。16 GiB の Mac では、VM 8 GiB + GPU 4 GiB + 予備 4 GiB になります。
 VM をカスタムで 9 GiB にすると、グラフィックスには 3 GiB が残ります。Settings → Advanced には両方の割り当てが表示され、
 カスタムの VM メモリでグラフィックスに残る量が 2 GiB 未満になる場合や合計を超える場合は警告が出ます。
-KosmicKrisp と MoltenVK はどちらも、この予算を Venus の device-local ヒープと、
+KosmicKrisp はこの予算を Venus の device-local ヒープと、
 有効な場合は `VK_EXT_memory_budget` を通じて通知します。そのため zink の GL メモリクエリと DXVK/vkd3d には、
 Mac のユニファイド RAM 全体ではなく、同じ小さなヒープが見えます (STEAMAC-S)。
 `steamac.gpu_mib=` は Steam の VRAM 報告レイヤーも更新します。これはゲームのテクスチャ予算の目安になります。
@@ -133,14 +133,6 @@ KosmicKrisp / MoltenVK (利用可能なドライバーだけが表示されま�
 プロファイルが何も上書きしないことを意味します (強制された値のように見えた `VKD3D_CONFIG=dxr` の例は、
 フィールドに表示されなくなりました。STEAMAC-8X)。Metal Performance HUD に表示されるのは Mac の drawable のサイズで、
 ゲームのレンダリング解像度とは異なる場合があります。
-
-**Settings → Games** を開くだけでは、推奨プロファイルは取得されません。
-**Get Recommendation** または **Retry** を押すと、**Share game statistics** の設定にかかわらず、
-ゲームの Steam App ID と、この Mac の RAM 容量、GPU コア数、パフォーマンスコア数が統計サービスに送信されます。
-サービスはこれらを **My Mac** の上限として使い、この Mac 以下の性能の Mac のプロファイルを探します。構成は
-`(runs well + 0.5 × playable with issues) / all ratings` で順位付けされ、次に起動の成功率が高く、
-早期終了が少ないものが優先されます。少なくとも 2 つの異なるインストールが必要です (詳細は[ゲーム統計](privacy-and-updates.md#ゲーム統計)を参照)。
-該当するプロファイルは **Recommended: … — Apply** と表示され、**Apply** を押したときだけ適用されます。
 
 DXMT には **Settings → Advanced → Allow DXMT (D3D11 on the Mac's Metal)** と、その許可を付けた
 VM の起動が必要です。オフの間、DXMT のプロファイルは無効として表示され、既存のセキュリティ警告とともに

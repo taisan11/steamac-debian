@@ -21,7 +21,7 @@
 #   scripts/test/vkd3d-tiled.sh clean   stop, delete $S/vm (the disk); keeps the build
 #
 # Env: S (default work/scratch/vkd3d-tiled), SSH_PORT (default 2241), VULKAN_DRIVER
-# (kosmickrisp|moltenvk, default kosmickrisp), TEST_TIMEOUT (s per test, default 300),
+# (kosmickrisp, default kosmickrisp), TEST_TIMEOUT (s per test, default 300),
 # GUEST_ENV (extra env for the tests, e.g. "VKD3D_DEBUG=trace"); start passes its environment
 # (e.g. MESA_KK_DEBUG=msl) to the VM and its Vulkan driver.
 set -euo pipefail
@@ -99,7 +99,7 @@ start() {
         --cmdline "console=hvc0 loglevel=4 rootwait" \
         --disk "$vm/test.img" --disk "$vm/steamac-layer.img:ro" \
         --ssh-port "$PORT" --no-sound --headless --cpus 4 --mem 8192 \
-        --vulkan-driver "${VULKAN_DRIVER:-kosmickrisp}" --no-crash-reports \
+        --vulkan-driver "${VULKAN_DRIVER:-kosmickrisp}" \
         --log "$log.console" > "$log" 2>&1 < /dev/null &
     echo $! > "$vm/vm.pid"
     echo "MESA_KK_EXPERIMENTAL=${MESA_KK_EXPERIMENTAL:-} MESA_KK_DEBUG=${MESA_KK_DEBUG:-}" > "$vm/vm.env"

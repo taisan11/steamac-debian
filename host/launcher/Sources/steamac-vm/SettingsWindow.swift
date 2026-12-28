@@ -557,13 +557,12 @@ private struct GeneralTab: View {
                 Text("When FX Steam Launcher is in the background")
             }
             Section {
-                CrashReportsToggle(settings: settings, showsApplies: true)
                 Toggle(isOn: $settings.checkForUpdates) {
                     Label2(title: "Check for updates at startup",
                            detail: (UpdateChecker.shared.inAppFeedHost.map {
                                        String(localized: "Asks \($0) for the newest version, at most every 6 hours; only the app version is sent. Updates download and install in the app.")
                                    } ?? String(localized: "Asks GitHub (api.github.com) for the newest release, at most every 6 hours; only the app version is sent."))
-                               + " " + (CrashReporting.buildKind == .development
+                               + " " + (BuildInfo.buildKind == .development
                                    ? String(localized: "This development build never checks at startup; FX Steam Launcher > Check for Updates… does.")
                                    : String(localized: "FX Steam Launcher > Check for Updates… checks at any time.")),
                            now: true)
@@ -583,7 +582,7 @@ private struct GeneralTab: View {
                 HStack(alignment: .center, spacing: 12) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Report a Problem")
-                        Text("Describe what went wrong and send it with the logs you choose to the developers (works with crash reports off, too).")
+                        Text("Describe what went wrong and save a report with the logs you choose, to attach to a GitHub issue yourself.")
                             .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     }
                     Spacer()
@@ -1516,24 +1515,12 @@ private struct AdvancedTab: View {
                            detail: settings.steamClient.detail + " " + LauncherSettings.SteamClient.switchNote,
                            now: false, key: .steamClient)
                 }
-                Picker(selection: $settings.vulkanDriver) {
-                    ForEach(LauncherSettings.VulkanDriver.allCases) { d in
-                        Text(verbatim: d.title).tag(d)
-                            .disabled(d.unavailableReason != nil && d != settings.vulkanDriver)
-                    }
-                } label: {
-                    Label2(title: "Vulkan driver",
-                           detail: settings.vulkanDriver.detail + " " + LauncherSettings.VulkanDriver.switchNote
-                               + (settings.vulkanDriver.localizedUnavailableReason.map {
-                                   " " + String(localized: "Not available here: \($0); MoltenVK is used.") } ?? ""),
-                           now: false, key: .vulkanDriver)
-                }
             }
             Section {
                 Toggle(isOn: $settings.wmtr) {
-                    Label2(title: "Allow DXMT (D3D11 on the Mac's Metal)",
+                    Label2(title: "DXMT (D3D11 on the Mac's Metal)",
                            detail: GameProfile.securityText,
-                           now: false, key: .wmtr, experimental: true)
+                           now: false, key: .wmtr)
                 }
                 if settings.wmtr {
                     VStack(alignment: .leading, spacing: 6) {

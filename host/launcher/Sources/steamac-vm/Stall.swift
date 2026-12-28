@@ -348,11 +348,8 @@ final class StallMonitor {
             readings[nextReading] = reading
         }
         nextReading = (nextReading + 1) % 32
-        CrashReporting.updateGPUHistory(at: now, diagnosticHistory(now: now) + "\n" + VMMemoryDiagnostics.shared.history())
     }
 
-    // Unlabelled neighbouring counters can resemble a payment-card number to
-    // Sentry's scrubber (1.9.9 events 3859f512 / 4b047457, STEAMAC-8).
     static func diagnosticCounterText(_ counters: Counters?) -> String {
         counters.map { "ctrl=\($0.ctrl) ring=\($0.ring)" } ?? "ctrl=unavailable ring=unavailable"
     }

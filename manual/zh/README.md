@@ -13,7 +13,6 @@
 | [Vulkan 驱动](vulkan-drivers.md) | MoltenVK 与 KosmicKrisp：各自支持什么、如何切换。 |
 | [串流与远程畅玩](streaming.md) | 局域网、Steam 远程畅玩与 Moonlight。 |
 | [挂起与睡眠](suspend-and-sleep.md) | 把 SteamOS 挂起在内存中，以及 SteamOS 自身的睡眠。 |
-| [桌面模式](desktop-mode.md) | 虚拟机中的 Plasma 桌面。 |
 | [剪贴板与共享文件夹](clipboard-and-shared-folder.md) | 与 SteamOS 共享文本、图片和 Mac 文件夹。 |
 | [崩溃报告、更新与游戏统计](privacy-and-updates.md) | 发送什么、何时发送、如何关闭。 |
 | [报告问题](report-a-problem.md) | 问题报告包含什么、如何发送。 |

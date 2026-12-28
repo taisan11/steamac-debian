@@ -13,7 +13,6 @@
 | [Драйверы Vulkan](vulkan-drivers.md) | MoltenVK и KosmicKrisp: что поддерживает каждый и как переключать. |
 | [Стриминг и Remote Play](streaming.md) | Локальная сеть, Steam Remote Play и Moonlight. |
 | [Приостановка и сон](suspend-and-sleep.md) | Приостановка SteamOS в памяти и собственный сон SteamOS. |
-| [Режим рабочего стола](desktop-mode.md) | Рабочий стол Plasma внутри ВМ. |
 | [Буфер обмена и общая папка](clipboard-and-shared-folder.md) | Общие текст, картинки и папка Mac с SteamOS. |
 | [Отчёты о сбоях, обновления и статистика игр](privacy-and-updates.md) | Что отправляется, когда и как это выключить. |
 | [Сообщить о проблеме](report-a-problem.md) | Что входит в отчёт о проблеме и как его отправить. |

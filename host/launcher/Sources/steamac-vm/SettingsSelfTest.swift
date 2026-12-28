@@ -231,16 +231,13 @@ enum SettingsSelfTest {
         MainMenu.installMinimal(settings: (#selector(Target.open), target))
         let dir = o.selftestOut ?? "."
         try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
-        // Crash-report scrubbing: the user, host, computer and Bonjour names never leave the Mac.
-        var failures = CrashReporting.scrubSelfCheck() + CrashReporting.scannerSelfCheck() + CrashReporting.exitSelfCheck()
-            + VMSizing.selfCheck()
+        var failures = VMSizing.selfCheck()
             + UpdateChecker.selfCheck() + MacTime.selfCheck() + Options.shareMountSelfCheck() + ClipboardSync.selfCheck() + GameProfile.selfCheck()
             + SteamControllerRouting.selfCheck() + GenericHIDRouting.selfCheck() + PadPort.coalesceSelfCheck()
             + Ext4Probe.selfCheck() + DiskShrinker.selfCheck() + CreateDiskWindowController.firstRunSelfCheck() + CreateDiskModel.phaseSelfCheck()
             + sharedLibrarySelfCheck() + notchSelfCheck() + gptkSelfCheck()
             + GameSessionTracker.selfCheck()
             + MemoryReclaim.selfCheck()
-        failures += CrashReporting.graphicsSelfCheck()
         var lowDPI = Options()
         lowDPI.dpi = 50
         lowDPI.displayWidth = 8192
@@ -676,8 +673,8 @@ enum SettingsSelfTest {
             // Let the tab switch animation and SwiftUI layout settle.
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
                 capture(tab.name, sw.snapshot())
-                if tab == .games && popups(in: sw.window.contentView).count < 3 {
-                    failures.append("profiles: graphics/driver/rating pickers not rendered")
+                if tab == .games && popups(in: sw.window.contentView).count < 1 {
+                    failures.append("profiles: graphics picker not rendered")
                 }
                 if tab == .games { profileLaunchOptions(then: next) }
                 else { next() }

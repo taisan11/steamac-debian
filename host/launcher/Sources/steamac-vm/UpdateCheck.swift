@@ -14,7 +14,7 @@ import SwiftUI
 /// never in development builds (work/out/steamac-vm), and only while Settings > General "Check for
 /// updates at startup" is on. The request goes to api.github.com with only the User-Agent
 /// `FXSteamLauncher/<version>` (plus the ETag of the previous answer, so GitHub can answer "not
-/// modified"); no Sentry involvement. Network and HTTP errors of the startup check are only logged.
+/// modified"). Network and HTTP errors of the startup check are only logged.
 /// A newer release opens UpdatePanel beside the VM window, without taking the keyboard or the mouse
 /// capture; the app menu's "Check for Updates…" checks at once (no 6 h limit, skipped versions
 /// included) and also reports "up to date" and errors.
@@ -207,7 +207,7 @@ final class UpdateChecker {
         }
         guard LauncherSettings.shared.checkForUpdates else { log("update: startup check off (Settings > General)"); return }
         let testURL = ProcessInfo.processInfo.environment[UpdateChecker.urlEnv].map { !$0.isEmpty } ?? false
-        guard CrashReporting.buildKind != .development || testURL else {
+        guard BuildInfo.buildKind != .development || testURL else {
             log("update: no startup check in development builds (menu Check for Updates… still works)")
             return
         }

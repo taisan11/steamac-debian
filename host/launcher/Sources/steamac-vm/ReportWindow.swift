@@ -2,102 +2,57 @@ import AppKit
 import CoreGraphics
 import SwiftUI
 
-/// The Report a Problem sheet (Report.swift collects and sends). Opened from Help / the app menu,
-/// Settings > General, the stall card's "Report…" link and the offer after an unexpected VM exit
-/// (CrashOffer, supervisor process); the control FIFO drives it in tests (ReportControl).
+/// The Report a Problem sheet (Report.swift collects; nothing is uploaded). Opened from Help / the
+/// app menu, Settings > General, the stall card's "Report…" link and the offer after an unexpected
+/// VM exit (CrashOffer, supervisor process); the control FIFO drives it in tests (ReportControl).
 @MainActor
 final class ReportModel: ObservableObject {
-    enum Phase: Equatable { case editing, working, sent(String), failed(String) }
+    enum Phase: Equatable { case editing, working, saved(String) }
 
-    static let emailKey = "reportEmail"
-
-    @Published var email: String
     @Published var text = ""
     @Published var choices = ReportChoices()
     @Published private(set) var phase = Phase.editing
     @Published private(set) var status = ""
-    /// Upload fraction; nil while collecting.
-    @Published private(set) var progress: Double?
     let context: ReportContext
-    /// Tag the event test=true (control FIFO / crash-offer test runs).
-    var test = false
-    var onClose: ((_ sent: Bool) -> Void)?
+    var onClose: ((_ saved: Bool) -> Void)?
     private(set) var bundle: ReportBundle?
     private var task: Task<Void, Never>?
 
     init(context: ReportContext) {
         self.context = context
-        email = LauncherSettings.shared.defaults.string(forKey: ReportModel.emailKey) ?? ""
     }
 
-    var emailValid: Bool {
-        email.trimmingCharacters(in: .whitespaces).range(of: "^[^@\\s]+@[^@\\s]+\\.[A-Za-z]{2,}$", options: .regularExpression) != nil
-    }
-    var textValid: Bool { text.trimmingCharacters(in: .whitespacesAndNewlines).count >= 10 }
-    var canSend: Bool { emailValid && textValid && phase == .editing }
     var hasWindow: Bool { context.captureScreenshot != nil }
     var savedPath: String { bundle.map { ($0.dir as NSString).abbreviatingWithTildeInPath } ?? "" }
 
     // MARK: actions
 
-    /// Collect (unless the folder already matches the choices) and show it in Finder.
-    func preview(reveal: Bool = true) {
+    /// Collect the checked items and keep the report folder on disk (shown in Finder).
+    func save() {
         guard phase == .editing else { return }
         task = Task {
             guard let b = await ensureBundle() else { return }
-            b.writeReport(email: email.trimmingCharacters(in: .whitespaces), description: text)
-            phase = .editing
-            log("report: preview \(b.dir)")
-            if reveal { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: b.dir)]) }
+            b.writeReport(description: text.trimmingCharacters(in: .whitespacesAndNewlines))
+            phase = .saved(b.dir)
+            log("report: saved \(b.dir)")
+            NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: b.dir)])
         }
-    }
-
-    func send() {
-        guard canSend else { return }
-        let address = email.trimmingCharacters(in: .whitespaces)
-        LauncherSettings.shared.defaults.set(address, forKey: ReportModel.emailKey)
-        task = Task {
-            guard let b = await ensureBundle() else { return }
-            b.writeReport(email: address, description: text)
-            status = String(localized: "Sending the report…")
-            progress = 0
-            do {
-                let id = try await FeedbackSender.send(b, email: address, description: text, test: test) { p in
-                    Task { @MainActor [weak self] in self?.progress = p }
-                }
-                b.delete()
-                bundle = nil
-                phase = .sent(String(id.prefix(8)))
-                log("report: sent, report ID \(id.prefix(8))")
-            } catch {
-                guard !Task.isCancelled else { return }
-                phase = .failed(error.localizedDescription)
-                log("report: sending \(b.shortId) failed: \(error); kept in \(b.dir)")
-            }
-        }
-    }
-
-    func retry() {
-        guard case .failed = phase else { return }
-        phase = .editing
-        send()
     }
 
     func reveal() {
         if let b = bundle { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: b.dir)]) }
     }
 
-    /// Cancel / Close / Done. A report that failed to send stays on disk; anything else collected is removed.
+    /// Cancel / Close / Done. A saved report stays on disk; anything else collected is removed.
     func close() {
         task?.cancel()
-        var sent = false, kept = false
+        var saved = false
         switch phase {
-        case .failed: kept = bundle != nil
-        case .sent: sent = true
+        case .saved: saved = true
         default: bundle?.delete()
         }
-        log("report: dialog closed" + (kept ? " (report kept in \(bundle!.dir))" : ""))
-        onClose?(sent)
+        log("report: dialog closed" + (saved ? " (report kept in \(bundle!.dir))" : ""))
+        onClose?(saved)
     }
 
     private func ensureBundle() async -> ReportBundle? {
@@ -105,14 +60,14 @@ final class ReportModel: ObservableObject {
         bundle?.delete()
         bundle = nil
         phase = .working
-        progress = nil
         do {
             let b = try await ReportBundle.collect(context: context, choices: choices) { [weak self] s in self?.status = s }
             if Task.isCancelled { b.delete(); return nil }
             bundle = b
             return b
         } catch {
-            phase = .failed(String(localized: "Cannot create the report folder: \(error.localizedDescription)"))
+            phase = .editing
+            status = String(localized: "Cannot create the report folder: \(error.localizedDescription)")
             return nil
         }
     }
@@ -124,8 +79,7 @@ struct ReportView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             switch model.phase {
-            case .sent(let id): sent(id)
-            case .failed(let message): failed(message)
+            case .saved: saved
             case .editing, .working: form
             }
         }
@@ -150,14 +104,7 @@ struct ReportView: View {
     private var form: some View {
         VStack(alignment: .leading, spacing: 14) {
             header("exclamationmark.bubble.fill", .accentColor, "Report a Problem",
-                   String(localized: "Describe what went wrong. Your description, your email and the items checked below go to the FX Steam Launcher developers (sentry.fxgam.es)."))
-            VStack(alignment: .leading, spacing: 4) {
-                Text("Email").font(.callout.weight(.medium))
-                TextField("you@example.com", text: $model.email).textFieldStyle(.roundedBorder)
-                Text(verbatim: !model.email.isEmpty && !model.emailValid ? String(localized: "Enter a valid email address.")
-                     : String(localized: "So the developers can reply. Remembered on this Mac."))
-                    .font(.caption).foregroundStyle(!model.email.isEmpty && !model.emailValid ? Color.red : Color.secondary)
-            }
+                   String(localized: "Describe what went wrong. The report is saved on this Mac so you can attach it to a GitHub issue yourself. Nothing is uploaded by the app."))
             VStack(alignment: .leading, spacing: 4) {
                 Text("What happened?").font(.callout.weight(.medium))
                 ZStack(alignment: .topLeading) {
@@ -173,49 +120,37 @@ struct ReportView: View {
                             .foregroundStyle(.tertiary).padding(.horizontal, 9).padding(.vertical, 4).allowsHitTesting(false)
                     }
                 }
-                if !model.text.isEmpty && !model.textValid {
-                    Text("A few more words, please (at least 10 characters).").font(.caption).foregroundStyle(.secondary)
-                }
             }
             VStack(alignment: .leading, spacing: 8) {
                 check($model.choices.launcherLogs, "Include launcher logs",
-                      String(localized: "This session's launcher, libkrun, virglrenderer and MoltenVK messages and perf/stall lines (last ~2 MB; home folder paths shortened to ~, your user and computer names removed)."))
-                check($model.choices.guestLogs, "Include SteamOS logs (system journal, Steam/Proton logs)",
+                      String(localized: "This session's launcher, libkrun, virglrenderer and KosmicKrisp messages and perf/stall lines (last ~2 MB; home folder paths shortened to ~, your user and computer names removed)."))
+                check($model.choices.guestLogs, "Include guest logs (system journal, Steam/Proton logs)",
                       model.context.guest != nil
-                        ? String(localized: "The SteamOS console, this boot's system journal, coredumps, dmesg, Steam client logs and Proton logs. Steam IDs, account names and email addresses are removed where recognisable.")
-                        : String(localized: "SteamOS is not running: only its console log of this session is included."))
+                        ? String(localized: "The guest console, this boot's system journal, coredumps, dmesg, Steam client logs and Proton logs. Steam IDs, account names and email addresses are removed where recognisable.")
+                        : String(localized: "The guest is not running: only its console log of this session is included."))
                 check($model.choices.screenshot, "Include a screenshot of the VM window",
                       model.hasWindow ? String(localized: "Off by default: the picture may show your Steam account name, friends or other personal information.")
                                       : String(localized: "No VM window is open."))
                     .disabled(!model.hasWindow)
             }
             .disabled(working)
-            VStack(alignment: .leading, spacing: 3) {
-                Text("Always included: app, macOS and library versions, Mac model, GPU, disk sizes and the launcher settings (never passwords or Keychain items).")
-                if CrashReporting.statusSummary != "on" {
-                    Text("Crash reports are off. Sending this report does not turn them on: only this report is sent.")
-                }
-            }
-            .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            Text("Always included: app, macOS and library versions, Mac model, GPU, disk sizes and the launcher settings (never passwords or Keychain items).")
+                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             if working {
                 HStack(spacing: 8) {
-                    if let p = model.progress {
-                        ProgressView(value: p).frame(width: 160)
-                    } else {
-                        ProgressView().controlSize(.small)
-                    }
+                    ProgressView().controlSize(.small)
                     Text(verbatim: model.status).font(.callout).foregroundStyle(.secondary)
                 }
+            } else if !model.status.isEmpty {
+                Text(verbatim: model.status).font(.caption).foregroundStyle(.red)
             }
             HStack {
-                Button("Show What Will Be Sent") { model.preview() }
-                    .disabled(working)
                 Spacer()
                 Button("Cancel", role: .cancel) { model.close() }
                     .keyboardShortcut(.cancelAction)
-                Button("Send") { model.send() }
+                Button("Save Report") { model.save() }
                     .keyboardShortcut(.defaultAction)
-                    .disabled(!model.canSend)
+                    .disabled(working)
             }
         }
     }
@@ -230,34 +165,17 @@ struct ReportView: View {
         .toggleStyle(.checkbox)
     }
 
-    private func sent(_ id: String) -> some View {
+    private var saved: some View {
         VStack(alignment: .leading, spacing: 14) {
-            header("checkmark.circle.fill", .green, "Report sent — thank you!", nil)
-            HStack(spacing: 6) {
-                Text("Report ID:")
-                Text(verbatim: id).font(.body.monospaced().weight(.semibold)).textSelection(.enabled)
-            }
-            Text("Mention this ID if you contact the developers about this problem.")
-                .font(.callout).foregroundStyle(.secondary)
-            HStack {
-                Spacer()
-                Button("Done") { model.close() }.keyboardShortcut(.defaultAction)
-            }
-        }
-    }
-
-    private func failed(_ message: String) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
-            header("exclamationmark.triangle.fill", .orange, "The report could not be sent", message)
+            header("checkmark.circle.fill", .green, "Report saved", nil)
             if !model.savedPath.isEmpty {
-                Text("It was saved in \(model.savedPath). Try again later, or send that folder to the developers by email.")
+                Text("The report folder is at \(model.savedPath). Attach it to a GitHub issue if you want the developers to look into the problem.")
                     .font(.callout).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
             }
             HStack {
                 Button("Reveal in Finder") { model.reveal() }.disabled(model.savedPath.isEmpty)
                 Spacer()
-                Button("Close") { model.close() }.keyboardShortcut(.cancelAction)
-                Button("Retry") { model.retry() }.keyboardShortcut(.defaultAction).disabled(model.savedPath.isEmpty)
+                Button("Done") { model.close() }.keyboardShortcut(.defaultAction)
             }
         }
     }
@@ -280,7 +198,7 @@ final class ReportSheet {
     static var model: ReportModel? { current?.model }
     static var sheetWindow: NSWindow? { current?.window }
 
-    /// `onClose(sent)` runs after the sheet is gone.
+    /// `onClose(saved)` runs after the sheet is gone.
     @discardableResult
     static func present(on parent: NSWindow, context: ReportContext, onClose: ((Bool) -> Void)? = nil) -> ReportModel {
         if let c = current {
@@ -294,9 +212,9 @@ final class ReportSheet {
         w.styleMask = [.titled]
         w.title = String(localized: "Report a Problem")
         let sheet = ReportSheet(window: w, model: model, parent: parent)
-        model.onClose = { [weak sheet] sent in
+        model.onClose = { [weak sheet] saved in
             sheet?.dismiss()
-            onClose?(sent)
+            onClose?(saved)
         }
         current = sheet
         NSApp.activate()
@@ -315,27 +233,25 @@ final class ReportSheet {
 
 // MARK: - after an unexpected VM exit (supervisor)
 
-/// Supervisor, after the VM process ended unexpectedly: a small non-modal window "FX Steam
-/// Launcher stopped unexpectedly" with Report… (the sheet, without a guest or screenshot) and
-/// Close; returns once it is closed. STEAMAC_REPORT_DUMP=<dir> (tests): PNGs of the window and the
-/// sheet, then it closes by itself; with STEAMAC_REPORT_TEST_SEND=1 it also sends a test report.
+/// Supervisor, after the VM process ended unexpectedly: a small non-modal window "<app> stopped
+/// unexpectedly" with Report… (the sheet, without a guest or screenshot) and Close; returns once
+/// it is closed. STEAMAC_REPORT_DUMP=<dir> (tests): PNGs of the window and the sheet, then it
+/// closes by itself.
 @MainActor
 enum CrashOffer {
     nonisolated static let dumpEnv = "STEAMAC_REPORT_DUMP"
     private static var window: NSWindow?
     private static let delegate = OfferDelegate()
 
-    /// Not for headless runs, nor `--sentry-test-crash` (scripted) unless a test dump is asked for.
+    /// Not for headless runs.
     nonisolated static func wanted(_ o: Options) -> Bool {
-        !o.headless && (o.sentryTestCrash == nil || ProcessInfo.processInfo.environment[dumpEnv] != nil)
+        !o.headless
     }
 
     static func run(status: Int32, options: Options, runDir: String, cancelled: () -> Bool) {
         guard !cancelled() else { return }
         // The supervisor hasn't connected to AppKit. Its initial registration can abort if
         // the login session is already gone, for example during logout. Probe Quartz first.
-        // Don't require an on-console session or a physical display (fast user switching,
-        // screen sharing); the session itself must still have a completed login.
         guard let session = CGSessionCopyCurrentDictionary() as? [String: Any],
               session["kCGSessionLoginDoneKey"] as? Bool == true else {
             log("report: skipping crash offer: no logged-in Quartz session")
@@ -352,7 +268,7 @@ enum CrashOffer {
             log("report: skipping crash offer: application cannot show windows")
             return
         }
-        let summary = CrashReporting.exitSummary(status: status)
+        let summary = VMExit.exitSummary(status: status)
         log("report: offering a problem report (\(summary))")
         app.delegate = delegate
         MainMenu.installMinimal()
@@ -362,8 +278,8 @@ enum CrashOffer {
         w.title = "FX Steam Launcher"
         w.isReleasedWhenClosed = false
         w.delegate = delegate
-        let view = OfferView(summary: CrashReporting.localizedExitSummary(status: status), report: {
-            ReportSheet.present(on: w, context: context) { sent in if sent { w.close() } }
+        let view = OfferView(summary: VMExit.localizedExitSummary(status: status), report: {
+            ReportSheet.present(on: w, context: context) { _ in w.close() }
         }, close: { w.close() })
         let host = NSHostingView(rootView: view)
         host.frame.size = host.fittingSize
@@ -393,22 +309,12 @@ enum CrashOffer {
 
     private static func selfTest(dir: String, window w: NSWindow, context: ReportContext) {
         try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
-        let send = ProcessInfo.processInfo.environment["STEAMAC_REPORT_TEST_SEND"] == "1"
         Task { @MainActor in
             try? await Task.sleep(for: .seconds(1))
             ReportControl.dump(w, to: dir + "/crash-offer.png")
             let model = ReportSheet.present(on: w, context: context)
-            model.test = true
-            model.email = "test@fxgam.es"
-            model.text = "TEST REPORT — please ignore (crash offer self-test)"
             try? await Task.sleep(for: .seconds(1.5))
             if let s = ReportSheet.sheetWindow { ReportControl.dump(s, to: dir + "/crash-offer-report.png") }
-            if send {
-                model.send()
-                while model.phase == .editing || model.phase == .working { try? await Task.sleep(for: .milliseconds(200)) }
-                try? await Task.sleep(for: .milliseconds(500))
-                if let s = ReportSheet.sheetWindow { ReportControl.dump(s, to: dir + "/crash-offer-result.png") }
-            }
             model.close()
             w.close()
         }
@@ -426,7 +332,7 @@ enum CrashOffer {
                     Text("FX Steam Launcher stopped unexpectedly").font(.headline)
                     Text("The virtual machine ended without being asked to (\(summary)).")
                         .font(.callout).fixedSize(horizontal: false, vertical: true)
-                    Text("Report it with the logs of this session so the developers can look into it.")
+                    Text("Save a report with the logs of this session to attach to an issue.")
                         .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     HStack {
                         Spacer()
@@ -459,11 +365,10 @@ enum CrashOffer {
 
 /// `--control-fifo` commands (VM process):
 ///   report open                         the sheet over the VM window
-///   report fill EMAIL TEXT…             email + description (and tag the event test=true)
+///   report fill TEXT…                   description
 ///   report include launcher|steamos|screenshot on|off
-///   report preview                      collect the folder (logged; not shown in Finder)
-///   report send | retry | close
-///   report dsn DSN|default              send to another DSN (failure-path tests)
+///   report save                         collect and save the report folder
+///   report close
 ///   report dump PATH                    PNG of the sheet
 @MainActor
 enum ReportControl {
@@ -473,18 +378,10 @@ enum ReportControl {
     static func handle(_ args: [String]) {
         guard let verb = args.first else { return }
         if verb == "open" { open?(); return }
-        if verb == "dsn" {
-            FeedbackSender.dsnOverride = args.count > 1 && args[1] != "default" ? args[1] : nil
-            log("control: report DSN \(FeedbackSender.dsnOverride ?? "default")")
-            return
-        }
         guard let model = ReportSheet.model else { log("control: report: no dialog open"); return }
         switch verb {
         case "fill":
-            guard args.count >= 3 else { break }
-            model.email = args[1]
-            model.text = args.dropFirst(2).joined(separator: " ")
-            model.test = true
+            model.text = args.dropFirst().joined(separator: " ")
         case "include":
             guard args.count == 3 else { break }
             let on = args[2] == "on"
@@ -494,9 +391,7 @@ enum ReportControl {
             case "screenshot": model.choices.screenshot = on
             default: log("control: report include: launcher, steamos or screenshot")
             }
-        case "preview": model.preview(reveal: false)
-        case "send": model.send()
-        case "retry": model.retry()
+        case "save", "preview": model.save()
         case "close": model.close()
         case "dump":
             if let w = ReportSheet.sheetWindow { dump(w, to: args.count > 1 ? args[1] : "report.png") }

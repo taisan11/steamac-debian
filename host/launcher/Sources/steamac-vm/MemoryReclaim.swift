@@ -37,7 +37,7 @@ final class MemoryReclaim {
     private let now: () -> CFTimeInterval
 
     convenience init(port: ProgressPort, automatic: Bool) {
-        self.init(send: { port.send($0) }, currentPressure: { CrashReporting.HostMemory.pressureLevel() },
+        self.init(send: { port.send($0) }, currentPressure: { HostMemory.pressureLevel() },
                   automatic: automatic)
     }
 

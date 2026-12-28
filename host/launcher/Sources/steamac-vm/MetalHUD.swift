@@ -9,7 +9,7 @@ enum MetalHUD {
     private(set) static var loaded = false
     private(set) static var driver = LauncherSettings.VulkanDriver.kosmickrisp
 
-    /// Before the first Metal device, including CrashReporting's GPU-name query. An inherited
+    /// Before the first Metal device. An inherited
     /// MTL_HUD_ENABLED=1 must not inject the HUD into the supervisor or a headless/off VM.
     static func configure(isChild: Bool, headless: Bool, requested: Bool, driver: LauncherSettings.VulkanDriver) {
         self.driver = driver

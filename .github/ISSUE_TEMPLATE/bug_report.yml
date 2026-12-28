@@ -33,10 +33,9 @@ body:
     id: driver
     attributes:
       label: Vulkan driver
-      description: Settings → Advanced → Vulkan driver.
+      description: KosmicKrisp is the only Vulkan driver (macOS 27+).
       options:
         - KosmicKrisp
-        - MoltenVK
         - Not sure
     validations:
       required: true

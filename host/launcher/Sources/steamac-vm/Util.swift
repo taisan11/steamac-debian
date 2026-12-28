@@ -6,7 +6,6 @@ import UniformTypeIdentifiers
 /// Launcher diagnostics go to stderr; stdout carries the guest console.
 func log(_ message: String) {
     LogOutput.write("[steamac-vm] \(message)\n")
-    CrashReporting.logged(message)
 }
 
 /// Where log() writes: stderr until a write fails with EPIPE. The VM process's stderr is the

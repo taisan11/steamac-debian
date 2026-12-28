@@ -75,9 +75,9 @@ python3 "$HERE/l10n.py" sync "$HERE/.build/stringsdata"
 python3 "$HERE/l10n.py" check
 python3 "$HERE/l10n.py" compile "$HERE/.build/l10n"
 
-# Debug files for crash reports (dist.sh uploads them with sentry-cli): the launcher's dSYM and
-# dSYMs of the libraries the .app bundles (their builds carry no DWARF, so these hold the symbol
-# tables), matched to the binaries by Mach-O UUID.
+# Debug symbols (dist.sh keeps them beside the DMG): the launcher's dSYM and dSYMs of the
+# libraries the .app bundles (their builds carry no DWARF, so these hold the symbol tables),
+# matched to the binaries by Mach-O UUID.
 DSYMS="$OUT/dSYMs"
 rm -rf "$DSYMS.new"
 mkdir -p "$DSYMS.new"

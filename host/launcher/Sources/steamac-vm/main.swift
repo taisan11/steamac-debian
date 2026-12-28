@@ -5,8 +5,7 @@ import Foundation
 
 // Both processes: a write to a closed pipe or socket fails with EPIPE instead of killing the
 // process (STEAMAC-10: the VM process died in log() once the supervisor's stderr tap was gone,
-// in the middle of the guest's shutdown). Before CrashReporting.setUp: Sentry's crash handler
-// leaves an ignored SIGPIPE alone. The VM process gets it ignored from the supervisor too.
+// in the middle of the guest's shutdown). The VM process gets it ignored from the supervisor too.
 signal(SIGPIPE, SIG_IGN)
 
 // Finder / `open` launch of the .app: console + launcher log go to ~/Library/Logs/es.fxgam.steamac.
@@ -32,7 +31,7 @@ MetalHUD.configure(isChild: Supervisor.isChild, headless: options.headless, requ
                    driver: options.vulkanDriver)
 
 if options.selftestMetalCache { MetalCompilerCache.selfTest() }
-// Before CrashReporting's GPU tags, the window or either Vulkan driver can initialise Metal.
+// Before the window or the Vulkan driver can initialise Metal.
 MetalCompilerCache.prepare()
 // The VM process: before virglrenderer loads a Vulkan driver, which looks the store up (ShaderStore)
 if Supervisor.isChild { ShaderStore.open(settings: settings) }
@@ -46,10 +45,6 @@ if Supervisor.isChild && !settings.asyncShaderCompile {
     setenv("MESA_KK_ASYNC_DRAWS", "0", 1)
     log("shaders: draws and dispatches wait for their program (asynchronous compilation off)")
 }
-
-// Crash reporting (Settings > General; both the supervisor and each VM process).
-CrashReporting.setUp(options: options, settings: settings)
-CrashReporting.runTests(&options)
 
 if options.selftestDisplay { SelfTest.run(options) }
 if options.selftestOverlay { OverlaySelfTest.run(options) }
@@ -101,7 +96,7 @@ log("virtualization host: \(hostEnvironment.diagnostic)")
 if let reason = hostEnvironment.rejection {
     log("SteamOS startup refused: \(reason)")
     MainActor.assumeIsolated { AppBundle.alertIfLaunchedFromFinder("SteamOS could not start", reason) }
-    exit(CrashReporting.startupRejectedStatus)
+    exit(VMLifecycle.startupRejectedStatus)
 }
 // The process the user runs supervises one VM process per boot (see Supervisor); it re-reads
 // the settings before every boot.
@@ -152,16 +147,16 @@ final class Lifecycle: NSObject, NSApplicationDelegate {
     }
 
     /// Force quit: no relaunch even if a restart was pending; the status tells the supervisor the
-    /// user asked for it (CrashReporting.forceQuitStatus).
+    /// user asked for it (VMLifecycle.forceQuitStatus).
     private func forceQuit() -> Never {
         log("force quit")
         if let dir = Supervisor.runDir { try? FileManager.default.removeItem(atPath: Supervisor.rebootMarker(dir)) }
-        exit(CrashReporting.forceQuitStatus)
+        exit(VMLifecycle.forceQuitStatus)
     }
 
     func requestShutdown(force: Bool = false) {
         guard requireShrinkFinished() else { return }
-        CrashReporting.noteUserExit()
+        VMLifecycle.noteUserExit()
         if let at = requestedAt {
             // A terminal ^C reaches both the supervisor and us; its forwarded copy is not a second request.
             if !force && Date().timeIntervalSince(at) < 1 { return }
@@ -211,7 +206,7 @@ final class Lifecycle: NSObject, NSApplicationDelegate {
     /// again with the current settings.
     func requestRestart() {
         guard requireShrinkFinished() else { return }
-        CrashReporting.noteUserExit()
+        VMLifecycle.noteUserExit()
         guard requestedAt == nil, let vm, let progress else { return }
         requestedAt = Date()
         suspender?.resume(origin: "restart")
@@ -375,7 +370,6 @@ do {
     console.onLine = { line in
         RollingLog.console.append(BootProgress.stripANSI(line))
         progress.consoleLine(line)
-        CrashReporting.consoleLine(line)
     }
     let progressPort = try ProgressPort()
     progress.onShrink = { ok, reason in
@@ -415,7 +409,6 @@ do {
     progress.onFocus = { focus in
         if case .game(let appid) = focus { ShaderStore.setApp(appid) } else { ShaderStore.setApp(nil) }
     }
-    CrashReporting.trackGameContext(progress)
     lifecycle.gameProfiles = GameProfileController(settings: settings, progress: progress, port: progressPort,
         options: options, window: { lifecycle.window?.window }, restart: { lifecycle.requestRestart() })
     progress.onProvision = { ok, reason in Provision.finished(ok: ok, reason: reason, payload: options.provisionPayload) }
@@ -559,7 +552,6 @@ do {
         return r == 0 || r == -ENOTSUP ? (ctrl, ring) : nil
     }
     let stall = StallMonitor(view: wc.stallView, sample: gpuCounters)
-    stall.onNotResponding = { CrashReporting.stallNotResponding($0) }
     wc.attach(stall: stall)
     // "Compiling shaders…" while the Vulkan driver compiles Metal programs (KosmicKrisp).
     let compiles = ShaderCompileMonitor(view: wc.compileView)
@@ -656,7 +648,7 @@ do {
     gameStats.onGameEnd = { id, title, playS, launched, how in
         guard how == .exit, launched,
               GameSessionTracker.offersReportAfterExit(playS: playS,
-                                                       hostPressure: CrashReporting.HostMemory.current().pressure)
+                                                       hostPressure: HostMemory.current().pressure)
         else { return }
         let minutes = max(1, (playS + 30) / 60)
         wc.noticeView.show(symbol: "questionmark.circle.fill", tint: 0x66c0f4,
@@ -670,7 +662,7 @@ do {
     // A game starting while macOS is under memory pressure: the VM's RAM gets compressed and
     // swapped, and games stutter or close (a 24 GB Mac with 28 GB of swap in use, STEAMAC report).
     gameStats.onGameStart = { id in
-        let memory = CrashReporting.HostMemory.current()
+        let memory = HostMemory.current()
         guard memory.pressure == "warning" || memory.pressure == "critical" else { return }
         log("memory: \(id) started under host memory pressure (\(memory.summary))")
         wc.noticeView.show(symbol: "memorychip.fill", tint: 0xf0a030,
@@ -725,19 +717,19 @@ do {
 } catch let error as DiskLock.InUse {
     log("error: \(error)")
     MainActor.assumeIsolated { AppBundle.alertIfLaunchedFromFinder("SteamOS is already running", error.localizedDescription) }
-    exit(CrashReporting.startupRejectedStatus)
+    exit(VMLifecycle.startupRejectedStatus)
 } catch let error as DiskLock.AccessDenied {
     log("error: \(error)")
     MainActor.assumeIsolated { AppBundle.alertIfLaunchedFromFinder("SteamOS could not start", error.localizedDescription) }
-    exit(CrashReporting.startupRejectedStatus)
+    exit(VMLifecycle.startupRejectedStatus)
 } catch let error as DiskLock.Unavailable {
     log("error: \(error)")
     MainActor.assumeIsolated { AppBundle.alertIfLaunchedFromFinder("SteamOS could not start", error.localizedDescription) }
-    exit(CrashReporting.startupRejectedStatus)
+    exit(VMLifecycle.startupRejectedStatus)
 } catch let error as Gvproxy.NoSpace {
     log("error: \(error)")
     MainActor.assumeIsolated { AppBundle.alertIfLaunchedFromFinder("SteamOS could not start", error.localizedDescription) }
-    exit(CrashReporting.startupRejectedStatus)
+    exit(VMLifecycle.startupRejectedStatus)
 } catch {
     fatal("\(error)")
 }

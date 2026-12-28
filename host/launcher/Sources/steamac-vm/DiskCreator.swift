@@ -403,7 +403,7 @@ final class DiskCreator {
             guard actual == expected else {
                 log("create-disk: GPT mismatch: \(DiskCreationFilesystem.fileDiagnostic(path)); \(DiskCreationFilesystem.diagnostic(directory: (path as NSString).deletingLastPathComponent))")
                 // dump() omits PARTUUIDs and attributes, both included in equality. Keep each
-                // mismatch in a separate line so Sentry's breadcrumb limit cannot hide it.
+                // mismatch in a separate line so the error message is never truncated.
                 log("create-disk: GPT headers expected sectors=\(expected.sectors) GUID=\(expected.diskGUID); actual sectors=\(actual.sectors) GUID=\(actual.diskGUID)")
                 for i in 0..<max(expected.entries.count, actual.entries.count) {
                     let wanted = i < expected.entries.count ? expected.entries[i] : nil

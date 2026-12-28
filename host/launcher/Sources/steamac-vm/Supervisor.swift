@@ -133,7 +133,6 @@ enum Supervisor {
         var boot = 1
         var frame: String?
         while true {
-            CrashReporting.supervisorClearBoot(runDir: dir)
             var o: Options
             do {
                 o = try resolve()
@@ -217,19 +216,19 @@ enum Supervisor {
             env[shrinkEnv] = shrinkBoot ? "1" : nil
             let shrinkResult = shrinkResultMarker(dir)
             if shrinkBoot { try? FileManager.default.removeItem(atPath: shrinkResult) }
-            CrashReporting.supervisorBoot(o, boot: boot, runDir: dir, env: &env)
+            try? FileManager.default.removeItem(atPath: dir + "/user-exit")
+            try? FileManager.default.removeItem(atPath: dir + "/gpu-history.txt")
             let vmExit = spawnAndWait(exe, CommandLine.arguments, env)
             let status = vmExit.status
             if var t = savedTermios { tcsetattr(STDIN_FILENO, TCSANOW, &t) }
             remotePlay?.stop()
             remotePlay = nil
             gvproxy?.stop()
-            if CrashReporting.terminationSignals.contains(vmExit.signal) {
-                log("VM process terminated by \(CrashReporting.signalName(vmExit.signal)) (a termination request, not a crash)")
+            if VMLifecycle.terminationSignals.contains(vmExit.signal) {
+                log("VM process terminated by \(VMExit.signalName(vmExit.signal)) (a termination request, not a crash)")
             } else if vmExit.signal == SIGPIPE {
                 log("VM process ended by SIGPIPE (an output pipe closed; not a crash)")
             }
-            CrashReporting.vmExited(vmExit)
 
             // Do not take any reboot/update marker from the one-shot VM. Complete or safely
             // cancel the operation first. Unexpected termination leaves the on-disk journal.
@@ -277,7 +276,7 @@ enum Supervisor {
             }
             // Unexpected exit (crash, error): offer Report a Problem before cleaning up (the
             // report reads this session's logs from the run dir).
-            if CrashReporting.unexpectedExit(status: status, runDir: dir), CrashOffer.wanted(o) {
+            if VMLifecycle.unexpectedExit(status: status, runDir: dir), CrashOffer.wanted(o) {
                 MainActor.assumeIsolated {
                     CrashOffer.run(status: status, options: o, runDir: dir, cancelled: {
                         signalQueue.sync { offerCancelled }
@@ -342,7 +341,7 @@ enum Supervisor {
             close(kq)
         }
         // Like footprint, this is available only until waitpid reaps our child.
-        exit.reason = VMExit.KernelReason.read(pid: pid, includeSender: CrashReporting.collectSignalSender)
+        exit.reason = VMExit.KernelReason.read(pid: pid)
         exit.peakFootprint = VMExit.footprint(pid: pid)?.peak
         var status: Int32 = 0
         while waitpid(pid, &status, 0) < 0 {

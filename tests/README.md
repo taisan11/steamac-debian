@@ -27,7 +27,6 @@ tests/
 │   ├── vkd3d-proton/               * Direct3D 12 calls translated to Vulkan
 │   ├── venus/                      * Vulkan commands, shared memory and fences
 │   ├── kosmickrisp/                * Guest Vulkan draws through KosmicKrisp
-│   ├── moltenvk/                   * Guest Vulkan draws through MoltenVK
 │   ├── d3dmetal/                   * Direct3D rendering through Apple's toolkit
 │   ├── dxmt/                       * DXMT rendering through the WMTR transport
 │   ├── shader-cache/               * Cache reuse and invalidation across launches
@@ -54,8 +53,8 @@ other games.
 | What the check needs | Where it goes |
 | --- | --- |
 | The Mac app without a VM | [Launcher self-tests](../CONTRIBUTING.md#test) |
-| One patch series | Beside it, e.g. [libkrun](../host/libkrun/test/), [KosmicKrisp](../host/kosmickrisp/test/), [MoltenVK](../host/moltenvk/repro/) or [virglrenderer](../host/virglrenderer/test/) |
-| One library or service | Its own suite, e.g. [shader store](../host/shader-store/tests/) or [game statistics API](../services/game-stats/test/) |
+| One patch series | Beside it, e.g. [libkrun](../host/libkrun/test/), [KosmicKrisp](../host/kosmickrisp/test/) or [virglrenderer](../host/virglrenderer/test/) |
+| One library | Its own suite, e.g. [shader store](../host/shader-store/tests/) |
 | One guest script and local fixtures | [scripts/test/](../scripts/test/) |
 | Several components working together | The tree above. Keep build and VM commands in [scripts/test/](../scripts/test/). |
 

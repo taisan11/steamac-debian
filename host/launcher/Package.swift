@@ -5,10 +5,8 @@ import PackageDescription
 
 let package = Package(
     name: "steamac-vm",
-    platforms: [.macOS(.v15)],
+    platforms: [.macOS("27.0")],
     dependencies: [
-        // Crash/error reporting (CrashReporting.swift). Static Sentry.xcframework (binary target).
-        .package(url: "https://github.com/getsentry/sentry-cocoa.git", exact: "9.30.0"),
         // In-app updates of release builds (SparkleUpdates.swift). Sparkle.framework (dynamic binary
         // target): build.sh copies it next to the dev launcher, bundle.sh embeds it, dist.sh signs it.
         .package(url: "https://github.com/sparkle-project/Sparkle.git", exact: "2.10.1"),
@@ -42,8 +40,7 @@ let package = Package(
         ),
         .executableTarget(
             name: "steamac-vm",
-            dependencies: ["CKrun", "CZstd", "CEnet", "CNanors", "CLaunchLogo", .product(name: "Sentry", package: "sentry-cocoa"),
-                           .product(name: "Sparkle", package: "Sparkle")],
+            dependencies: ["CKrun", "CZstd", "CEnet", "CNanors", "CLaunchLogo", .product(name: "Sparkle", package: "Sparkle")],
             path: "Sources/steamac-vm",
             linkerSettings: [
                 .linkedFramework("AppKit"),

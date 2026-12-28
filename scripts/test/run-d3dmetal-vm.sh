@@ -139,16 +139,13 @@ if [ -n "$tool" ] && [ -f /mnt/probe.exe ]; then
 fi
 GUEST
 
-export STEAMAC_DEFAULTS_DOMAIN=es.fxgam.steamac.d3dmetal-test STEAMAC_SENTRY=0
+export STEAMAC_DEFAULTS_DOMAIN=es.fxgam.steamac.d3dmetal-test
 # Waiting for the previous presentation can turn 60 Hz into 40 Hz on a 120 Hz Mac.
 # Set STEAMAC_EVEN_PACING=1 to compare with the launcher's minimum frame duration.
 export STEAMAC_EVEN_PACING=${STEAMAC_EVEN_PACING:-0}
 export RENDER_SERVER_EXEC_PATH="$render_server" NPT_D3D12_LIBRARY_PATH="$adapter"
 
-vulkan_driver=moltenvk
-if [ -f "$out/host/lib/libvulkan_kosmickrisp.dylib" ]; then
-    vulkan_driver=kosmickrisp
-fi
+vulkan_driver=kosmickrisp
 
 # The only writable VM disk is the caller's disk. The launcher's disk lock
 # handles concurrent launches.
@@ -158,7 +155,7 @@ echo "D3DMetal run logs: $run"
 set -- "$out/steamac-vm" --kernel "$guest/Image" --initrd "$guest/initramfs.cpio.gz" \
     --cmdline "$cmdline" --disk "$disk" --disk "$guest/steamac-layer.img:ro" \
     --share "$share" --no-share-library --mem 12288 --cpus 8 --display 1280x800 \
-    --gptk "$D3DMETAL_FRAMEWORK_PATH" --vulkan-driver "$vulkan_driver" --no-ssh --no-crash-reports --perf-stats \
+    --gptk "$D3DMETAL_FRAMEWORK_PATH" --vulkan-driver "$vulkan_driver" --no-ssh --perf-stats \
     --control-fifo "$run/control" --log "$run/console.log"
 if [ "$GPTK_TEST" = 1 ]; then
     "$@" --headless >"$run/launcher.log" 2>&1

@@ -174,11 +174,6 @@ struct Options {
     var referenceDisk: String?
     /// --ssh-password DISK: print the disk's generated guest password (GuestPassword) and exit.
     var showSSHPassword: String?
-    /// --no-crash-reports / STEAMAC_SENTRY=0: no Sentry for this run (CrashReporting).
-    var noCrashReports = false
-    /// Hidden --sentry-test-event / --sentry-test-crash MODE (CrashReporting.runTests).
-    var sentryTestEvent = false
-    var sentryTestCrash: String?
     /// Flags given on the command line (they override the saved settings for this run).
     var explicit: Set<String> = []
 
@@ -190,7 +185,7 @@ struct Options {
                       [--gpu-flags HEX] [--gvproxy PATH] [--frame-dump PNG]
                       [--mouse auto|tablet|capture] [--no-gamepad] [--pad auto|xbox360|dualsense|dualshock4|steamcontroller]
                       [--krun-log-level 0-5] [--perf-stats]
-                      [--no-crash-reports] [--steam-client frame|deck|deckbeta]
+                      [--steam-client frame|deck|deckbeta]
                       [--lan-remote-play | --no-lan-remote-play]
                       [--wmtr-lib PATH | --no-wmtr] [--gptk PATH | --no-gptk] [--no-free-page-replace]
                       [--no-memory-reclaim]
@@ -330,10 +325,6 @@ struct Options {
 
     SSH: --ssh-password DISK prints user, generated password and state (pending / applied) of DISK
     (the password Settings > Advanced shows; it exists once SSH was enabled for that disk).
-
-    Crash reports (Settings > General "Send crash reports and diagnostics", on by default):
-      --no-crash-reports   no crash reports or diagnostics for this run (also STEAMAC_SENTRY=0);
-                           STEAMAC_SENTRY_DEBUG=1 prints the Sentry SDK's debug log
 
     Updates (Settings > General "Check for updates at startup", on; never in the dev launcher
     work/out/steamac-vm): the first boot asks api.github.com for the latest fxgl/steamac release, at
@@ -497,14 +488,6 @@ struct Options {
                 o.padType = t
             case "--krun-log-level": o.krunLogLevel = UInt32(clamping: try int(a))
             case "--perf-stats": o.perfStats = true
-            case "--no-crash-reports": o.noCrashReports = true
-            case "--sentry-test-event": o.sentryTestEvent = true
-            case "--sentry-test-crash":
-                let v = try value(a)
-                guard ["abort", "segv", "metal", "panic", "kill", "term", "shader", "gpu-teardown"].contains(v) else {
-                    throw OptionError("--sentry-test-crash: abort, segv, metal, panic, kill, term, shader or gpu-teardown")
-                }
-                o.sentryTestCrash = v
             case "--selftest-display": o.selftestDisplay = true
             case "--selftest-out": o.selftestOut = try value(a)
             case "--selftest-overlay": o.selftestOverlay = true
@@ -550,10 +533,6 @@ struct Options {
         if ProcessInfo.processInfo.environment["STEAMAC_PERF_STATS"] == "1" {
             o.perfStats = true
             o.explicit.insert("STEAMAC_PERF_STATS=1")
-        }
-        if ProcessInfo.processInfo.environment[CrashReporting.disableEnv] == "0" {
-            o.noCrashReports = true
-            o.explicit.insert("\(CrashReporting.disableEnv)=0")
         }
         return o
     }
@@ -733,15 +712,12 @@ struct Options {
         if perfStats { ov[.perfStats] = explicit.contains("--perf-stats") ? "--perf-stats" : "STEAMAC_PERF_STATS=1" }
         else { perfStats = s.perfStats }
         fullscreen = s.openFullscreen
-        if noCrashReports {
-            ov[.sendCrashReports] = explicit.contains(CrashReporting.noFlag) ? CrashReporting.noFlag : "\(CrashReporting.disableEnv)=0"
-        }
         if !disks.isEmpty { ov[.diskImage] = "--disk \(disks[0].path)" }
         return ov
     }
 
     func validate() throws {
-        guard !isSelftest, !needsDisk, !sentryTestEvent, sentryTestCrash == nil else { return }
+        guard !isSelftest, !needsDisk else { return }
         guard !kernel.isEmpty else { throw OptionError("--kernel is required") }
         guard (1...255).contains(cpus) else { throw OptionError("--cpus must be 1..255") }
         guard memMiB >= 256 else { throw OptionError("--mem must be >= 256") }

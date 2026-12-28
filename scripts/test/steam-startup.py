@@ -80,12 +80,12 @@ def boot(app, disk, home, name, seconds, domain, layer=None):
         (share / 'without-archive').touch()
     contents = app / 'Contents'
     version = plistlib.loads((contents / 'Info.plist').read_bytes())['CFBundleShortVersionString']
-    env = dict(os.environ, HOME=str(home), CFFIXED_USER_HOME=str(home), STEAMAC_SENTRY='0',
+    env = dict(os.environ, HOME=str(home), CFFIXED_USER_HOME=str(home),
                STEAMAC_DEFAULTS_DOMAIN=domain, STEAMAC_SHADER_STORE_DIR=str(home / 'shaders'),
                STEAMAC_GAME_STATS_FILE=str(home / 'stats.json'))
     args = [contents / 'MacOS/steamac-vm', '--disk', disk, '--disk', str(layer or contents / 'Resources/steamac-layer.img') + ':ro',
             '--cmdline', CMDLINE, '--no-ssh', '--share', share, '--no-share-library', '--no-gamepad',
-            '--no-crash-reports', '--display', '1280x800', '--perf-stats', '--steam-client', 'deck',
+            '--display', '1280x800', '--perf-stats', '--steam-client', 'deck',
             '--vulkan-driver', 'kosmickrisp', '--frame-dump', out / 'frame.png',
             '-AppleLanguages', '(en)', '-AppleLocale', 'en_US']
     if name == 'previous':
@@ -202,7 +202,7 @@ def main():
         # Select the launcher's temporary Metal path on versions supporting it.
         os_version = subprocess.check_output(['/usr/bin/swift', '-e', 'import Foundation; print(ProcessInfo.processInfo.operatingSystemVersionString)'], text=True).strip()
         settings = dict(retinaResolution=True, superResolution=True, wmtr=True, shareClipboard=False,
-                        shareGameStats=False, checkForUpdates=False, streamingHost=False,
+                        checkForUpdates=False, streamingHost=False,
                         shaderStoreRemovedLegacyMesaCache=True, metalCompilerCacheDeniedOS=os_version)
         subprocess.run(['/usr/bin/defaults', 'import', domain, '-'], input=plistlib.dumps(settings), check=True)
         try:

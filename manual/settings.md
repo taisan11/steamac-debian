@@ -16,14 +16,14 @@ over saved values, but only for that launch: the field displays “overridden by
 
 | Tab | Applies now | On next start |
 |---|---|---|
-| General | boot/shutdown overlay; “Still working…” indicator on GPU idle; “When FX Steam Launcher is in the background”: **Mute sound** (on by default: `krun_snd_control_set_volume(…, mute)` with a gradual ~150 ms fade-out; volume is restored when returning to the window) and **Pause the game** (off by default: the guest agent freezes only the game in focus — `systemctl --user freeze app-steam-app<appid>-*.scope`, cgroup v2; Steam, downloads, and updates continue running; online games may disconnect). While the agent confirms the freeze (`game-frozen`/`game-thawed`), the window is dimmed, with a “Game paused · Click to resume” card and “— paused” in the title; clicking the window resumes the game and is not passed to the guest; crash reports (`--no-crash-reports`, see [Crash reports](privacy-and-updates.md#crash-reports-sentry)); **Check for updates at startup** (on by default, see [Update check](privacy-and-updates.md#update-check)); frame statistics logging (`--perf-stats`); **Use the Mac's keyboard layouts in Desktop Mode** (on by default, see [Desktop Mode](desktop-mode.md#desktop-mode)) | full screen at startup; **Use the Mac's time zone and clock format** (on by default; see [Building and running](building.md#building-and-running)) |
+| General | boot/shutdown overlay; “Still working…” indicator on GPU idle; “When FX Steam Launcher is in the background”: **Mute sound** (on by default: `krun_snd_control_set_volume(…, mute)` with a gradual ~150 ms fade-out; volume is restored when returning to the window) and **Pause the game** (off by default: the guest agent freezes only the game in focus — `systemctl --user freeze app-steam-app<appid>-*.scope`, cgroup v2; Steam, downloads, and updates continue running; online games may disconnect). While the agent confirms the freeze (`game-frozen`/`game-thawed`), the window is dimmed, with a “Game paused · Click to resume” card and “— paused” in the title; clicking the window resumes the game and is not passed to the guest; **Check for updates at startup** (on by default, see [Update check](privacy-and-updates.md#update-check)); frame statistics logging (`--perf-stats`) | full screen at startup; **Use the Mac's time zone and clock format** (on by default; see [Building and running](building.md#building-and-running)) |
 | Display | guest follows window size; Apple's Metal Performance HUD in the upper-right corner of the window (Ctrl+Cmd+P, View → Show Metal Performance HUD); **MetalFX super resolution** (off by default): Apple's MetalFX spatial upscaler scales the guest picture to the window's pixel size whenever the window has more pixels than the guest (2× on Retina screens, scaled or fullscreen windows) instead of linear / nearest scaling; it runs on the guest frame in the launcher, so it works for every game and the Steam UI | physical size source (auto from display / DPI / mm — `--dpi`, `--display-mm`), refresh rate (`--refresh`), window size (`--display`): standard 16:10, 16:9, 21:9 and 3:2 resolutions from 1280 × 800 (Steam Deck) to 3840 × 2560 (those that do not fit on the display are marked “larger than this screen”; the window is shrunk as before), “Fit to screen” (largest size for the display, recalculated on every launch), or “Custom…” (W × H fields); **Retina resolution** (optional, off by default): the guest display gets the screen's pixel density (window points × the screen's backing scale, taken at boot; the scale is lowered so no side exceeds 8192 px) at the same EDID physical size, so SteamOS scales its UI up to the same size with sharp text — but games draw 4× the pixels and each frame copy is 4× larger; recommended instead: Retina resolution off + MetalFX super resolution (a 2× upscale on Retina screens) |
 | Mouse | auto-capture in games; game list (name from `appmanifest_<appid>.acf`, Default/Auto/Off, remove) | **SteamOS cursor size**: Small (24 × 24 px), Medium (48 × 48 px), Default, Large, Extra large. The last three scale with the guest resolution. If Small or Medium is unavailable, SteamOS uses Default. |
 | Controller | which physical controller (GameController) drives the virtual pad (first connected or selected), whether SteamOS gets a pad and what it appears as (`--no-gamepad`, `--pad`, see [Controllers](controllers.md#controllers)), whether a DualSense is passed through as itself, whether further controllers are players 2–4, swap A/B and X/Y, stick dead zone, live input test | — |
 | Sound | output device (System default follows macOS, or a specific CoreAudio device), volume/mute, Low/Normal/Safe buffer — via `krun_snd_control_set_*` (looked up with `dlsym`; builds without these controls disable the fields and explain why) | sound (`--no-sound`) |
-| Games | **Share game statistics** (off until you agree, see [Game statistics](privacy-and-updates.md#game-statistics)); known games and games with recorded sessions: per-game profiles (graphics, Vulkan driver, launch options; see below), sessions, play time, last session's FPS / 1% low / game memory / Vulkan driver, your optional rating (Runs well / Playable with issues / Starts, but unplayable / Does not start) and a per-game **Share** switch | profiles may require restarting Steam or the VM (see below) |
+| Games | per-game profiles (graphics path: Default = DXMT, Vulkan, DXMT or GPTK; launch options; see below) | profiles may require restarting Steam (see below) |
 | Shaders | KosmicKrisp compilation indicator and progress, cache size and usage. **Clear** removes shaders last used by one game. **Clear Shader Cache…** removes all entries. If the launcher reports a failure, retry after other launchers finish writing. | **Compile shaders without stopping the game** |
-| Advanced | — | vCPU (`--cpus`), RAM (`--mem`), SSH enable/disable + port (`--ssh-port`, `--no-ssh`) and generated password, network (`--no-net`), disk image (`--disk`), Create New Disk…, Steam client (`--steam-client`, see [Steam client](using.md#steam-client)), Vulkan driver (`--vulkan-driver`, see [Vulkan drivers](vulkan-drivers.md#vulkan-drivers)), Allow DXMT (D3D11 on the Mac's Metal), experimental (`--wmtr-lib`, `--no-wmtr`, see [Vulkan drivers](vulkan-drivers.md#vulkan-drivers)), shared folder + mount point in SteamOS + use as a Steam library (`--share`, `--share-mount`, `--no-share`, `--share-library`, `--no-share-library`, see [Shared folder](clipboard-and-shared-folder.md#shared-folder)) |
+| Advanced | — | vCPU (`--cpus`), RAM (`--mem`), SSH enable/disable + port (`--ssh-port`, `--no-ssh`) and generated password, network (`--no-net`), disk image (`--disk`), Create New Disk…, Steam client (`--steam-client`, see [Steam client](using.md#steam-client)), DXMT (D3D11 on the Mac's Metal; on by default), experimental (`--wmtr-lib`, `--no-wmtr`), shared folder + mount point in SteamOS + use as a Steam library (`--share`, `--share-mount`, `--no-share`, `--share-library`, `--no-share-library`, see [Shared folder](clipboard-and-shared-folder.md#shared-folder)) |
 
 **Display → Use the area behind the notch in full screen** (off by default) takes effect the next
 time you enter full screen. On a MacBook's built-in notched display, the window fills the whole
@@ -54,7 +54,7 @@ for macOS, other apps and driver overhead; the remainder is the GPU budget (256 
 rounded down to 256 MiB). For a 16 GiB Mac this is 8 GiB VM + 4 GiB GPU + 4 GiB reserve;
 a custom 9 GiB VM leaves 3 GiB for graphics. Settings → Advanced shows both allowances
 and warns when custom VM memory leaves less than 2 GiB for graphics or exceeds the total.
-Both KosmicKrisp and MoltenVK advertise this budget through Venus's device-local heap and,
+KosmicKrisp advertises this budget through Venus's device-local heap and,
 when enabled, `VK_EXT_memory_budget`; zink's GL memory queries and DXVK/vkd3d therefore see
 the same smaller heap instead of the entire Mac's unified RAM (STEAMAC-S).
 `steamac.gpu_mib=` also updates Steam's VRAM-report layer. This guides games' texture budgets;
@@ -142,7 +142,7 @@ override the setting for one run.
 ### Per-game profiles
 
 **Settings → Games** stores a profile per Steam app id, separately from mouse auto-capture:
-**Graphics** — Default (= Vulkan) / Vulkan / DXMT; **Vulkan driver** — Default (the global driver) /
+**Graphics** — Default (= DXMT) / Vulkan / DXMT / GPTK;
 KosmicKrisp / MoltenVK (only available drivers are offered); **Launch options** — space-separated
 `NAME=value` words placed before `%command%`, not arbitrary shell commands. The whole string is
 limited to 256 characters. Names use the prefixes `VKD3D_`, `DXVK_`, `PROTON_`, `WINE_`, `MESA_`,
@@ -152,14 +152,6 @@ duplicate name wins. Invalid input stays visible with an error and is not saved 
 means the profile adds no overrides (the field no longer shows a `VKD3D_CONFIG=dxr` example that looked
 like a forced value, STEAMAC-8X). The Metal Performance HUD shows the Mac's drawable size, which can
 differ from the game's rendering resolution.
-
-Opening **Settings → Games** does not fetch recommendations. Clicking **Get Recommendation** or
-**Retry** sends the game's Steam App ID and this Mac's RAM, GPU core count and performance core
-count to the statistics service, regardless of the **Share game statistics** setting. The service
-uses those **My Mac** limits to find profiles from Macs no more powerful than this one and ranks
-them by `(runs well + 0.5 × playable with issues) / all ratings`, then higher launch success and fewer
-early exits; at least two distinct installs are required (details in [Game statistics](privacy-and-updates.md#game-statistics)).
-A matching profile is shown as **Recommended: … — Apply**. Only **Apply** changes the profile.
 
 DXMT requires **Settings → Advanced → Allow DXMT (D3D11 on the Mac's Metal)** and a VM boot with
 that permission. While it is off, a DXMT profile is shown as not in effect and offers **Allow DXMT…**

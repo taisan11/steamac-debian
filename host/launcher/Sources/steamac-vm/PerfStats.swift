@@ -326,9 +326,8 @@ final class VMMemoryDiagnostics: @unchecked Sendable {
     private func sample() {
         if let changed = instrumentation.sample() {
             log("Metal instrumentation loaded: \(changed.tag); dyld images: \(changed.images.isEmpty ? "none" : changed.images.joined(separator: ","))")
-            CrashReporting.metalInstrumentationChanged(changed.tag)
         }
-        let host = CrashReporting.HostMemory.current()
+        let host = HostMemory.current()
         var info = task_vm_info_data_t()
         let result = Self.readVMInfo(&info)
         var line = "t=\(Int(ProcessInfo.processInfo.systemUptime))"

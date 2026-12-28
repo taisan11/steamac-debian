@@ -39,9 +39,8 @@ enum ProvisionSelfTest {
         check(physicalHost.diagnostic.contains("kern.hv_vmm_present=0")
               && physicalHost.diagnostic.contains("kern.hv_support=1")
               && physicalHost.diagnostic.contains("hw.model=MacBookPro18,2")
-              && physicalHost.diagnostic.contains("GPU=Apple M1 Max")
-              && !CrashReporting.unexpectedExit(status: CrashReporting.startupRejectedStatus, runDir: NSTemporaryDirectory()),
-              "virtualization evidence is logged and startup refusal never becomes an unexpected-exit report")
+              && physicalHost.diagnostic.contains("GPU=Apple M1 Max"),
+              "virtualization evidence is logged")
         log("selftest-provision: current virtualization host: \(VM.HostEnvironment.current.diagnostic)")
         attempt("incomplete app installation (STEAMAC-8K)") {
             let fm = FileManager.default
@@ -85,12 +84,6 @@ enum ProvisionSelfTest {
                 check(detail["resources_listing"]?.contains("\"Contents/Resources/Image\" size=16") == true
                       && detail.values.allSatisfy { !$0.contains(bundle.path) && !$0.contains(NSHomeDirectory()) },
                       "installation diagnostics contain relative resource names and sizes, not user paths")
-                let report = CrashReporting.diskCreationReport(error)
-                check(report?.kind == .installationIncomplete && report?.level == .warning
-                      && report?.key == "desync" && report?.extra == detail
-                      && CrashReporting.Kind.installationIncomplete.quietPeriod.isInfinite
-                      && CrashReporting.Kind.installationIncomplete.budget == 1,
-                      "incomplete installation produces one minimal warning per installation, not a crash report")
                 check(error.localizedDescription.contains("desync") && !error.localizedDescription.contains("work/out"),
                       "localized incomplete-installation guidance does not expose developer paths")
             }
@@ -160,9 +153,8 @@ enum ProvisionSelfTest {
                   "disk I/O error is an explained startup refusal: locking \(locking) (STEAMAC-15)")
         }
         check(DiskLock.failure(path: "disk", code: EWOULDBLOCK, locking: true) is DiskLock.InUse
-              && DiskLock.failure(path: "disk", code: ENOMEM, locking: true) is OptionError
-              && !CrashReporting.unexpectedExit(status: CrashReporting.startupRejectedStatus, runDir: NSTemporaryDirectory()),
-              "only expected disk refusals are log-only; other errors remain errors")
+              && DiskLock.failure(path: "disk", code: ENOMEM, locking: true) is OptionError,
+              "only expected disk refusals are explained; other errors remain errors")
         attempt("vfkit socket connected before the VM starts (STEAMAC-82)") {
             let dir = NSTemporaryDirectory() + "steamac-net-\(getpid())"
             try FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
@@ -252,7 +244,7 @@ enum ProvisionSelfTest {
         check(DiskCreator.terminalLines(&unterminated) == ["Attempt 1: Assembling   1.00%"] && unterminated == "Error: last words"
               && DiskCreator.terminalLines(&unterminated, final: true) == ["Error: last words"], "unterminated last desync line kept")
         let silent = DiskCreator.desyncFailure(status: 1, output: [])
-        check("\(silent)".contains("no diagnostic output") && CrashReporting.diskCreationReport(silent) != nil,
+        check("\(silent)".contains("no diagnostic output"),
               "silent desync exit is explicitly diagnosed, not guessed to be a network failure (STEAMAC-7X)")
         attempt("silent extraction child") {
             do {
@@ -273,20 +265,19 @@ enum ProvisionSelfTest {
             let download = "https://steamdeck-images.steamos.cloud/vr/chunks.castr/"
             let detail = download + ": " + download + "0906/\(chunk).cacnk: " + suffix
             let failure = DiskCreator.desyncFailure(status: 1, output: ["Error: " + detail])
-            check(failure is DiskCreationFilesystem.Rejection && CrashReporting.diskCreationReport(failure) == nil
+            check(failure is DiskCreationFilesystem.Rejection
                   && "\(failure)".contains(suffix) && "\(failure)".contains("resumes"),
                   "desync HTTP response-body failure is log-only and resumable: \(suffix) (STEAMAC-92)")
         }
         let localDeadline = DiskCreator.desyncFailure(status: 1, output: ["Error: local worker: context deadline exceeded"])
-        check(CrashReporting.diskCreationReport(localDeadline) != nil,
+        check(!(localDeadline is DiskCreationFilesystem.Rejection),
               "a deadline without an HTTP chunk URL is not guessed to be a network failure")
         let full = DiskCreator.desyncFailure(status: 1, output: ["Error: write /Volumes/Untitled/steamos.img.rootfs-tmp: no space left on device"])
-        check(full is DiskCreationFilesystem.Rejection && CrashReporting.diskCreationReport(full) == nil, "desync out of space is log-only")
+        check(full is DiskCreationFilesystem.Rejection, "desync out of space is a location rejection")
         let other = [DiskCreator.desyncFailure(status: 1, output: ["Error: chunk \(chunk) missing from store"]),
                      DiskCreator.desyncFailure(status: 1, output: ["Error: chunk 4bbce92bb44181499e4dec8c0872563475175cbce8cf5f50cbd6b33812a61246 missing from store"])]
-        check(other.allSatisfy { $0 is OptionError && "\($0)" == "desync extract failed (exit 1): chunk <chunk> missing from store" }
-              && CrashReporting.diskCreationReport(other[0])?.key == CrashReporting.diskCreationReport(other[1])?.key,
-              "other desync failures are reported with desync's error, grouped across chunks")
+        check(other.allSatisfy { $0 is OptionError && "\($0)" == "desync extract failed (exit 1): chunk <chunk> missing from store" },
+              "other desync failures keep desync's error")
         attempt("failed cache directory diagnostics (STEAMAC-90/91)") {
             let fm = FileManager.default
             let cache = fm.temporaryDirectory.appendingPathComponent("steamac cache diagnostic-\(UUID().uuidString)")
@@ -338,8 +329,6 @@ enum ProvisionSelfTest {
                                                                     userInfo: ["_kCFStreamErrorCodeKey": -9816])])
         let tlsB = NSError(domain: NSURLErrorDomain, code: NSURLErrorSecureConnectionFailed,
                            userInfo: [NSLocalizedDescriptionKey: "TLS failed, task <\(UUID().uuidString)>"])
-        check(CrashReporting.diskCreationReport(tlsA) == nil && CrashReporting.diskCreationReport(tlsB) == nil,
-              "system TLS failures are log-only without changing certificate validation")
         let tlsMessage = NetworkFailure.message(tlsA, server: .valve)
         check(tlsMessage.contains("Valve's servers securely") && tlsMessage.contains("VPN, proxy, or network filter"),
               "disk TLS message explains possible network interference")
@@ -348,13 +337,6 @@ enum ProvisionSelfTest {
         let offline = NSError(domain: NSURLErrorDomain, code: NSURLErrorNotConnectedToInternet)
         check(NetworkFailure.message(offline, server: .valve).contains("Check your internet connection"),
               "offline download message")
-        for code in [NSURLErrorTimedOut, NSURLErrorNotConnectedToInternet, NSURLErrorCannotFindHost,
-                     NSURLErrorNetworkConnectionLost, NSURLErrorSecureConnectionFailed] {
-            check(CrashReporting.diskCreationReport(NSError(domain: NSURLErrorDomain, code: code)) == nil,
-                  "expected URLSession connectivity failure is log-only: \(code)")
-        }
-        check(CrashReporting.diskCreationReport(NSError(domain: NSURLErrorDomain, code: NSURLErrorCannotParseResponse)) != nil,
-              "unexpected URLSession protocol failure remains reportable")
         attempt("downloaded atomupd metadata (STEAMAC-AQ)") {
             let url = URL(string: DiskCreator.metaURL + "stable.json")!
             for (name, status, type, body) in [
@@ -382,9 +364,8 @@ enum ProvisionSelfTest {
                     _ = try DiskCreator.candidate(data: data, response: response, url: url)
                     check(false, "\(name) must not become a SteamOS candidate")
                 } catch {
-                    check(error is DiskCreator.MetadataResponseFailure && NetworkFailure.isExpected(error)
-                          && CrashReporting.diskCreationReport(error) == nil,
-                          "\(name) is an expected log-only download condition")
+                    check(error is DiskCreator.MetadataResponseFailure && NetworkFailure.isExpected(error),
+                          "\(name) is an expected download condition")
                     let detail = "\(error)"
                     check(detail.contains("HTTP \(status)") && detail.contains(type)
                           && detail.contains("body \(data.count) bytes") && detail.contains("first bytes")
@@ -409,9 +390,8 @@ enum ProvisionSelfTest {
                     _ = try DiskCreator.candidate(data: Data(body.utf8), response: response, url: url)
                     check(false, "incompatible metadata schema \(body) rejected")
                 } catch {
-                    check(error is OptionError && !NetworkFailure.isExpected(error)
-                          && CrashReporting.diskCreationReport(error) != nil,
-                          "valid JSON with incompatible schema remains reportable: \(body)")
+                    check(error is OptionError && !NetworkFailure.isExpected(error),
+                          "valid JSON with incompatible schema rejected: \(body)")
                 }
             }
         }
@@ -432,8 +412,8 @@ enum ProvisionSelfTest {
                     flags: flags, free: free, diskBytes: 92746547200, rootfsBytes: 10737418240)
                 check(false, "\(type) preflight rejects \(advice)")
             } catch {
-                check("\(error)".contains(advice) && CrashReporting.diskCreationReport(error) == nil,
-                      "\(type) preflight retains \(advice) guidance and log-only policy")
+                check("\(error)".contains(advice),
+                      "\(type) preflight retains \(advice) guidance")
             }
         }
         for type in ["ufsd_NTFS", "ntfs", "smbfs", "webdav", "unknown"] {
@@ -443,26 +423,24 @@ enum ProvisionSelfTest {
                 check(false, "unsupported \(type) rejected before downloading (STEAMAC-8S)")
             } catch {
                 check(error is DiskCreationFilesystem.Rejection
-                      && "\(error)".contains(type) && "\(error)".contains("APFS")
-                      && CrashReporting.diskCreationReport(error) == nil,
-                      "unsupported \(type) has filesystem guidance and is log-only (STEAMAC-8S)")
+                      && "\(error)".contains(type) && "\(error)".contains("APFS"),
+                      "unsupported \(type) has filesystem guidance (STEAMAC-8S)")
             }
         }
         let tooLarge = OptionError("ftruncate /Volumes/Jeux#/StreamOS/steamos.img.partial: \(String(cString: strerror(EFBIG)))")
-        check(DiskCreationFilesystem.rejection(tooLarge)?.description.contains("APFS") == true
-              && CrashReporting.diskCreationReport(tooLarge) == nil,
-              "late file-size limit has guidance and is log-only (STEAMAC-8S)")
+        check(DiskCreationFilesystem.rejection(tooLarge)?.description.contains("APFS") == true,
+              "late file-size limit has guidance (STEAMAC-8S)")
         for code in [EROFS, EACCES, EPERM, ENOSPC, EDQUOT, EFBIG, ENXIO, ENODEV, EIO, ENOENT] {
             let detail = "write /Volumes/test/steamos.img: \(String(cString: strerror(code)))"
             let posix = NSError(domain: NSPOSIXErrorDomain, code: Int(code))
             let cocoa = NSError(domain: NSCocoaErrorDomain, code: NSFileWriteUnknownError,
                                 userInfo: [NSUnderlyingErrorKey: posix])
             check([posix as Error, cocoa as Error, OptionError(detail)].allSatisfy {
-                DiskCreationFilesystem.rejection($0) != nil && CrashReporting.diskCreationReport($0) == nil
-            }, "filesystem condition at any creation stage is log-only: \(code)")
+                DiskCreationFilesystem.rejection($0) != nil
+            }, "filesystem condition at any creation stage is recognized: \(code)")
             let desync = DiskCreator.desyncFailure(status: 1, output: ["Error: failed to store in local cache: \(detail.lowercased())"])
-            check(desync is DiskCreationFilesystem.Rejection && CrashReporting.diskCreationReport(desync) == nil,
-                  "desync filesystem condition is log-only: \(code)")
+            check(desync is DiskCreationFilesystem.Rejection,
+                  "desync filesystem condition is recognized: \(code)")
         }
         attempt("removed download-cache directory (STEAMAC-5D)") {
             let fm = FileManager.default
@@ -473,8 +451,8 @@ enum ProvisionSelfTest {
                 try Data([1, 2, 3]).write(to: URL(fileURLWithPath: dir + "/rootfs.img.caibx"))
                 check(false, "writing into a removed cache must fail")
             } catch {
-                check(DiskCreationFilesystem.rejection(error) != nil && CrashReporting.diskCreationReport(error) == nil,
-                      "removed cache/drive while extracting the index is explained and log-only")
+                check(DiskCreationFilesystem.rejection(error) != nil,
+                      "removed cache/drive while extracting the index is explained")
             }
         }
         attempt("destination folder gone before the disk write (STEAMAC-CR)") {
@@ -486,41 +464,24 @@ enum ProvisionSelfTest {
                 try DiskCreator.requireRootfs(rootfs, size: 4096)
                 check(false, "a missing rootfs must fail")
             } catch {
-                check(!(error is DiskCreationFilesystem.Rejection) && CrashReporting.diskCreationReport(error) != nil,
-                      "missing rootfs in a folder that is still there stays reportable")
+                check(!(error is DiskCreationFilesystem.Rejection),
+                      "missing rootfs in a folder that is still there is not a location rejection")
             }
             try fm.removeItem(atPath: dir)
             do {
                 try DiskCreator.requireRootfs(rootfs, size: 4096)
                 check(false, "a rootfs in a removed folder must fail")
             } catch {
-                check(error is DiskCreationFilesystem.Rejection && "\(error)".contains("destination folder is no longer available")
-                      && CrashReporting.diskCreationReport(error) == nil,
-                      "removed destination folder is explained and log-only: \(error)")
+                check(error is DiskCreationFilesystem.Rejection && "\(error)".contains("destination folder is no longer available"),
+                      "removed destination folder is explained: \(error)")
             }
         }
         check(DiskCreator.cacheRenameCollision(output: ["Error: failed to store in local cache: rename /cache/.tmp-cacnk.1 /cache/chunk.cacnk: file exists"])
               && !DiskCreator.cacheRenameCollision(output: ["Error: rename /rootfs /output: file exists"]),
               "only chunk-cache rename collisions trigger uncached serial recovery")
-        for reason in ["not enough free space", "FAT32/MS-DOS volume", "read-only volume", "already exists"] {
-            check(CrashReporting.diskCreationReport(DiskCreationFilesystem.Rejection(reason)) == nil,
-                  "expected location rejection is log-only: \(reason)")
-        }
-        check(CrashReporting.diskCreationReport(DiskCreationFilesystem.notEnoughSpace(needed: 20_000_000_000,
-                  directory: NSTemporaryDirectory())) == nil,
-              "real free-space guidance is log-only (STEAMAC-B0, old 1.7.5)")
-        check(CrashReporting.diskCreationReport(DiskCreator.Cancelled()) == nil, "cancelled disk creation is log-only")
-        let publication = CrashReporting.diskCreationReport(OptionError("rename /Volumes/disk: Operation not supported"))
-        let signature = CrashReporting.diskCreationReport(OptionError("bundle signature: certificate chain not trusted"))
-        check(publication != nil && signature != nil && publication?.key != signature?.key,
-              "unexpected filesystem and signature failures remain distinct reports")
         let development = RaucBundle.trustFailure(signer: "steamos-dev-images", detail: "untrusted")
-        check(development is RaucBundle.DevelopmentSignature && CrashReporting.diskCreationReport(development) == nil,
-              "development trust rejection is log-only")
-        for signer in ["frame-images", "", "steamos-dev-images-other"] {
-            check(CrashReporting.diskCreationReport(RaucBundle.trustFailure(signer: signer, detail: "steamos-dev-images")) != nil,
-                  "other trust failures stay reportable: \(signer)")
-        }
+        check(development is RaucBundle.DevelopmentSignature,
+              "development trust rejection is a distinct error")
         attempt("concurrent disk creation") {
             let dir = NSTemporaryDirectory() + "steamac-lock-\(UUID().uuidString)"
             try FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
@@ -533,14 +494,12 @@ enum ProvisionSelfTest {
                 check(false, "second disk creation must be rejected")
             } catch {
                 check("\(error)".contains("wait for it to finish or cancel it"), "concurrent creation explains how to proceed")
-                check(CrashReporting.diskCreationReport(error) == nil, "concurrent creation guard is log-only")
             }
             do {
                 let fd = try DiskCreator.acquireCreationLock(cacheRoot: dir + "/missing")
                 close(fd)
                 check(false, "missing cache must fail")
             } catch {
-                check(CrashReporting.diskCreationReport(error) == nil, "removed cache while acquiring its lock is log-only")
             }
         }
 
@@ -553,7 +512,6 @@ enum ProvisionSelfTest {
                     try bundle.verify(ca: RaucBundle.loadCA(caPath))
                     check(false, "development-signed bundle must not verify")
                 } catch {
-                    check(CrashReporting.diskCreationReport(error) == nil, "Valve development signer is log-only")
                     check("\(error)".contains("Valve's development key") && "\(error)".contains("choose stable or try again later"),
                           "development signer message explains how to proceed")
                 }
@@ -573,7 +531,6 @@ enum ProvisionSelfTest {
                           "live downloader rejects untrusted TLS")
                     log("selftest-provision: TLS details: \(error)")
                     log("selftest-provision: TLS message: \(NetworkFailure.message(error, server: .valve))")
-                    check(CrashReporting.diskCreationReport(error) == nil, "live TLS failure is log-only")
                     check(NetworkFailure.isExpected(error), "live TLS failure is an expected connectivity condition")
                 }
             } else {
@@ -601,7 +558,7 @@ enum ProvisionSelfTest {
             var rejected = false
             do { try DiskCreationFilesystem.publish(partial: partial, destination: final) }
             catch {
-                rejected = error is DiskCreationFilesystem.Rejection && CrashReporting.diskCreationReport(error) == nil
+                rejected = error is DiskCreationFilesystem.Rejection
             }
             let preserved = try Data(contentsOf: URL(fileURLWithPath: final))
             check(rejected && preserved == original, "existing disk never replaced")
@@ -611,7 +568,7 @@ enum ProvisionSelfTest {
                 rejected = false
                 do { try DiskCreationFilesystem.publish(partial: partial, destination: link) }
                 catch {
-                    rejected = error is DiskCreationFilesystem.Rejection && CrashReporting.diskCreationReport(error) == nil
+                    rejected = error is DiskCreationFilesystem.Rejection
                 }
                 var info = stat()
                 check(rejected && lstat(link, &info) == 0 && info.st_mode & S_IFMT == S_IFLNK,
@@ -629,7 +586,7 @@ enum ProvisionSelfTest {
             chmod(dir, 0o555)
             var rejected = false
             do { try DiskCreationFilesystem.requireWritable(directory: dir) }
-            catch { rejected = error is DiskCreationFilesystem.Rejection && CrashReporting.diskCreationReport(error) == nil }
+            catch { rejected = error is DiskCreationFilesystem.Rejection }
             check(rejected, "unwritable folder rejected before download, log-only (STEAMAC-2H)")
         }
 
@@ -790,15 +747,15 @@ enum ProvisionSelfTest {
                 _ = try DiskCreator.verifyGPT(path: tmp, expected: wrong)
                 check(false, "different valid GPT must fail before publication")
             } catch {
-                check("\(error)".contains("Check the drive") && CrashReporting.diskCreationReport(error) != nil,
-                      "unexplained valid GPT mismatch remains reportable, with recovery advice")
+                check("\(error)".contains("Check the drive"),
+                      "valid GPT mismatch has recovery advice")
             }
             do {
                 try DiskCreator.requireRootfs(tmp + ".missing", size: 512)
                 check(false, "missing reconstructed rootfs must fail")
             } catch {
-                check("\(error)".contains("drive is connected") && CrashReporting.diskCreationReport(error) != nil,
-                      "unexplained missing rootfs remains reportable, with recovery advice")
+                check("\(error)".contains("drive is connected"),
+                      "missing rootfs has recovery advice")
             }
             check(table.entries.allSatisfy { $0.firstLBA % 2048 == 0 && $0.sectors % 2048 == 0 }, "1 MiB alignment")
             check(table.entries.last!.lastLBA + 1 + 2048 == table.sectors, "1 MiB free behind home")

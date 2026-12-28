@@ -186,7 +186,6 @@ final class CreateDiskModel: ObservableObject {
                     self.interrupted = true
                 case .failure(let e):
                     log("create-disk (UI): error: \(e)")
-                    CrashReporting.diskCreationFailed(e, branch: request.branch)
                     self.error = NetworkFailure.localizedMessage(e, server: .valve)
                     self.interrupted = true
                 }
@@ -490,9 +489,6 @@ private struct SetupStep: View {
                     } label: {
                         Text("Advanced")
                     }
-                }
-                Section {
-                    CrashReportsToggle(settings: model.settings, checkbox: true)
                 }
             }
             .formStyle(.grouped)
