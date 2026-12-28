@@ -11,7 +11,7 @@ on:
 
 jobs:
   host:
-    runs-on: macos-latest
+    runs-on: xcode-27
     continue-on-error: true
     steps:
       - uses: actions/checkout@v4
@@ -23,7 +23,7 @@ jobs:
             work/build
             work/out/host
             host/launcher/.build
-          key: host-macos-${{ hashFiles('host/launcher/build.sh', 'host/libkrun/build.sh', 'host/kosmickrisp/build.sh', 'host/virglrenderer/build.sh', 'build.sh', 'scripts/config.env') }}
+          key: host-macos27-${{ hashFiles('host/launcher/build.sh', 'host/libkrun/build.sh', 'host/kosmickrisp/build.sh', 'host/virglrenderer/build.sh', 'build.sh', 'scripts/config.env') }}
       - run: ./build.sh host
         env:
           STEAMAC_IGNORE_MACOS: "1"
