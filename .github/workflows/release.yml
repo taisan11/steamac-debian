@@ -259,8 +259,9 @@ jobs:
           reuse() { # artifact dest
             local name=$1 dest=$2 id
             [ -e "$dest/$name" ] && return 0
+            mkdir -p "$dest/$name"
             for id in $(gh run list --repo "${{ github.repository }}" --workflow release.yml --limit 40 --json databaseId -q '.[].databaseId'); do
-              if gh run download "$id" --repo "${{ github.repository }}" -n "$name" -D "$dest" 2>/dev/null; then echo "reused $name from run $id"; return 0; fi
+              if gh run download "$id" --repo "${{ github.repository }}" -n "$name" -D "$dest/$name" 2>/dev/null; then echo "reused $name from run $id"; return 0; fi
             done
             return 0
           }
