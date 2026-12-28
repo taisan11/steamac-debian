@@ -220,7 +220,7 @@ jobs:
         id: diskcache
         with:
           path: |
-            work/out/debian.img
+            work/out/debian.img.tar.gz
             work/out/debian.img.partuuids
             work/out/debian-rootfs.img
           key: debian-disk-${{ hashFiles('scripts/debian/config.env', 'scripts/debian/in-container.sh', 'scripts/debian/make-disk.py', 'guest/debian/overlay/usr/local/bin/steamac-steam', 'guest/progress-agent/Cargo.toml', 'guest/mesa/versions.env', 'host/dxmt/pin.env') }}
@@ -237,7 +237,9 @@ jobs:
         run: bash scripts/debian/build.sh
       - name: Sparse-archive the disk image (68 GiB apparent, ~700 MB allocated)
         run: |
-          tar --sparse -czf work/out/debian.img.tar.gz -C work/out debian.img
+          if [ ! -f work/out/debian.img.tar.gz ]; then
+            tar --sparse -czf work/out/debian.img.tar.gz -C work/out debian.img
+          fi
           ls -la work/out/debian.img.tar.gz
       - uses: actions/upload-artifact@v4
         with:
