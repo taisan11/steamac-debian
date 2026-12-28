@@ -21,8 +21,12 @@ renderer() {
 host() {
     # KosmicKrisp is the only host Vulkan driver (Metal 4, macOS 27+).
     if (($(sw_vers -productVersion | cut -d. -f1) < 27)); then
-        echo "steamac-debian needs macOS 27 or newer" >&2
-        exit 1
+        if [[ "${STEAMAC_IGNORE_MACOS:-}" == 1 ]]; then
+            echo "warning: building on macOS < 27 (STEAMAC_IGNORE_MACOS=1); KosmicKrisp may not build" >&2
+        else
+            echo "steamac-debian needs macOS 27 or newer" >&2
+            exit 1
+        fi
     fi
     host/kosmickrisp/build.sh
     host/libepoxy/build.sh

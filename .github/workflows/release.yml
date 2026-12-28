@@ -253,6 +253,8 @@ jobs:
             host/launcher/.build
           key: host-macos-${{ hashFiles('host/**', 'build.sh', 'scripts/config.env') }}
       - run: ./build.sh host
+        env:
+          STEAMAC_IGNORE_MACOS: "1"
       - uses: actions/upload-artifact@v4
         with:
           name: host-app
