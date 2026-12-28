@@ -1,0 +1,13 @@
+#!/bin/sh
+# First boot of a disk created by the launcher: p2 ("home") has no filesystem yet.
+# Format it as ext4 labelled "home" and copy the steam home skeleton; later boots skip.
+set -e
+P=/dev/disk/by-partlabel/home
+[ -e "$P" ] || exit 0
+blkid -L home >/dev/null 2>&1 && exit 0
+mkfs.ext4 -q -F -L home -m 0 "$P"
+mkdir -p /home
+mount "$P" /home
+cp -a /usr/share/steamac/home-skel/. /home/ 2>/dev/null || true
+chown -R 1000:1000 /home/steam 2>/dev/null || true
+umount /home

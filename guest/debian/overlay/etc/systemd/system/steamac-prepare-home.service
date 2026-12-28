@@ -1,0 +1,12 @@
+[Unit]
+Description=Prepare the home partition (format on first boot)
+DefaultDependencies=no
+After=systemd-udevd.service systemd-udev-trigger.service
+Before=home.mount
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/steamac-prepare-home
+
+[Install]
+WantedBy=local-fs.target

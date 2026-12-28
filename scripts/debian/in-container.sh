@@ -41,6 +41,10 @@ cp -a "$REPO/guest/debian/overlay/." /
 chmod 0755 /usr/local/bin/steamac-* 2>/dev/null || true
 chmod 0644 /etc/sway/config /etc/systemd/network/20-wired.network
 chown -R 1000:1000 /home/steam
+mkdir -p /usr/share/steamac/home-skel/steam
+cp -a "$REPO/guest/debian/overlay/home/steam/." /usr/share/steamac/home-skel/steam/
+chown -R 1000:1000 /usr/share/steamac/home-skel/steam
+chmod 0755 /usr/local/bin/steamac-prepare-home
 
 # --- enable units
 WANTS=/etc/systemd/system/multi-user.target.wants
