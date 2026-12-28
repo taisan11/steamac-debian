@@ -18,6 +18,12 @@ apt-get update
 apt-get install -y --no-install-recommends $DEBIAN_PACKAGES
 rm -f /usr/sbin/policy-rc.d
 
+# --- newer libwayland-client (1.26, trixie-backports build): the Venus Vulkan ICD needs
+#     wl_fixes_interface, which trixie's 1.23 lacks.
+curl -fsSL -o /tmp/wl.deb https://deb.debian.org/debian/pool/main/w/wayland/libwayland-client0_1.26.0-1~bpo13+1_arm64.deb
+dpkg -i /tmp/wl.deb
+rm -f /tmp/wl.deb
+
 # --- identity and login (dev default password: steam)
 echo steamac > /etc/hostname
 cat > /etc/hosts <<'EOF'
