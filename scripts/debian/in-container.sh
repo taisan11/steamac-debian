@@ -77,7 +77,9 @@ if [ -d "$MESA_SRC/lib" ]; then
     fi
     if [ -d "$SRC_LAYER/usr" ]; then
         cp -a "$SRC_LAYER/usr/lib/steamac/x86_64/fault-report.so" /usr/lib/steamac/x86_64/ 2>/dev/null || true
-        cp -a "$SRC_LAYER/usr/lib/steamac/dxmt" /usr/lib/steamac/
+        DXMT_SRC=/work/out/dxmt
+        [ -d "$DXMT_SRC/x86_64-unix" ] || DXMT_SRC="$SRC_LAYER/usr/lib/steamac/dxmt"
+        cp -a "$DXMT_SRC" /usr/lib/steamac/dxmt
         cp -a "$SRC_LAYER/usr/lib/steamac/neptune-payload" /usr/lib/steamac/
         cp -a "$SRC_LAYER/usr/lib/steamac/fossilize-replay" /usr/lib/steamac/ 2>/dev/null || true
     fi
