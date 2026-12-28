@@ -192,12 +192,30 @@ jobs:
         with:
           name: mesa-debian
           path: work/out/mesa-debian
+      - name: Reuse Mesa from the latest successful release run (if skipped)
+        if: needs.mesa.result == 'skipped' && !hashFiles('work/out/mesa-debian/usr/lib/libvulkan_virtio.so')
+        uses: dawidd6/action-download-artifact@v6
+        with:
+          workflow: release.yml
+          workflow_conclusion: success
+          name: mesa-debian
+          path: work/out/mesa-debian
+          if_no_artifact_found: false
       - name: Fetch DXMT payload artifact (if built)
         if: needs.dxmt-payload.result == 'success'
         uses: actions/download-artifact@v4
         with:
           name: dxmt-payload
           path: work/out/dxmt
+      - name: Reuse DXMT payload from the latest successful release run (if skipped)
+        if: needs.dxmt-payload.result == 'skipped' && !hashFiles('work/out/dxmt/x86_64-unix/winemetal.so')
+        uses: dawidd6/action-download-artifact@v6
+        with:
+          workflow: release.yml
+          workflow_conclusion: success
+          name: dxmt-payload
+          path: work/out/dxmt
+          if_no_artifact_found: false
       - uses: actions/cache@v4
         id: diskcache
         with:
@@ -205,7 +223,7 @@ jobs:
             work/out/debian.img
             work/out/debian.img.partuuids
             work/out/debian-rootfs.img
-          key: debian-disk-${{ hashFiles('scripts/debian/config.env', 'scripts/debian/in-container.sh', 'scripts/debian/make-disk.py', 'guest/debian/overlay/**/*', 'guest/layer/**/*', 'guest/progress-agent/Cargo.toml', 'guest/mesa/versions.env', 'host/dxmt/pin.env') }}
+          key: debian-disk-${{ hashFiles('scripts/debian/config.env', 'scripts/debian/in-container.sh', 'scripts/debian/make-disk.py', 'guest/debian/overlay/usr/local/bin/steamac-steam', 'guest/progress-agent/Cargo.toml', 'guest/mesa/versions.env', 'host/dxmt/pin.env') }}
       - name: Install Rust (fx-progress-agent cross build)
         if: steps.diskcache.outputs.cache-hit != 'true'
         run: |
@@ -236,6 +254,15 @@ jobs:
         with:
           path: work/out/Image
           key: guest-kernel-${{ hashFiles('guest/kernel/config/*', 'guest/kernel/patches/*', 'guest/kernel/build.sh', 'guest/kernel/container-build.sh') }}
+      - name: Reuse kernel Image from the latest successful release run
+        if: needs.kernel.result == 'skipped' && !hashFiles('work/out/Image')
+        uses: dawidd6/action-download-artifact@v6
+        with:
+          workflow: release.yml
+          workflow_conclusion: success
+          name: guest-kernel
+          path: artifacts/guest-kernel
+          if_no_artifact_found: false
       - uses: actions/download-artifact@v4
         with:
           path: artifacts
