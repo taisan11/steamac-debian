@@ -236,7 +236,6 @@ jobs:
           STEAMAC_RUNNER: docker
         run: bash scripts/debian/build.sh
       - name: Sparse-archive the disk image (68 GiB apparent, ~700 MB allocated)
-        if: steps.diskcache.outputs.cache-hit != 'true'
         run: |
           tar --sparse -czf work/out/debian.img.tar.gz -C work/out debian.img
           ls -la work/out/debian.img.tar.gz
@@ -255,6 +254,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+      - name: Reuse Mesa, DXMT payload and kernel from the latest successful release run
+        uses: dawidd6/action-download-artifact@v6
+        with:
+          workflow: release.yml
+          workflow_conclusion: success
+          name: 'mesa-debian|dxmt-payload|guest-kernel'
+          path: artifacts
+          if_no_artifact_found: false
       - uses: actions/cache@v4
         with:
           path: work/out/Image
