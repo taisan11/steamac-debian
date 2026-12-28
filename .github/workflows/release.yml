@@ -7,6 +7,11 @@ on:
         description: "Release tag (empty = nightly-<UTC date>)"
         required: false
         default: ""
+      force:
+        description: "Rebuild everything even if no inputs changed"
+        type: boolean
+        required: false
+        default: false
   push:
     tags:
       - 'v*'
@@ -15,11 +20,59 @@ permissions:
   contents: write
 
 jobs:
+  changes:
+    runs-on: ubuntu-24.04
+    outputs:
+      mesa: ${{ steps.filter.outputs.mesa }}
+      dxmt: ${{ steps.filter.outputs.dxmt }}
+      kernel: ${{ steps.filter.outputs.kernel }}
+      debian: ${{ steps.filter.outputs.debian }}
+      host: ${{ steps.filter.outputs.host }}
+      tag_push: ${{ steps.meta.outputs.tag_push }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            mesa:
+              - 'guest/mesa/**'
+              - 'scripts/debian/build-mesa.sh'
+              - 'scripts/debian/mesa-in-container.sh'
+              - 'scripts/debian/config.env'
+            dxmt:
+              - 'host/dxmt/**'
+              - 'wmtr/**'
+              - '.github/workflows/release.yml'
+            kernel:
+              - 'guest/kernel/**'
+            debian:
+              - 'scripts/debian/**'
+              - 'guest/debian/**'
+              - 'guest/layer/**'
+              - 'guest/progress-agent/**'
+            host:
+              - 'host/**'
+              - 'build.sh'
+              - 'scripts/config.env'
+      - id: meta
+        run: echo "tag_push=${{ github.event_name == 'push' }}" >> "$GITHUB_OUTPUT"
+
   mesa:
+    needs: changes
+    if: needs.changes.outputs.mesa == 'true' || needs.changes.outputs.tag_push == 'true' || inputs.force
     runs-on: ubuntu-24.04-arm
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        id: cache
+        with:
+          path: work/out/mesa-debian
+          key: mesa-debian-${{ hashFiles('guest/mesa/versions.env', 'guest/mesa/patches/**', 'scripts/debian/build-mesa.sh', 'scripts/debian/mesa-in-container.sh') }}
       - name: Build Debian Mesa (Venus + zink) from source
+        if: steps.cache.outputs.cache-hit != 'true'
         run: STEAMAC_RUNNER=docker bash scripts/debian/build-mesa.sh
       - uses: actions/upload-artifact@v4
         with:
@@ -28,6 +81,8 @@ jobs:
           if-no-files-found: error
 
   dxmt-client:
+    needs: changes
+    if: needs.changes.outputs.dxmt == 'true' || needs.changes.outputs.tag_push == 'true' || inputs.force
     strategy:
       fail-fast: false
       matrix:
@@ -39,6 +94,12 @@ jobs:
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            work/cache
+            work/src/dxmt
+          key: dxmt-src-${{ hashFiles('host/dxmt/pin.env', 'host/dxmt/patches/**') }}
       - run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq --no-install-recommends gcc libc6-dev make binutils git curl patch
@@ -51,10 +112,22 @@ jobs:
           if-no-files-found: error
 
   dxmt-payload:
-    needs: dxmt-client
+    needs: [changes, dxmt-client]
+    if: needs.changes.outputs.dxmt == 'true' || needs.changes.outputs.tag_push == 'true' || inputs.force
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            work/cache
+            work/src/dxmt
+            work/build/dxmt-native
+            work/build/dxmt-arm64ec
+            work/out/host/llvm15
+            work/out/dxmt
+            work/out/dxmt-arm64ec
+          key: dxmt-macos-${{ hashFiles('host/dxmt/pin.env', 'host/dxmt/patches/**', 'host/dxmt/build.sh', 'wmtr/**') }}
       - run: |
           brew install meson ninja pkgconf
           xcodebuild -downloadComponent MetalToolchain || true
@@ -77,11 +150,22 @@ jobs:
           if-no-files-found: error
 
   kernel:
+    needs: changes
+    if: needs.changes.outputs.kernel == 'true' || needs.changes.outputs.tag_push == 'true' || inputs.force
     runs-on: ubuntu-24.04-arm
     continue-on-error: true
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        id: cache
+        with:
+          path: |
+            work/cache/kernel
+            work/out/Image
+            work/out/kernel.config
+          key: guest-kernel-${{ hashFiles('guest/kernel/**') }}
       - run: guest/kernel/build.sh
+        if: steps.cache.outputs.cache-hit != 'true'
       - uses: actions/upload-artifact@v4
         with:
           name: guest-kernel
@@ -89,23 +173,56 @@ jobs:
           if-no-files-found: warn
 
   debian-image:
-    needs: [mesa, dxmt-payload]
+    needs: [changes, mesa, dxmt-payload]
+    if: |
+      always() && !cancelled() &&
+      (needs.changes.outputs.debian == 'true' || needs.changes.outputs.mesa == 'true' ||
+       needs.changes.outputs.dxmt == 'true' || needs.changes.outputs.tag_push == 'true' || inputs.force) &&
+      (needs.mesa.result == 'success' || needs.mesa.result == 'skipped') &&
+      (needs.dxmt-payload.result == 'success' || needs.dxmt-payload.result == 'skipped')
     runs-on: ubuntu-24.04-arm
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/cache@v4
+        with:
+          path: work/out/mesa-debian
+          key: mesa-debian-${{ hashFiles('guest/mesa/versions.env', 'guest/mesa/patches/**', 'scripts/debian/build-mesa.sh', 'scripts/debian/mesa-in-container.sh') }}
+      - uses: actions/cache@v4
+        with:
+          path: work/out/dxmt
+          key: dxmt-payload-${{ hashFiles('host/dxmt/pin.env', 'host/dxmt/patches/**', 'host/dxmt/build.sh', 'wmtr/**') }}
+      - name: Fetch Mesa artifact (if built)
+        if: needs.mesa.result == 'success'
+        uses: actions/download-artifact@v4
         with:
           name: mesa-debian
           path: work/out/mesa-debian
-      - uses: actions/download-artifact@v4
+      - name: Fetch DXMT payload artifact (if built)
+        if: needs.dxmt-payload.result == 'success'
+        uses: actions/download-artifact@v4
         with:
           name: dxmt-payload
           path: work/out/dxmt
+      - name: Restore cached Mesa/DXMT trees when jobs were skipped
+        if: needs.mesa.result == 'skipped' || needs.dxmt-payload.result == 'skipped'
+        run: |
+          echo "Mesa/DXMT jobs skipped (no changes); using cached trees if present"
+          ls -la work/out/mesa-debian work/out/dxmt 2>/dev/null || true
+      - uses: actions/cache@v4
+        id: diskcache
+        with:
+          path: |
+            work/out/debian.img
+            work/out/debian.img.partuuids
+            work/out/debian-rootfs.img
+          key: debian-disk-${{ hashFiles('scripts/debian/**', 'guest/debian/**', 'guest/layer/**', 'guest/progress-agent/src/**', 'guest/mesa/versions.env', 'host/dxmt/pin.env') }}
       - name: Install Rust (fx-progress-agent cross build)
+        if: steps.diskcache.outputs.cache-hit != 'true'
         run: |
           curl -fsSL https://sh.rustup.rs | sh -s -- -y --default-toolchain stable --profile minimal
           echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
       - name: Build Debian rootfs + GPT disk (p1 rootfs + p2 home)
+        if: steps.diskcache.outputs.cache-hit != 'true'
         env:
           HOME_SIZE_GIB: "64"
           STEAMAC_RUNNER: docker
@@ -120,10 +237,21 @@ jobs:
           if-no-files-found: error
 
   host:
+    needs: changes
+    if: needs.changes.outputs.host == 'true' || needs.changes.outputs.tag_push == 'true' || inputs.force
     runs-on: macos-latest
     continue-on-error: true
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo
+            work/cache
+            work/build
+            work/out/host
+            host/launcher/.build
+          key: host-macos-${{ hashFiles('host/**', 'build.sh', 'scripts/config.env') }}
       - run: ./build.sh host
       - uses: actions/upload-artifact@v4
         with:
@@ -133,7 +261,7 @@ jobs:
 
   release:
     needs: [debian-image, kernel, host]
-    if: always() && needs.debian-image.result == 'success'
+    if: always() && !cancelled() && needs.debian-image.result == 'success'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -162,5 +290,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "$TAG" dist/* --repo "${{ github.repository }}" \
-            --title "steamac-debian $TAG" --notes "Automated build: Debian minimal guest (Mesa Venus+zink, DXMT x86_64+ARM64EC payload, GPT disk) and optional host app." \
+            --title "steamac-debian $TAG" --notes "Automated build (changed parts only, cached tools): Debian minimal guest, Mesa Venus+zink, DXMT x86_64+ARM64EC payload, GPT disk, optional host app." \
             --prerelease || gh release upload "$TAG" dist/* --clobber --repo "${{ github.repository }}"
