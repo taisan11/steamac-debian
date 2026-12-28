@@ -55,34 +55,42 @@ ln -sf /lib/systemd/system/systemd-networkd.service /etc/systemd/system/sysinit.
 ln -sf /lib/systemd/system/systemd-networkd.socket /etc/systemd/system/sockets.target.wants/systemd-networkd.socket
 ln -sf /lib/systemd/system/systemd-networkd.service "$WANTS/systemd-networkd.service"
 
-# --- Venus Mesa + DXMT/Neptune payloads (Phase 2 spike: reused from the upstream release layer
-#     extracted to work/out/upstream-layer; replaced by a built-from-source tree later)
+# --- Venus Mesa (built from source by scripts/debian/build-mesa.sh when present; else the
+#     upstream release layer's tree) + DXMT/Neptune/Fossilize payloads (upstream layer).
 SRC_LAYER=/work/out/upstream-layer
-SRC_LAYER=/work/out/upstream-layer
-if [ -d "$SRC_LAYER/usr" ]; then
+SRC_MESA=/work/out/mesa-debian/usr
+MESA_SRC=$SRC_MESA
+[ -d "$MESA_SRC/lib" ] || MESA_SRC="$SRC_LAYER/usr"
+if [ -d "$MESA_SRC/lib" ]; then
     mkdir -p /usr/lib/dri /usr/lib/gbm /usr/share/vulkan/icd.d /usr/share/glvnd \
              /usr/share/guestos /usr/lib/steamac/x86_64
-    cp -a "$SRC_LAYER/usr/lib/dri/." /usr/lib/dri/
-    cp -a "$SRC_LAYER/usr/lib/gbm/." /usr/lib/gbm/
-    cp -a "$SRC_LAYER/usr/lib/libgallium-26.3.2.so" /usr/lib/
-    cp -a "$SRC_LAYER/usr/lib/libEGL_mesa.so"* "$SRC_LAYER/usr/lib/libGLX_mesa.so"* \
-          "$SRC_LAYER/usr/lib/libgbm.so"* "$SRC_LAYER/usr/lib/libvulkan_virtio.so" /usr/lib/
-    cp -a "$SRC_LAYER/usr/share/vulkan/icd.d/." /usr/share/vulkan/icd.d/
-    cp -a "$SRC_LAYER/usr/share/glvnd/." /usr/share/glvnd/
-    cp -a "$SRC_LAYER/usr/share/drirc.d" /usr/share/
-    cp -a "$SRC_LAYER/usr/share/guestos/." /usr/share/guestos/
-    cp -a "$SRC_LAYER/usr/lib/steamac/x86_64/fault-report.so" /usr/lib/steamac/x86_64/ 2>/dev/null || true
-    cp -a "$SRC_LAYER/usr/lib/steamac/dxmt" /usr/lib/steamac/
-    cp -a "$SRC_LAYER/usr/lib/steamac/neptune-payload" /usr/lib/steamac/
-    cp -a "$SRC_LAYER/usr/lib/steamac/fossilize-replay" /usr/lib/steamac/ 2>/dev/null || true
-    echo "[debian-rootfs] Mesa/DXMT overlay copied; missing shared libraries:"
-    for lib in /usr/lib/libvulkan_virtio.so /usr/lib/libgallium-26.3.2.so /usr/lib/libEGL_mesa.so.0.0.0 \
+    cp -a "$MESA_SRC/lib/dri/." /usr/lib/dri/
+    cp -a "$MESA_SRC/lib/gbm/." /usr/lib/gbm/
+    cp -a "$MESA_SRC/lib/libgallium-"*.so /usr/lib/
+    cp -a "$MESA_SRC/lib/libEGL_mesa.so"* "$MESA_SRC/lib/libGLX_mesa.so"* \
+          "$MESA_SRC/lib/libgbm.so"* "$MESA_SRC/lib/libvulkan_virtio.so" /usr/lib/
+    cp -a "$MESA_SRC/share/vulkan/icd.d/." /usr/share/vulkan/icd.d/
+    cp -a "$MESA_SRC/share/glvnd/." /usr/share/glvnd/
+    cp -a "$MESA_SRC/share/drirc.d" /usr/share/
+    if [ -d "$SRC_LAYER/usr/share/guestos" ]; then
+        cp -a "$SRC_LAYER/usr/share/guestos/." /usr/share/guestos/
+    fi
+    if [ -d "$SRC_LAYER/usr" ]; then
+        cp -a "$SRC_LAYER/usr/lib/steamac/x86_64/fault-report.so" /usr/lib/steamac/x86_64/ 2>/dev/null || true
+        cp -a "$SRC_LAYER/usr/lib/steamac/dxmt" /usr/lib/steamac/
+        cp -a "$SRC_LAYER/usr/lib/steamac/neptune-payload" /usr/lib/steamac/
+        cp -a "$SRC_LAYER/usr/lib/steamac/fossilize-replay" /usr/lib/steamac/ 2>/dev/null || true
+    fi
+    chmod -R u+rwX,go+rX /usr/lib/dri /usr/lib/gbm /usr/share/vulkan /usr/share/glvnd /usr/share/drirc.d
+    chmod a+r /usr/lib/lib*.so* 2>/dev/null || true
+    echo "[debian-rootfs] Mesa source: $MESA_SRC; missing shared libraries:"
+    for lib in /usr/lib/libvulkan_virtio.so /usr/lib/libgallium-*.so /usr/lib/libEGL_mesa.so.0.0.0 \
                /usr/lib/libGLX_mesa.so.0.0.0 /usr/lib/dri/zink_dri.so /usr/lib/libgbm.so.1.0.0; do
         [ -e "$lib" ] || continue
         ldd "$lib" 2>/dev/null | grep "not found" | sed "s|^|  $lib: |" || true
     done
 else
-    echo "[debian-rootfs] no $SRC_LAYER: building without Venus Mesa (software rendering only)" >&2
+    echo "[debian-rootfs] no Mesa tree ($SRC_MESA, $SRC_LAYER): building without Venus Mesa" >&2
 fi
 
 # --- guest layer (Phase 4): steamac helper scripts, progress agent, systemd units, udev rules

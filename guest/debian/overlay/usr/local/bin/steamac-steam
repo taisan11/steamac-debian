@@ -24,8 +24,8 @@ off=0
 [ -f "$BOOTLOG" ] && off=$(wc -c < "$BOOTLOG")
 tries=0
 while :; do
-    ./steam -deckard -steamos3 -gamepadui "$@"
-    rc=$?
+    rc=0
+    ./steam -deckard -steamos3 -gamepadui "$@" || rc=$?
     n=0
     while [ "$n" -lt 5 ] && ! pgrep -u "$(id -u)" -x steam >/dev/null 2>&1; do n=$((n + 1)); sleep 1; done
     if pgrep -u "$(id -u)" -x steam >/dev/null 2>&1; then
