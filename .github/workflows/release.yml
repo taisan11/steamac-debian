@@ -235,11 +235,16 @@ jobs:
           HOME_SIZE_GIB: "64"
           STEAMAC_RUNNER: docker
         run: bash scripts/debian/build.sh
+      - name: Sparse-archive the disk image (68 GiB apparent, ~700 MB allocated)
+        if: steps.diskcache.outputs.cache-hit != 'true'
+        run: |
+          tar --sparse -czf work/out/debian.img.tar.gz -C work/out debian.img
+          ls -la work/out/debian.img.tar.gz
       - uses: actions/upload-artifact@v4
         with:
           name: debian-disk
           path: |
-            work/out/debian.img
+            work/out/debian.img.tar.gz
             work/out/debian.img.partuuids
             work/out/debian-rootfs.img
           if-no-files-found: error
@@ -272,8 +277,11 @@ jobs:
           TAG="${{ inputs.tag }}"
           [ -n "$TAG" ] || TAG="nightly-$(date -u +%Y%m%d-%H%M%S)"
           echo "TAG=$TAG" >> "$GITHUB_ENV"
-          if [ -f artifacts/debian-disk/debian.img ]; then
-            gzip -c artifacts/debian-disk/debian.img > dist/debian.img.gz
+          if [ -f artifacts/debian-disk/debian.img.tar.gz ]; then
+            cp artifacts/debian-disk/debian.img.tar.gz dist/debian.img.tar.gz
+            cp artifacts/debian-disk/debian.img.partuuids dist/ 2>/dev/null || true
+          elif [ -f artifacts/debian-disk/debian.img ]; then
+            tar --sparse -czf dist/debian.img.tar.gz -C artifacts/debian-disk debian.img
             cp artifacts/debian-disk/debian.img.partuuids dist/ 2>/dev/null || true
           fi
           [ -f artifacts/debian-disk/debian-rootfs.img ] && gzip -c artifacts/debian-disk/debian-rootfs.img > dist/debian-rootfs.img.gz
