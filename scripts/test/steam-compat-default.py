@@ -188,31 +188,37 @@ class CompatDefaultTests(unittest.TestCase):
                 self.assertFalse(self.marker.exists())
 
 
-    def test_profile_subset_removes_old_blanket_entries(self):
-        self.write(CONFIG % USER_TOOL)
-        # An old guest mapped every eligible Windows game. Its existing marker
-        # is the authority for cleaning those entries during the new cutover.
-        self.run_mode("dxmt")
+    def windows_games(self):
+        return {a for a, (t, os_list) in APPS.items()
+                if t in ("Game", "Demo") and "windows" in os_list and "linux" not in os_list}
+
+    def test_profile_vulkan_and_gptk_stay_on_default_tool(self):
+        self.write(CONFIG % "")
         self.profiles.write_text(json.dumps({"v": 1, "games": {
-            "894020": {"gfx": "dxmt"}, "3564860": {"gfx": "vulkan"},
-            "883710": {"gfx": "dxmt"}, "270880": {"gfx": "dxmt"},
+            "3564860": {"gfx": "vulkan"}, "270880": {"gfx": "gptk"}, "570": {"gfx": "dxmt"},
         }}))
         self.run_mode("dxmt")
-        self.assertEqual(self.mapped(), {
-            "894020": compat.OURS,
-            "883710": {"name": "proton_9", "config": "", "priority": "250"},
-        })
-        self.assertEqual(json.loads(self.marker.read_text())["mapped"], ["894020"])
+        win = self.windows_games()
+        excluded = {"3564860"}
+        self.assertNotIn("270880", self.mapped())
+        self.assertEqual(self.mapped(), {a: compat.OURS for a in win if a not in excluded})
+        self.assertEqual(sorted(json.loads(self.marker.read_text())["mapped"]),
+                         sorted(a for a in win if a not in excluded))
         self.profiles.write_text('{"v":1,"games":{}}')
         self.run_mode("dxmt")
-        self.assertEqual(set(self.mapped()), {"883710"})
-        self.assertFalse(self.marker.exists())
+        self.assertEqual(set(self.mapped()), win)
 
-    def test_no_profiles_never_blanket_maps(self):
+    def test_fallback_list_keeps_games_on_default_tool(self):
+        self.write(CONFIG % "")
+        self.env["STEAMAC_DXMT_VULKAN_ONLY"] = "570, 440"
+        self.run_mode("dxmt")
+        self.assertEqual(self.mapped(), {a: compat.OURS for a in self.windows_games()})
+
+    def test_no_profiles_maps_every_windows_game(self):
         self.profiles.unlink()
         self.write(CONFIG % "")
         self.run_mode("dxmt")
-        self.assertEqual(self.mapped(), {})
+        self.assertEqual(self.mapped(), {a: compat.OURS for a in self.windows_games()})
 
     def test_non_dxmt_boot_never_maps_dxmt_profiles(self):
         self.write(CONFIG % "")
@@ -223,9 +229,11 @@ class CompatDefaultTests(unittest.TestCase):
         self.write(CONFIG % "")
         snapshot = Path(self.env["XDG_RUNTIME_DIR"]) / "steamac/game-profiles.json"
         snapshot.parent.mkdir(parents=True)
-        snapshot.write_text('{"v":1,"games":{"3564860":{"gfx":"dxmt"}}}')
+        snapshot.write_text('{"v":1,"games":{"3564860":{"gfx":"vulkan"}}}')
+        self.profiles.write_text('{"v":1,"games":{"3564860":{"gfx":"dxmt"}}}')
         self.run_mode("dxmt")
-        self.assertEqual(self.mapped(), {"3564860": compat.OURS})
+        self.assertNotIn("3564860", self.mapped())
+        self.assertEqual(self.mapped(), {a: compat.OURS for a in self.windows_games() if a != "3564860"})
 
     def thin_tool(self, variant="arm64ec"):
         source = tool_fixture["make_fixture"](self.steam, self.payload, VARIANTS[variant])

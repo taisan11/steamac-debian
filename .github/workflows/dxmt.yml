@@ -1,0 +1,27 @@
+name: DXMT (wmtr) tests
+
+on:
+  push:
+    paths:
+      - 'wmtr/**'
+      - 'host/dxmt/**'
+      - 'guest/layer/usr/lib/steamac/steam-compat-default'
+      - 'guest/layer/usr/lib/steamac/steam-dxmt-tool'
+      - 'scripts/test/steam-compat-default.py'
+      - '.github/workflows/dxmt.yml'
+  pull_request:
+    paths:
+      - 'wmtr/**'
+      - 'host/dxmt/**'
+      - 'guest/layer/usr/lib/steamac/steam-compat-default'
+      - 'guest/layer/usr/lib/steamac/steam-dxmt-tool'
+
+jobs:
+  wmtr-tests:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: wmtr host executor tests
+        run: make -C wmtr test
+      - name: steam-compat-default tests (DXMT default mapping, Vulkan/GPTK profiles, fallback list)
+        run: python3 scripts/test/steam-compat-default.py
