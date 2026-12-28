@@ -1,0 +1,34 @@
+name: Host app (macOS, best effort)
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'host/**'
+      - 'build.sh'
+      - 'scripts/config.env'
+      - '.github/workflows/host.yml'
+
+jobs:
+  host:
+    runs-on: macos-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo
+            work/cache
+            work/build
+            work/out/host
+            host/launcher/.build
+          key: host-macos-${{ hashFiles('host/launcher/build.sh', 'host/libkrun/build.sh', 'host/kosmickrisp/build.sh', 'host/virglrenderer/build.sh', 'build.sh', 'scripts/config.env') }}
+      - run: ./build.sh host
+        env:
+          STEAMAC_IGNORE_MACOS: "1"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: host-app
+          path: work/out/dist/*.dmg
+          if-no-files-found: warn
