@@ -33,8 +33,15 @@ host() {
     renderer
     host/libkrun/build.sh
     host/shader-store/build.sh
-    # DXMT is the default graphics path: built with the host stack.
-    host/dxmt/build.sh
+    # DXMT is the default graphics path: built with the host stack. The guest unixlib of its payload
+    # is cross-built in a linux/amd64 Docker container (client + payload steps); without Docker the
+    # host executor, PE dlls and tests still build, which is all the macOS app needs.
+    if command -v docker >/dev/null 2>&1; then
+        host/dxmt/build.sh
+    else
+        echo "warning: docker not found; building DXMT host executor and PE dlls only (skipping guest client/payload)" >&2
+        host/dxmt/build.sh fetch llvm native host pe
+    fi
     host/launcher/build.sh
 }
 

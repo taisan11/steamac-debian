@@ -31,5 +31,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: host-app
-          path: work/out/dist/*.dmg
-          if-no-files-found: warn
+          path: |
+            work/out/steamac-vm
+            work/out/dist/*.dmg
+          if-no-files-found: error
