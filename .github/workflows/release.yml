@@ -44,7 +44,6 @@ jobs:
             dxmt:
               - 'host/dxmt/**'
               - 'wmtr/**'
-              - '.github/workflows/release.yml'
             kernel:
               - 'guest/kernel/**'
             debian:
@@ -185,7 +184,7 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: work/out/dxmt
-          key: dxmt-payload-${{ hashFiles('host/dxmt/pin.env', 'host/dxmt/patches/*', 'host/dxmt/build.sh', 'wmtr/src/*') }}
+          key: dxmt-macos-${{ hashFiles('host/dxmt/pin.env', 'host/dxmt/patches/*', 'host/dxmt/build.sh', 'wmtr/src/*') }}
       - name: Fetch Mesa artifact (if built)
         if: needs.mesa.result == 'success'
         uses: actions/download-artifact@v4
@@ -232,6 +231,10 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: work/out/Image
+          key: guest-kernel-${{ hashFiles('guest/kernel/config/*', 'guest/kernel/patches/*', 'guest/kernel/build.sh', 'guest/kernel/container-build.sh') }}
       - uses: actions/download-artifact@v4
         with:
           path: artifacts
@@ -249,6 +252,7 @@ jobs:
           [ -d artifacts/mesa-debian ] && tar -C artifacts/mesa-debian -czf dist/mesa-debian.tar.gz .
           [ -d artifacts/dxmt-payload ] && tar -C artifacts/dxmt-payload -czf dist/dxmt-payload.tar.gz .
           [ -f artifacts/guest-kernel/Image ] && gzip -c artifacts/guest-kernel/Image > dist/Image.gz
+          if [ ! -f artifacts/guest-kernel/Image ] && [ -f work/out/Image ]; then gzip -c work/out/Image > dist/Image.gz; fi
           (cd dist && sha256sum * > SHA256SUMS)
           ls -la dist
       - name: Publish GitHub Release
