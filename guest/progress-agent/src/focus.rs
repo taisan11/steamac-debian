@@ -43,6 +43,8 @@ struct Conn {
     window_atom: u32,
     /// The focused window whose StructureNotify is selected (0 = none).
     watched: Window,
+    /// No gamescope: focus comes from the sway IPC tree (swaymsg -t get_tree).
+    sway: bool,
 }
 
 pub struct Focus {
@@ -52,11 +54,13 @@ pub struct Focus {
     last: Option<String>,
     /// Desktop Mode session (see the module doc).
     desktop: bool,
+    /// Last sway IPC poll (no gamescope: no X property notifications for focus).
+    last_sway_poll: Instant,
 }
 
 impl Focus {
     pub fn new(desktop: bool) -> Focus {
-        Focus { conn: None, next_connect: Instant::now(), last: None, desktop }
+        Focus { conn: None, next_connect: Instant::now(), last: None, desktop, last_sway_poll: Instant::now() }
     }
 
     /// Desktop Mode: the desktop window has had gamescope's focus (it is on screen).
@@ -121,7 +125,14 @@ impl Focus {
                 }
             }
         }
-        if changed {
+        // Without gamescope (sway) focus changes produce no X property event: poll the sway
+        // tree twice a second while connected.
+        let sway = self.conn.as_ref().is_some_and(|c| c.sway);
+        let poll = sway && self.last_sway_poll.elapsed() >= Duration::from_millis(500);
+        if poll {
+            self.last_sway_poll = Instant::now();
+        }
+        if changed || poll {
             self.report(port, force, names);
         }
     }
@@ -162,6 +173,14 @@ impl Focus {
 /// doc; None = unknown). Watches the focused window for resizes. None = the
 /// connection broke.
 fn read_state(c: &mut Conn, desktop: bool) -> Option<(u32, Option<(u16, u16)>)> {
+    if !desktop && c.sway {
+        // sway: no gamescope atoms. Focus comes from the sway IPC tree; the focused node's
+        // pid is mapped to a Steam app id through its app-steam-app<id>.scope cgroup.
+        if let Some(state) = sway_focus() {
+            return Some(state);
+        }
+        return Some((0, None));
+    }
     let cardinal = |c: &Conn, atom: u32| -> Option<u32> {
         let r = c.conn.get_property(false, c.root, atom, AtomEnum::CARDINAL, 0, 1).ok()?.reply().ok()?;
         Some(r.value32().and_then(|mut v| v.next()).unwrap_or(0))
@@ -190,14 +209,83 @@ fn read_state(c: &mut Conn, desktop: bool) -> Option<(u32, Option<(u16, u16)>)> 
     Some((app, size.filter(|&(w, h)| w > 0 && h > 0)))
 }
 
+/// Focus from sway's IPC tree: (app id (769 = Steam UI, 0 = unknown), window size).
+fn sway_focus() -> Option<(u32, Option<(u16, u16)>)> {
+    let sock = std::env::var("SWAYSOCK").ok().filter(|s| !s.is_empty()).or_else(|| {
+        let dir = std::env::var("XDG_RUNTIME_DIR").ok()?;
+        std::fs::read_dir(dir).ok()?.filter_map(|e| e.ok()).map(|e| e.path()).find(|p| {
+            p.file_name()
+                .and_then(|n| n.to_str())
+                .is_some_and(|n| n.starts_with("sway-ipc.") && n.ends_with(".sock"))
+        }).map(|p| p.to_string_lossy().into_owned())
+    })?;
+    let out = std::process::Command::new("swaymsg").args(["-s", &sock, "-t", "get_tree", "-r"]).output().ok()?;
+    if !out.status.success() {
+        return None;
+    }
+    let tree: serde_json::Value = serde_json::from_slice(&out.stdout).ok()?;
+    let node = find_focused(&tree)?;
+    let pid = node.get("pid")?.as_u64()? as u32;
+    let rect = node.get("rect")?;
+    let w = rect.get("width")?.as_u64()?;
+    let h = rect.get("height")?.as_u64()?;
+    let size = (w > 0 && h > 0 && w <= u16::MAX as u64 && h <= u16::MAX as u64).then_some((w as u16, h as u16));
+    Some((appid_for_pid(pid), size))
+}
+
+fn find_focused(v: &serde_json::Value) -> Option<&serde_json::Value> {
+    if v.get("focused").and_then(|f| f.as_bool()) == Some(true) && v.get("pid").is_some() {
+        return Some(v);
+    }
+    for key in ["nodes", "floating_nodes"] {
+        if let Some(arr) = v.get(key).and_then(|a| a.as_array()) {
+            for child in arr {
+                if let Some(found) = find_focused(child) {
+                    return Some(found);
+                }
+            }
+        }
+    }
+    None
+}
+
+/// Steam app id of a focused window's process: 769 for the Steam client / webhelper,
+/// otherwise the app-steam-app<id>.scope cgroup of a game launched by Steam (0 = unknown).
+fn appid_for_pid(pid: u32) -> u32 {
+    let comm = std::fs::read_to_string(format!("/proc/{pid}/comm")).unwrap_or_default();
+    let comm = comm.trim();
+    if comm == "steam" || comm == "steamwebhelper" {
+        return STEAM_UI_APPID;
+    }
+    if let Ok(cg) = std::fs::read_to_string(format!("/proc/{pid}/cgroup")) {
+        for line in cg.lines() {
+            if let Some(i) = line.find("app-steam-app") {
+                let rest = &line[i + "app-steam-app".len()..];
+                let digits: String = rest.chars().take_while(|c| c.is_ascii_digit()).collect();
+                if let Ok(id) = digits.parse::<u32>() {
+                    return id;
+                }
+            }
+        }
+    }
+    0
+}
+
 fn connect() -> Option<Conn> {
     let (conn, screen) = RustConnection::connect(None).ok()?;
     let root = conn.setup().roots.get(screen)?.root;
     let atom = conn.intern_atom(false, b"GAMESCOPE_FOCUSED_APP").ok()?.reply().ok()?.atom;
     let window_atom = conn.intern_atom(false, b"GAMESCOPE_FOCUSED_WINDOW").ok()?.reply().ok()?.atom;
+    // No gamescope (sway): the GAMESCOPE_FOCUSED_APP property is not published (type NONE).
+    let sway = conn
+        .get_property(false, root, atom, AtomEnum::CARDINAL, 0, 1)
+        .ok()?
+        .reply()
+        .ok()
+        .is_some_and(|r| r.type_ == u32::from(AtomEnum::NONE));
     // PropertyChange: focus changes; StructureNotify: Xwayland mode (root size) changes.
     let mask = EventMask::PROPERTY_CHANGE | EventMask::STRUCTURE_NOTIFY;
     conn.change_window_attributes(root, &ChangeWindowAttributesAux::new().event_mask(mask)).ok()?.check().ok()?;
     conn.flush().ok()?;
-    Some(Conn { conn, root, atom, window_atom, watched: 0 })
+    Some(Conn { conn, root, atom, window_atom, watched: 0, sway })
 }
