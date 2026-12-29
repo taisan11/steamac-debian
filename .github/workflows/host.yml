@@ -26,9 +26,25 @@ jobs:
             host/launcher/.build
           key: host-macos27-${{ hashFiles('host/launcher/build.sh', 'host/libkrun/build.sh', 'host/kosmickrisp/build.sh', 'host/virglrenderer/build.sh', 'build.sh', 'scripts/config.env') }}
           restore-keys: host-macos27-
-      - run: ./build.sh host
+      # bundle.sh puts Image and debian-rootfs.img into the .app; take the latest guest build from
+      # the nightly release so the host job can assemble the app and a DMG without rebuilding them.
+      - name: Fetch guest artifacts for the app bundle
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p work/out
+          tag=$(gh release list --repo "${{ github.repository }}" --limit 1 --json tagName -q '.[0].tagName')
+          echo "guest artifacts from release $tag"
+          gh release download "$tag" --repo "${{ github.repository }}" --pattern Image.gz --pattern debian-rootfs.img.gz --dir work/out --clobber
+          gzip -dc work/out/Image.gz > work/out/Image
+          gzip -dc work/out/debian-rootfs.img.gz > work/out/debian-rootfs.img
+          ls -lh work/out/Image work/out/debian-rootfs.img
+      - name: Build host app and bundle
+        run: ./build.sh host
         env:
           STEAMAC_IGNORE_MACOS: "1"
+      - name: Build ad-hoc DMG
+        run: bash host/launcher/dist.sh --adhoc
       # actions/cache's own post step skips saving when the build above fails, so a Swift compile
       # error would rebuild KosmicKrisp, libkrun and LLVM 15 from scratch on every attempt.
       - name: Save host build cache even when the build failed

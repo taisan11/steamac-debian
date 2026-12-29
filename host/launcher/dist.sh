@@ -11,7 +11,10 @@
 # first (Sparkle's Updater.app, Sparkle.framework), so code added to bundle.sh later is covered
 # without changes here. host/launcher/appcast.sh publishes the DMG to the update feed.
 #
-#   host/launcher/dist.sh [--no-notarize]
+#   host/launcher/dist.sh [--no-notarize] [--adhoc]
+#
+#   --adhoc  ad-hoc sign only (no Developer ID or notarization; also skips the GPL source archive)
+#            -> work/out/dist/FX-Steam-Launcher-<version>-adhoc.dmg (local/CI test builds)
 #
 # Env:
 #   STEAMAC_SIGN_IDENTITY  codesign identity, SHA-1 or name (default: the keychain's only valid
@@ -42,10 +45,12 @@ ENTITLEMENTS="$HERE/steamac-vm.entitlements"
 die() { echo "dist.sh: $*" >&2; exit 1; }
 
 notarize=1
+adhoc=0
 for arg in "$@"; do
     case $arg in
         --no-notarize) notarize=0 ;;
-        *) die "usage: $0 [--no-notarize]" ;;
+        --adhoc) notarize=0; adhoc=1 ;;
+        *) die "usage: $0 [--no-notarize] [--adhoc]" ;;
     esac
 done
 [[ -d $SRC ]] || die "missing $SRC (run host/launcher/build.sh)"
@@ -68,22 +73,28 @@ done
 # Releases ship every UI string in every language (build.sh only warns).
 python3 "$HERE/l10n.py" check --strict
 
-# Valid identities only, as "<SHA-1> <name>".
-valid=$(security find-identity -v -p codesigning \
-    | sed -n 's/^ *[0-9]*) \([0-9A-F]\{40\}\) "\(Developer ID Application: .*\)"$/\1 \2/p' | sort -u)
-want=${STEAMAC_SIGN_IDENTITY:-}
-if [[ -n $want ]]; then
-    match=$(awk -v w="$want" '$1 == w || substr($0, 42) == w' <<<"$valid")
+if [[ $adhoc == 1 ]]; then
+    sign_id=-
+    identity="ad-hoc"
+    team=
 else
-    match=$valid
+    # Valid identities only, as "<SHA-1> <name>".
+    valid=$(security find-identity -v -p codesigning \
+        | sed -n 's/^ *[0-9]*) \([0-9A-F]\{40\}\) "\(Developer ID Application: .*\)"$/\1 \2/p' | sort -u)
+    want=${STEAMAC_SIGN_IDENTITY:-}
+    if [[ -n $want ]]; then
+        match=$(awk -v w="$want" '$1 == w || substr($0, 42) == w' <<<"$valid")
+    else
+        match=$valid
+    fi
+    [[ -n $match ]] || die "no valid \"Developer ID Application\" identity${want:+ matching '$want'} in the keychain"
+    [[ $(wc -l <<<"$match") -eq 1 ]] \
+        || die "several Developer ID identities, pick one (SHA-1 or name) with STEAMAC_SIGN_IDENTITY:"$'\n'"$match"
+    sign_id=${match%% *}
+    identity=${match#* }
+    team=$(sed -n 's/.*(\([A-Z0-9]\{10\}\))$/\1/p' <<<"$identity")
+    [[ -n $team ]] || die "cannot read the team ID from identity '$identity'"
 fi
-[[ -n $match ]] || die "no valid \"Developer ID Application\" identity${want:+ matching '$want'} in the keychain"
-[[ $(wc -l <<<"$match") -eq 1 ]] \
-    || die "several Developer ID identities, pick one (SHA-1 or name) with STEAMAC_SIGN_IDENTITY:"$'\n'"$match"
-sign_id=${match%% *}
-identity=${match#* }
-team=$(sed -n 's/.*(\([A-Z0-9]\{10\}\))$/\1/p' <<<"$identity")
-[[ -n $team ]] || die "cannot read the team ID from identity '$identity'"
 
 profile=${NOTARY_PROFILE:-steamac-notary}
 if [[ $notarize == 1 ]]; then
@@ -109,10 +120,16 @@ fi
 
 version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$SRC/Contents/Info.plist")
 DMG_NAME="FX-Steam-Launcher-$version.dmg"
+[[ $adhoc == 0 ]] || DMG_NAME="FX-Steam-Launcher-$version-adhoc.dmg"
 mkdir -p "$DIST"
-GPL_SOURCES="$DIST/FX-Steam-Launcher-$version-gpl-sources.tar"
-"$ROOT/scripts/gpl-sources.sh"
-[[ -f $GPL_SOURCES ]] || die "source archive does not match app version $version"
+GPL_SOURCES=
+if [[ $adhoc == 0 ]]; then
+    GPL_SOURCES="$DIST/FX-Steam-Launcher-$version-gpl-sources.tar"
+    "$ROOT/scripts/gpl-sources.sh"
+    [[ -f $GPL_SOURCES ]] || die "source archive does not match app version $version"
+else
+    echo "ad-hoc build: skipping the GPL source archive"
+fi
 WORK="$DIST/.work.$$"
 rm -rf "$WORK"
 trap 'rm -rf "$WORK"' EXIT
@@ -133,8 +150,12 @@ for entry in "SUFeedURL string $feed" "SUPublicEDKey string $ed_key" \
 done
 echo "in-app updates from $feed (EdDSA public key $ed_key)"
 
-echo "=== signing with \"$identity\" (hardened runtime)"
-sign() { codesign --force --timestamp --options runtime --sign "$sign_id" "$@"; }
+echo "=== signing with \"$identity\""
+if [[ $adhoc == 1 ]]; then
+    sign() { codesign --force --sign - "$@"; }
+else
+    sign() { codesign --force --timestamp --options runtime --sign "$sign_id" "$@"; }
+fi
 main_exe="$APP/Contents/MacOS/$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$APP/Contents/Info.plist")"
 bundles=()      # nested bundles, deepest first
 bundle_exes=()  # their main executables (signed with the bundle)
@@ -159,13 +180,15 @@ for b in ${bundles[@]+"${bundles[@]}"}; do sign "$b"; done
 sign --entitlements "$ENTITLEMENTS" "$APP"
 
 codesign --verify --deep --strict "$APP"
-for f in "$main_exe" "${nested[@]}" ${bundles[@]+"${bundles[@]}"}; do
-    info=$(codesign -dv "$f" 2>&1)
-    grep -q "TeamIdentifier=$team" <<<"$info" || die "${f#"$APP/"}: not signed by team $team"
-    grep -q 'flags=0x10000(runtime)' <<<"$info" || die "${f#"$APP/"}: hardened runtime flag missing"
-    grep -q '^Timestamp=' <<<"$info" || die "${f#"$APP/"}: no secure timestamp"
-    echo "  ok ${f#"$APP/"}"
-done
+if [[ $adhoc == 0 ]]; then
+    for f in "$main_exe" "${nested[@]}" ${bundles[@]+"${bundles[@]}"}; do
+        info=$(codesign -dv "$f" 2>&1)
+        grep -q "TeamIdentifier=$team" <<<"$info" || die "${f#"$APP/"}: not signed by team $team"
+        grep -q 'flags=0x10000(runtime)' <<<"$info" || die "${f#"$APP/"}: hardened runtime flag missing"
+        grep -q '^Timestamp=' <<<"$info" || die "${f#"$APP/"}: no secure timestamp"
+        echo "  ok ${f#"$APP/"}"
+    done
+fi
 codesign -d --entitlements - --xml "$APP" 2>/dev/null | plutil -p - | sed 's/^/  /'
 
 # notarize <file>: submit, wait, print the log and fail unless Accepted.
@@ -196,7 +219,11 @@ mkdir -p "$WORK/dmg"
 ditto "$APP" "$WORK/dmg/$NAME.app"
 ln -s /Applications "$WORK/dmg/Applications"
 hdiutil create -quiet -volname "$NAME" -srcfolder "$WORK/dmg" -fs HFS+ -format ULFO -ov "$WORK/$DMG_NAME"
-codesign --force --timestamp --sign "$sign_id" "$WORK/$DMG_NAME"
+if [[ $adhoc == 1 ]]; then
+    codesign --force --sign - "$WORK/$DMG_NAME"
+else
+    codesign --force --timestamp --sign "$sign_id" "$WORK/$DMG_NAME"
+fi
 
 if [[ $notarize == 1 ]]; then
     echo "=== notarizing the DMG"
@@ -210,8 +237,14 @@ rm -rf "$DIST/$NAME.app" "$DIST/$DMG_NAME"
 mv "$APP" "$DIST/$NAME.app"
 mv "$WORK/$DMG_NAME" "$DIST/$DMG_NAME"
 echo "built $DIST/$DMG_NAME ($(du -h "$DIST/$DMG_NAME" | cut -f1), sha256 $(shasum -a 256 "$DIST/$DMG_NAME" | cut -d' ' -f1))"
-echo "GPL sources: $GPL_SOURCES ($(du -h "$GPL_SOURCES" | cut -f1), sha256 $(shasum -a 256 "$GPL_SOURCES" | cut -d' ' -f1))"
-[[ $notarize == 1 ]] || echo "NOT notarized (--no-notarize): Gatekeeper blocks this DMG once downloaded"
+if [[ -n $GPL_SOURCES ]]; then
+    echo "GPL sources: $GPL_SOURCES ($(du -h "$GPL_SOURCES" | cut -f1), sha256 $(shasum -a 256 "$GPL_SOURCES" | cut -d' ' -f1))"
+fi
+if [[ $adhoc == 1 ]]; then
+    echo "AD-HOC signed DMG (not for distribution): no Developer ID, no notarization, no GPL source archive"
+else
+    [[ $notarize == 1 ]] || echo "NOT notarized (--no-notarize): Gatekeeper blocks this DMG once downloaded"
+fi
 echo "update feed: after attaching $DMG_NAME to the GitHub release v$version, run host/launcher/appcast.sh"
 
 # Debug symbols are kept beside the DMG for local debugging.
