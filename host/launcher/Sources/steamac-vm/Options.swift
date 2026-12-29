@@ -21,7 +21,7 @@ enum MouseMode: String {
 struct Options {
     var kernel: String = ""
     var initrd: String?
-    var cmdline = "console=hvc0 loglevel=4 rootwait"
+    var cmdline = "console=hvc0 loglevel=4 root=PARTLABEL=rootfs rw rootwait"
     var disks: [DiskSpec] = []
     /// --share DIR / Settings > Advanced "Shared folder": a Mac folder exposed to the guest as the
     /// virtio-fs device tagged `Options.shareTag` (VM.init). nil = no share.
@@ -48,6 +48,16 @@ struct Options {
               p.unicodeScalars.allSatisfy({ $0.isASCII && (CharacterSet.alphanumerics.contains($0) || "/_.-".unicodeScalars.contains($0)) })
         else { return false }
         return !p.split(separator: "/", omittingEmptySubsequences: false).dropFirst().contains { $0.isEmpty || $0 == "." || $0 == ".." }
+    }
+
+    /// --selftest-settings: the default kernel command line mounts the single rootfs partition.
+    static func bootCmdlineSelfCheck() -> [String] {
+        var failures: [String] = []
+        let words = Options().cmdline.split(separator: " ")
+        if !words.contains("root=PARTLABEL=rootfs") { failures.append("default cmdline lacks root=PARTLABEL=rootfs") }
+        if !words.contains("rw") { failures.append("default cmdline lacks rw") }
+        if !words.contains("rootwait") { failures.append("default cmdline lacks rootwait") }
+        return failures
     }
 
     /// --selftest-settings: the validator agrees with the initramfs on what it accepts.
@@ -208,8 +218,8 @@ struct Options {
 
       --kernel PATH        raw arm64 Image (KRUN_KERNEL_FORMAT_RAW)
       --initrd PATH        initramfs
-      --cmdline STR        kernel command line (default: "console=hvc0 loglevel=4 rootwait"; fsck.repair=yes,
-                           steamac.ssh/steam_client/tz are added unless STR sets them)
+      --cmdline STR        kernel command line (default: "console=hvc0 loglevel=4 root=PARTLABEL=rootfs rw rootwait";
+                           fsck.repair=yes, steamac.ssh/steam_client/tz are added unless STR sets them)
       --disk PATH[:ro]     raw virtio-blk disk; repeatable, order = vda, vdb, ...
       --share DIR          expose the Mac folder DIR to SteamOS as the virtio-fs device tagged "macshare"
                            (default: Settings > Advanced "Shared folder", none unless chosen). virtio-fs does
