@@ -321,6 +321,7 @@ jobs:
 
   host:
     needs: release
+    if: ${{ needs.release.result == 'success' && needs.release.outputs.tag != '' }}
     uses: ./.github/workflows/host.yml
     with:
       release_tag: ${{ needs.release.outputs.tag }}
