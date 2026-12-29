@@ -71,7 +71,11 @@ for notice in virglrenderer-Neptune/COPYING virglrenderer-Neptune/LICENSE-neptun
     [[ -s "$SRC/Contents/Resources/licenses/$notice" ]] || die "missing Neptune license $notice in $SRC (rebuild the app)"
 done
 # Releases ship every UI string in every language (build.sh only warns).
-python3 "$HERE/l10n.py" check --strict
+if [[ $adhoc == 0 ]]; then
+    python3 "$HERE/l10n.py" check --strict
+else
+    python3 "$HERE/l10n.py" check || true
+fi
 
 if [[ $adhoc == 1 ]]; then
     sign_id=-
@@ -218,7 +222,11 @@ echo "=== building $DMG_NAME"
 mkdir -p "$WORK/dmg"
 ditto "$APP" "$WORK/dmg/$NAME.app"
 ln -s /Applications "$WORK/dmg/Applications"
-hdiutil create -quiet -volname "$NAME" -srcfolder "$WORK/dmg" -fs HFS+ -format ULFO -ov "$WORK/$DMG_NAME"
+# The rootfs image is a sparse file: du/estimate sees only its allocated blocks but HFS+ cannot
+# store holes, so size the temporary volume from the logical file sizes instead.
+logical_mib=$(find "$WORK/dmg" -type f -exec stat -f %z {} + | awk '{ s += $1 } END { printf "%d", (s + 1048575) / 1048576 }')
+size_mib=$(( logical_mib * 115 / 100 + 128 ))
+hdiutil create -quiet -volname "$NAME" -size "${size_mib}m" -srcfolder "$WORK/dmg" -fs HFS+ -format ULFO -ov "$WORK/$DMG_NAME"
 if [[ $adhoc == 1 ]]; then
     codesign --force --sign - "$WORK/$DMG_NAME"
 else

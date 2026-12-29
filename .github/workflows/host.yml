@@ -39,6 +39,12 @@ jobs:
           gzip -dc work/out/Image.gz > work/out/Image
           gzip -dc work/out/debian-rootfs.img.gz > work/out/debian-rootfs.img
           ls -lh work/out/Image work/out/debian-rootfs.img
+      - name: Prepare license inputs for bundle.sh
+        run: |
+          command -v go >/dev/null 2>&1 || brew install go
+          kver=$(sed -n 's/^KVER=//p' guest/kernel/build.sh)
+          mkdir -p work/cache/kernel
+          [ -f "work/cache/kernel/linux-$kver.tar.xz" ] || curl -fsSL --retry 3 -o "work/cache/kernel/linux-$kver.tar.xz" "https://cdn.kernel.org/pub/linux/kernel/v${kver%%.*}.x/linux-$kver.tar.xz"
       - name: Build host app and bundle
         run: ./build.sh host
         env:
