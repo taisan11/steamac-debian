@@ -45,6 +45,8 @@ mkdir -p /usr/share/steamac/home-skel/steam
 cp -a "$REPO/guest/debian/overlay/home/steam/." /usr/share/steamac/home-skel/steam/
 chown -R 1000:1000 /usr/share/steamac/home-skel/steam
 chmod 0755 /usr/local/bin/steamac-prepare-home
+# Make sure the first-boot home formatter is enabled even if the overlay link is missing.
+ln -sfn ../steamac-prepare-home.service /etc/systemd/system/local-fs.target.wants/steamac-prepare-home.service
 
 # --- enable units
 WANTS=/etc/systemd/system/multi-user.target.wants
