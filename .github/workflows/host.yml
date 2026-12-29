@@ -73,9 +73,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: host-app
-          path: |
-            work/out/steamac-vm
-            work/out/dist/*.dmg
+          path: work/out/dist/*.dmg
           if-no-files-found: error
       # release.yml calls this workflow with release_tag after it has created the release, so
       # every release gets the ad-hoc DMG. Push/manual runs without an input attach the DMG to
