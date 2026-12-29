@@ -15,13 +15,15 @@ final class CreateDiskModel: ObservableObject {
     @Published private(set) var result: DiskCreator.Result?
     var onFinish: ((DiskCreator.Result) -> Void)?
     private var creator: DiskCreator?
+    private var assetJob: GuestAssets.Job?
 
     init(settings: LauncherSettings, firstRun: Bool = false) {
         self.settings = settings
         self.firstRun = firstRun
         path = DiskCreator.defaultPath
         homeGiB = DiskLayout.defaultHomeGiB
-        rootfsPath = DiskCreator.defaultRootfsImage ?? ""
+        rootfsPath = DiskCreator.defaultRootfsImage
+            ?? (AppBundle.resources != nil ? GuestAssets.rootfsPath : "")
     }
 
     /// First free "<name>-N.<ext>" when `p` already exists.
@@ -36,25 +38,56 @@ final class CreateDiskModel: ObservableObject {
         return p
     }
 
-    var rootfsReady: Bool { FileManager.default.fileExists(atPath: rootfsPath) }
+    var rootfsExists: Bool { !rootfsPath.isEmpty && FileManager.default.fileExists(atPath: rootfsPath) }
+    /// In the app bundle the default cache path may be filled by downloading it from GitHub.
+    var needsRootfsDownload: Bool {
+        !rootfsExists && AppBundle.resources != nil && rootfsPath == GuestAssets.rootfsPath
+    }
+    var rootfsReady: Bool { rootfsExists || needsRootfsDownload }
     var canStart: Bool { !running && !path.isEmpty && rootfsReady && (8...4096).contains(homeGiB) }
 
     func start() {
         guard canStart else { return }
         error = nil
         running = true
+        let download = needsRootfsDownload
         let c = DiskCreator()
         creator = c
-        c.onStatus = { [weak self] s in DispatchQueue.main.async { self?.status = s } }
+        c.onStatus = { [weak self] s in
+            var shown = s
+            // Reserve the first 35% of the bar for the optional rootfs download.
+            if download { shown.fraction = 0.35 + 0.65 * s.fraction }
+            DispatchQueue.main.async { self?.status = shown }
+        }
         let request = DiskCreator.Request(path: path, homeGiB: homeGiB, rootfsImage: rootfsPath)
-        log("create-disk (UI): \(request.path) home \(request.homeGiB) GiB, rootfs \(request.rootfsImage)")
+        let job = GuestAssets.Job()
+        assetJob = job
+        log("create-disk (UI): \(request.path) home \(request.homeGiB) GiB, rootfs \(request.rootfsImage)"
+            + (download ? " (download from GitHub)" : ""))
         Thread {
             let outcome: Result<DiskCreator.Result, Error>
-            do { outcome = .success(try c.run(request)) } catch { outcome = .failure(error) }
+            do {
+                if download {
+                    try GuestAssets.ensure([.rootfs], job: job) { s in
+                        let title = GuestAssets.title(for: s.phase)
+                        let detail = s.detail
+                        let fraction = (s.fraction ?? 0) * 0.35
+                        DispatchQueue.main.async { [weak self] in
+                            self?.status = DiskCreator.Status(title: title, detail: detail,
+                                                              localizedTitle: title, localizedDetail: detail,
+                                                              fraction: fraction, stage: "download")
+                        }
+                    }
+                }
+                let done = try c.run(request)
+                GuestAssets.discardRootfsIfCached(request.rootfsImage)
+                outcome = .success(done)
+            } catch { outcome = .failure(error) }
             DispatchQueue.main.async { [weak self] in
                 guard let self else { return }
                 self.running = false
                 self.creator = nil
+                self.assetJob = nil
                 switch outcome {
                 case .success(let r):
                     log("create-disk (UI): done: \(r.path)")
@@ -62,15 +95,20 @@ final class CreateDiskModel: ObservableObject {
                     self.onFinish?(r)
                 case .failure(let e as DiskCreator.Cancelled):
                     log("create-disk (UI): \(e)")
+                case .failure(let e as GuestAssets.Cancelled):
+                    log("create-disk (UI): \(e)")
                 case .failure(let e):
                     log("create-disk (UI): error: \(e)")
-                    self.error = e.localizedDescription
+                    self.error = GuestAssets.userMessage(for: e)
                 }
             }
         }.start()
     }
 
-    func cancel() { creator?.cancel() }
+    func cancel() {
+        assetJob?.cancel()
+        creator?.cancel()
+    }
 
     /// --selftest-settings: the progress bar never goes back across the creator stages.
     static func phaseSelfCheck() -> [String] {
@@ -120,9 +158,11 @@ struct CreateDiskView: View {
                     }
                     GridRow {
                         Text("Root filesystem")
-                        Text(model.rootfsPath.isEmpty
-                             ? "Not found — run scripts/debian/build.sh or choose a debian-rootfs.img"
-                             : (model.rootfsPath as NSString).abbreviatingWithTildeInPath)
+                        Text(model.rootfsExists
+                             ? (model.rootfsPath as NSString).abbreviatingWithTildeInPath
+                             : (model.needsRootfsDownload
+                                ? String(localized: "Will be downloaded from GitHub when you click Create")
+                                : "Not found — run scripts/debian/build.sh or choose a debian-rootfs.img"))
                             .font(.caption).foregroundStyle(.secondary).lineLimit(1)
                         Button("Choose…") { chooseRootfs() }
                     }

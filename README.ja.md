@@ -22,6 +22,10 @@ Valve の ARM64 Steam クライアント(Steam Big Picture)を動かします。
   **Help → Report a Problem…** はレポートフォルダーを Mac 内に保存するので、GitHub Issue に添付して送れます。
 - **ゲスト OS(作業中)**: SteamOS の代わりに Debian trixie minimal。シングル rootfs + home、
   A/B スロットなし、initramfs なし。Steam Big Picture は軽量 Wayland コンポジタ(`sway`)で起動します。
+- **ゲストコンポーネントを GitHub から取得**: `Image`、`debian-rootfs.img`、`gvproxy` は
+  アプリ/DMG に同梱せず、フォークの GitHub Releases から SHA-256 検証付きで
+  `~/Library/Application Support/es.fxgam.steamac/guest-assets` にダウンロードします。
+  `debian-rootfs.img` は OS のインストール/再イメージ時だけ取得し、ディスク作成完了後に破棄します。
 
 詳細なフェーズ計画はワークスペースの `PLAN.md` を参照してください。
 

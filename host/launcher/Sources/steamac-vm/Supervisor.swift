@@ -107,6 +107,18 @@ enum Supervisor {
             if var t = savedTermios { tcsetattr(STDIN_FILENO, TCSANOW, &t) }
         }
 
+        // The app bundle no longer embeds Image / gvproxy: download whatever this launch needs
+        // from GitHub before resolving options and spawning the VM process. (debian-rootfs.img is
+        // fetched only for OS installation / re-image and discarded once that finishes.)
+        if AppBundle.resources != nil, !GuestAssets.neededForLaunch().isEmpty {
+            let ok = MainActor.assumeIsolated { GuestAssetsUI.downloadNeeded() }
+            if !ok {
+                log("guest-assets: download cancelled by the user")
+                cleanup()
+                exit(0)
+            }
+        }
+
         // Forward termination/dump signals to the VM process (it implements the policy:
         // first request = guest power key, a later one = force quit). Without a VM, a
         // termination signal cancels the offer, including while exit reports are flushing

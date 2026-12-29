@@ -49,16 +49,9 @@ final class DiskCreator {
         return path + ".cache"
     }
 
-    /// Rootfs image shipped in the app bundle, in the dev build tree, or next to the bundle.
-    static var defaultRootfsImage: String? {
-        var candidates: [String] = []
-        if let r = AppBundle.resources { candidates.append(r + "/debian-rootfs.img") }
-        if let out = Bundle.main.object(forInfoDictionaryKey: "SteamacBuildOut") as? String {
-            candidates.append(out + "/debian-rootfs.img")
-        }
-        candidates.append((Bundle.main.bundlePath as NSString).deletingLastPathComponent + "/debian-rootfs.img")
-        return candidates.first { FileManager.default.fileExists(atPath: $0) }
-    }
+    /// Rootfs image in a legacy app bundle, the dev build tree / next to the dev binary, or the
+    /// GitHub download cache (GuestAssets.rootfsPath).
+    static var defaultRootfsImage: String? { GuestAssets.existingRootfsPath() }
 
     /// Overall-bar segments (start, weight) in percent.
     private static let segments: [String: (Double, Double)] = [

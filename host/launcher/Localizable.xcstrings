@@ -15804,6 +15804,314 @@
           }
         }
       }
+    },
+    "Downloading SteamOS components from GitHub…": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GitHub から SteamOS コンポーネントをダウンロード中…"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Загрузка компонентов SteamOS с GitHub…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在从 GitHub 下载 SteamOS 组件…"
+          }
+        }
+      }
+    },
+    "Extracting SteamOS components…": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SteamOS コンポーネントを展開中…"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Распаковка компонентов SteamOS…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在解压 SteamOS 组件…"
+          }
+        }
+      }
+    },
+    "Verifying SteamOS components…": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SteamOS コンポーネントを検証中…"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверка компонентов SteamOS…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在校验 SteamOS 组件…"
+          }
+        }
+      }
+    },
+    "Cancelling…": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "キャンセル中…"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Отмена…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在取消…"
+          }
+        }
+      }
+    },
+    "Could not download the SteamOS components": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SteamOS コンポーネントをダウンロードできませんでした"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось загрузить компоненты SteamOS"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法下载 SteamOS 组件"
+          }
+        }
+      }
+    },
+    "Will be downloaded from GitHub when you click Create": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「作成」をクリックすると GitHub からダウンロードされます"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Будет загружено с GitHub при нажатии «Создать»"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "点击“创建”时将从此 GitHub 下载"
+          }
+        }
+      }
+    },
+    "Can't reach GitHub securely. A VPN, proxy, or network filter may be interfering; try without it or on another network. Technical details are in the launcher log.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GitHub に安全に接続できません。VPN、プロキシ、ネットワークフィルターが干渉している可能性があります。それらを使わずに、または別のネットワークでお試しください。技術的な詳細はランチャーのログにあります。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удаётся безопасно подключиться к GitHub. Возможно, мешают VPN, прокси или сетевой фильтр; попробуйте без них или в другой сети. Технические подробности — в журнале лаунчера."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法安全连接 GitHub。VPN、代理或网络过滤器可能造成干扰；请尝试关闭它们或更换网络。技术细节见启动器日志。"
+          }
+        }
+      }
+    },
+    "Can't reach GitHub. Check your internet connection. A VPN, proxy, or network filter may be interfering; try without it or on another network. Technical details are in the launcher log.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GitHub に接続できません。インターネット接続を確認してください。VPN、プロキシ、ネットワークフィルターが干渉している可能性があります。それらを使わずに、または別のネットワークでお試しください。技術的な詳細はランチャーのログにあります。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удаётся подключиться к GitHub. Проверьте подключение к интернету. Возможно, мешают VPN, прокси или сетевой фильтр; попробуйте без них или в другой сети. Технические подробности — в журнале лаунчера."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法连接 GitHub。请检查互联网连接。VPN、代理或网络过滤器可能造成干扰；请尝试关闭它们或更换网络。技术细节见启动器日志。"
+          }
+        }
+      }
+    },
+    "No GitHub release with the SteamOS components was found.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SteamOS コンポーネントを含む GitHub リリースが見つかりませんでした。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не найден выпуск GitHub с компонентами SteamOS."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未找到包含 SteamOS 组件的 GitHub 发行版。"
+          }
+        }
+      }
+    },
+    "The downloaded archive could not be extracted.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ダウンロードしたアーカイブを展開できませんでした。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось распаковать загруженный архив."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法解压下载的压缩包。"
+          }
+        }
+      }
+    },
+    "The downloaded component could not be installed.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ダウンロードしたコンポーネントをインストールできませんでした。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось установить загруженный компонент."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法安装下载的组件。"
+          }
+        }
+      }
+    },
+    "The downloaded file has an unexpected size.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ダウンロードしたファイルのサイズが想定と異なります。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Загруженный файл имеет неожиданный размер."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下载的文件大小不符合预期。"
+          }
+        }
+      }
+    },
+    "The downloaded file is damaged (checksum mismatch).": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ダウンロードしたファイルが破損しています（チェックサム不一致）。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Загруженный файл повреждён (несовпадение контрольной суммы)."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下载的文件已损坏（校验和不匹配）。"
+          }
+        }
+      }
+    },
+    "The GitHub release has no checksum for this component.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この GitHub リリースには、このコンポーネントのチェックサムがありません。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "В этом выпуске GitHub нет контрольной суммы для данного компонента."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "该 GitHub 发行版没有此组件的校验和。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

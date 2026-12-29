@@ -25,8 +25,10 @@ final class Gvproxy {
         if let explicit { return explicit }
         let exe = Bundle.main.executableURL ?? URL(fileURLWithPath: CommandLine.arguments[0])
         let exeDir = exe.resolvingSymlinksInPath().deletingLastPathComponent().path
-        let candidates = [
-            exeDir + "/host/bin/gvproxy",
+        var candidates = [exeDir + "/host/bin/gvproxy"]
+        if let res = AppBundle.resources { candidates.append(res + "/gvproxy") }
+        candidates.append(GuestAssets.gvproxyPath)
+        candidates += [
             "/opt/homebrew/opt/podman/libexec/podman/gvproxy",
             "/opt/homebrew/libexec/podman/gvproxy",
             "/opt/homebrew/bin/gvproxy",

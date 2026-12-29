@@ -1,7 +1,20 @@
-name: Host app (macOS, best effort)
+name: Host app (macOS)
 
 on:
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Existing release tag to attach the DMG to (empty = workflow artifact only)"
+        required: false
+        type: string
+        default: ""
+  workflow_call:
+    inputs:
+      release_tag:
+        description: "Existing release tag to attach the DMG to"
+        required: false
+        type: string
+        default: ""
   push:
     paths:
       - 'host/**'
@@ -10,10 +23,12 @@ on:
       - 'scripts/config.env'
       - '.github/workflows/host.yml'
 
+permissions:
+  contents: write
+
 jobs:
   host:
     runs-on: xcode-27
-    continue-on-error: true
     steps:
       - uses: actions/checkout@v4
       - uses: actions/cache@v4
@@ -26,19 +41,8 @@ jobs:
             host/launcher/.build
           key: host-macos27-${{ hashFiles('host/launcher/build.sh', 'host/libkrun/build.sh', 'host/kosmickrisp/build.sh', 'host/virglrenderer/build.sh', 'build.sh', 'scripts/config.env') }}
           restore-keys: host-macos27-
-      # bundle.sh puts Image and debian-rootfs.img into the .app; take the latest guest build from
-      # the nightly release so the host job can assemble the app and a DMG without rebuilding them.
-      - name: Fetch guest artifacts for the app bundle
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          mkdir -p work/out
-          tag=$(gh release list --repo "${{ github.repository }}" --limit 1 --json tagName -q '.[0].tagName')
-          echo "guest artifacts from release $tag"
-          gh release download "$tag" --repo "${{ github.repository }}" --pattern Image.gz --pattern debian-rootfs.img.gz --dir work/out --clobber
-          gzip -dc work/out/Image.gz > work/out/Image
-          gzip -dc work/out/debian-rootfs.img.gz > work/out/debian-rootfs.img
-          ls -lh work/out/Image work/out/debian-rootfs.img
+      # Guest components (Image, debian-rootfs.img, gvproxy) are downloaded from GitHub Releases
+      # by the app at runtime (GuestAssets.swift), not embedded in the app bundle / DMG.
       - name: Prepare license inputs for bundle.sh
         run: |
           command -v go >/dev/null 2>&1 || brew install go
@@ -71,3 +75,23 @@ jobs:
             work/out/steamac-vm
             work/out/dist/*.dmg
           if-no-files-found: error
+      # release.yml calls this workflow with release_tag after it has created the release, so
+      # every release gets the ad-hoc DMG. A manual run can also pass an existing tag.
+      - name: Upload DMG to GitHub Release
+        if: inputs.release_tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="${{ inputs.release_tag }}"
+          gh release view "$tag" --repo "${{ github.repository }}" >/dev/null
+          gh release upload "$tag" work/out/dist/*.dmg --repo "${{ github.repository }}" --clobber
+          # Keep the release checksum list in sync (guest assets + DMG).
+          sums=$(mktemp -d)
+          if gh release download "$tag" --repo "${{ github.repository }}" --pattern SHA256SUMS --dir "$sums" --clobber; then
+            grep -v -E '  FX-Steam-Launcher-.*\.dmg$' "$sums/SHA256SUMS" > "$sums/SHA256SUMS.new" || true
+            (cd work/out/dist && shasum -a 256 *.dmg) >> "$sums/SHA256SUMS.new"
+            mv "$sums/SHA256SUMS.new" "$sums/SHA256SUMS"
+            gh release upload "$tag" "$sums/SHA256SUMS" --repo "${{ github.repository }}" --clobber
+          fi
+          ls -lh work/out/dist/*.dmg
+          shasum -a 256 work/out/dist/*.dmg

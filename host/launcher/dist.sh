@@ -222,8 +222,8 @@ echo "=== building $DMG_NAME"
 mkdir -p "$WORK/dmg"
 ditto "$APP" "$WORK/dmg/$NAME.app"
 ln -s /Applications "$WORK/dmg/Applications"
-# The rootfs image is a sparse file: du/estimate sees only its allocated blocks but HFS+ cannot
-# store holes, so size the temporary volume from the logical file sizes instead.
+# Size the temporary volume from the logical file sizes (guest components are downloaded at
+# runtime, so the app bundle itself is small; this also tolerates any sparse file in the bundle).
 logical_mib=$(find "$WORK/dmg" -type f -exec stat -f %z {} + | awk '{ s += $1 } END { printf "%d", (s + 1048575) / 1048576 }')
 size_mib=$(( logical_mib * 115 / 100 + 128 ))
 hdiutil create -quiet -volname "$NAME" -size "${size_mib}m" -srcfolder "$WORK/dmg" -fs HFS+ -format ULFO -ov "$WORK/$DMG_NAME"

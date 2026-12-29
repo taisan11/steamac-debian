@@ -235,6 +235,7 @@ enum SettingsSelfTest {
             + UpdateChecker.selfCheck() + MacTime.selfCheck() + Options.shareMountSelfCheck() + ClipboardSync.selfCheck() + GameProfile.selfCheck()
             + SteamControllerRouting.selfCheck() + GenericHIDRouting.selfCheck() + PadPort.coalesceSelfCheck()
             + Ext4Probe.selfCheck() + DiskShrinker.selfCheck() + CreateDiskWindowController.firstRunSelfCheck() + CreateDiskModel.phaseSelfCheck()
+            + GuestAssets.selfCheck()
             + sharedLibrarySelfCheck() + notchSelfCheck() + gptkSelfCheck()
             + GameSessionTracker.selfCheck()
             + MemoryReclaim.selfCheck()

@@ -250,6 +250,8 @@ jobs:
     needs: [debian-image, kernel]
     if: always() && !cancelled() && needs.debian-image.result == 'success'
     runs-on: ubuntu-24.04
+    outputs:
+      tag: ${{ steps.meta.outputs.tag }}
     steps:
       - uses: actions/checkout@v4
       - name: Reuse Mesa, DXMT payload and kernel artifacts from recent runs
@@ -284,12 +286,17 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           path: artifacts
+      - name: Determine release tag
+        id: meta
+        run: |
+          TAG="${{ inputs.tag }}"
+          if [ -z "$TAG" ] && [ "${{ github.event_name }}" = "push" ]; then TAG="${{ github.ref_name }}"; fi
+          [ -n "$TAG" ] || TAG="nightly-$(date -u +%Y%m%d-%H%M%S)"
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
       - name: Package artifacts
         run: |
           mkdir -p dist
-          TAG="${{ inputs.tag }}"
-          [ -n "$TAG" ] || TAG="nightly-$(date -u +%Y%m%d-%H%M%S)"
-          echo "TAG=$TAG" >> "$GITHUB_ENV"
           if [ -f artifacts/debian-disk/debian.img.tar.gz ]; then
             cp artifacts/debian-disk/debian.img.tar.gz dist/debian.img.tar.gz
             cp artifacts/debian-disk/debian.img.partuuids dist/ 2>/dev/null || true
@@ -309,5 +316,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "$TAG" dist/* --repo "${{ github.repository }}" \
-            --title "steamac-debian $TAG" --notes "Automated build (changed parts only, cached tools): Debian minimal guest, Mesa Venus+zink, DXMT x86_64+ARM64EC payload, GPT disk." \
+            --title "steamac-debian $TAG" --notes "Automated build (changed parts only, cached tools): Debian minimal guest, Mesa Venus+zink, DXMT x86_64+ARM64EC payload, GPT disk. Host app DMG is built and attached by the host workflow." \
             --prerelease || gh release upload "$TAG" dist/* --clobber --repo "${{ github.repository }}"
+
+  host:
+    needs: release
+    uses: ./.github/workflows/host.yml
+    with:
+      release_tag: ${{ needs.release.outputs.tag }}

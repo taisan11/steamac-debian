@@ -22,6 +22,10 @@ Planned guest: Debian minimal (no desktop environment, single rootfs). GPU: Kosm
   saves a report folder on your Mac for you to attach to a GitHub issue.
 - **Guest OS (in progress)**: Debian trixie minimal instead of SteamOS, single rootfs + home partition,
   no A/B slots, no initramfs. Steam Big Picture starts under a lightweight Wayland compositor (`sway`).
+- **Guest components from GitHub**: `Image`, `debian-rootfs.img` and `gvproxy` are not bundled in the
+  app/DMG. The app downloads them from the fork's GitHub Releases (with SHA-256 verification) into
+  `~/Library/Application Support/es.fxgam.steamac/guest-assets`. `debian-rootfs.img` is fetched only
+  for OS installation/re-image and discarded once the disk has been created/updated.
 
 See `PLAN.md` in the workspace for the full phase plan.
 

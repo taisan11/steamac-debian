@@ -4,10 +4,12 @@ import Foundation
 import Security
 import UniformTypeIdentifiers
 
-/// Running inside "FX Steam Launcher.app" (build.sh / bundle.sh): the kernel, initramfs, layer
-/// disk, gvproxy, desync and Valve's RAUC CA are bundled in Contents/Resources; the SteamOS disk
-/// comes from Settings > Advanced "Disk image", else the default locations below. Never copied
-/// anywhere: the user picks an existing image or creates a new one (DiskCreator).
+/// Running inside "FX Steam Launcher.app" (build.sh / bundle.sh): host libraries and helper
+/// tools are bundled in Contents/Frameworks and Contents/Resources. Guest components (kernel
+/// Image, debian-rootfs.img and gvproxy) are downloaded on demand from GitHub Releases into
+/// Application Support by GuestAssets; a dev build tree or legacy bundle copy is still accepted.
+/// The disk comes from Settings > Advanced "Disk image", else the default locations below.
+/// Never copied anywhere: the user picks an existing image or creates a new one (DiskCreator).
 enum AppBundle {
     /// Contents/Resources when this executable lives in an .app bundle.
     static var resources: String? {
@@ -194,10 +196,21 @@ enum AppBundle {
     /// Bundle defaults for what the command line did not give.
     static func fill(_ o: inout Options, settings: LauncherSettings, overrides: inout [LauncherSettings.Key: String]) {
         guard let res = resources else { return }
-        if o.kernel.isEmpty { o.kernel = res + "/Image" }
-        if o.initrd == nil && !o.explicit.contains("--kernel") { o.initrd = res + "/initramfs.cpio.gz" }
-        if o.gvproxyPath == nil, FileManager.default.isExecutableFile(atPath: res + "/gvproxy") {
-            o.gvproxyPath = res + "/gvproxy"
+        if o.kernel.isEmpty {
+            if let image = GuestAssets.existingImagePath() {
+                o.kernel = image
+            } else {
+                // Downloaded from GitHub by Supervisor before the VM process resolves options.
+                o.kernel = GuestAssets.imagePath
+                o.needsGuestAssets = true
+            }
+        }
+        if o.gvproxyPath == nil {
+            if let gvproxy = GuestAssets.existingGvproxyPath() {
+                o.gvproxyPath = gvproxy
+            } else if FileManager.default.isExecutableFile(atPath: res + "/gvproxy") {
+                o.gvproxyPath = res + "/gvproxy"
+            }
         }
         // SIGUSR1 frame dumps: the app's working directory is / (not writable).
         if !o.explicit.contains("--frame-dump") {
@@ -210,7 +223,7 @@ enum AppBundle {
             o.needsDisk = true
             return
         }
-        o.disks = [DiskSpec(path: disk, readOnly: false), DiskSpec(path: res + "/steamac-layer.img", readOnly: true)]
+        o.disks = [DiskSpec(path: disk, readOnly: false)]
     }
 
     /// Finder / `open` launch: stdout and stderr are /dev/null, so the guest console and the

@@ -151,6 +151,9 @@ struct Options {
     var fullscreen = false
     /// No main disk configured or found (app bundle launch): the first-run sheet asks for one.
     var needsDisk = false
+    /// App bundle launch: the kernel Image is downloaded from GitHub into GuestAssets before the
+    /// VM process resolves options again (so validate() tolerates the not-yet-existing path here).
+    var needsGuestAssets = false
     /// --create-disk PATH (no VM): build a new steamac-debian disk (DiskCreator).
     var createDisk: String?
     /// --reimage-rootfs DISK (no VM): replace the rootfs partition with a new rootfs image, keeping home.
@@ -200,8 +203,8 @@ struct Options {
     vCPUs, RAM, SSH port, network, sound, virtual pad, refresh, window size, physical size (DPI),
     fullscreen, perf stats, SteamOS cursor size, Steam client, Vulkan driver, Mac time zone and 12/24-hour format
     (Settings > General: adds steamac.tz= and steamac.clock24= unless --cmdline sets them).
-    Inside FX Steam Launcher.app, --kernel/--initrd/--disk default to the bundled Image, initramfs and
-    layer plus the disk image chosen in Settings > Advanced.
+    Inside FX Steam Launcher.app, --kernel and --disk default to the guest components downloaded
+    from GitHub (GuestAssets) and the disk image chosen in Settings > Advanced.
 
       --kernel PATH        raw arm64 Image (KRUN_KERNEL_FORMAT_RAW)
       --initrd PATH        initramfs
@@ -301,7 +304,7 @@ struct Options {
       --reimage-rootfs DISK  replace DISK's rootfs partition with the rootfs image, keeping home
                            (the VM must be stopped).
       --rootfs IMAGE       rootfs partition image for --create-disk / --reimage-rootfs
-                           (default: bundled or dev-tree debian-rootfs.img)
+                           (default: bundled, dev-tree or GitHub-downloaded debian-rootfs.img)
       --home-gib N         size of the home partition (default 64; sparse)
       --grow-disk PATH     grow an existing disk's home capacity to --home-gib N (grow only).
                            SteamOS must be stopped; partition and filesystem grow on its next boot.
@@ -706,6 +709,7 @@ struct Options {
             throw OptionError("--ssh-port must be 0 or 1024..65535")
         }
         for path in [kernel] + (initrd.map { [$0] } ?? []) + disks.map(\.path) {
+            if needsGuestAssets && path == GuestAssets.imagePath { continue }
             guard FileManager.default.isReadableFile(atPath: path) else {
                 throw OptionError("not readable: \(path)")
             }

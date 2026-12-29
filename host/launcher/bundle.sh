@@ -11,15 +11,15 @@
 #   Contents/Frameworks/Sparkle.framework  in-app updates (SparkleUpdates), build.sh's copy of
 #                                       SwiftPM's; without the XPC services (sandboxed apps only)
 #                                       and headers
-#   Contents/Resources/                 gvproxy, Image, debian-rootfs.img (p1 rootfs image for
-#                                       "Create New Disk…"), Intel virgl_render_server (Neptune; loads a
-#                                       user-supplied Apple D3DMetal framework at runtime),
-#                                       generated licenses/ notices,
-#                                       Assets.car + AppIcon.icns (app icon, see below),
+#   Contents/Resources/                 Intel virgl_render_server (Neptune; loads a user-supplied
+#                                       Apple D3DMetal framework at runtime), generated licenses/
+#                                       notices, Assets.car + AppIcon.icns (app icon, see below),
 #                                       <lang>.lproj (string catalogs compiled by build.sh)
-# The SteamOS disk is not bundled (Settings > Advanced "Disk image" / "Create New Disk…"). Ad-hoc
-# signed with the hypervisor + disable-library-validation entitlements. Built in a temp dir,
-# then moved in place.
+# Guest components (Image, debian-rootfs.img, gvproxy) are NOT bundled: the app downloads them
+# from GitHub Releases into ~/Library/Application Support/es.fxgam.steamac/guest-assets on
+# demand (GuestAssets.swift), so the DMG stays small. The SteamOS disk is not bundled either
+# (Settings > Advanced "Disk image" / "Create New Disk…"). Ad-hoc signed with the hypervisor +
+# disable-library-validation entitlements. Built in a temp dir, then moved in place.
 set -euo pipefail
 
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -37,9 +37,7 @@ ADAPTER="$KRUN_PREFIX/lib/libd3dmetal-native.dylib"
 die() { echo "bundle.sh: $*" >&2; exit 1; }
 
 # Fail before notices/staging (and before touching an existing app).
-for f in Image debian-rootfs.img host/bin/gvproxy Frameworks/Sparkle.framework/Sparkle; do
-    [[ -f "$OUT/$f" ]] || die "missing $OUT/$f"
-done
+[[ -f "$OUT/Frameworks/Sparkle.framework/Sparkle" ]] || die "missing $OUT/Frameworks/Sparkle.framework/Sparkle"
 [[ -f "$WORKER" && -x "$WORKER" ]] || die "missing render worker: $WORKER (run host/virglrenderer/build.sh --neptune)"
 [[ -f "$ADAPTER" ]] || die "missing D3DMetal adapter: $ADAPTER (run host/virglrenderer/build-neptune-d3dmetal.sh)"
 
@@ -143,12 +141,8 @@ while read -r dep; do
     [[ -e "$FW/${dep#@rpath/}" ]] || { echo "bundle.sh: $dep not bundled" >&2; exit 1; }
 done < <(otool -L "$exe" | awk 'NR > 1 {print $1}')
 
-# Resources (APFS clones where possible).
-for f in Image debian-rootfs.img; do
-    cp -c "$OUT/$f" "$TMP/Contents/Resources/$f" 2>/dev/null || cp "$OUT/$f" "$TMP/Contents/Resources/$f"
-done
-cp "$OUT/host/bin/gvproxy" "$TMP/Contents/Resources/gvproxy"
-chmod 755 "$TMP/Contents/Resources/gvproxy"
+# Resources: guest components (Image, debian-rootfs.img, gvproxy) are downloaded from GitHub by
+# GuestAssets.swift, not bundled here.
 for lproj in "$HERE/.build/l10n"/*.lproj; do
     [[ -d $lproj ]] || { echo "bundle.sh: no compiled localizations in $HERE/.build/l10n (run build.sh)" >&2; exit 1; }
     cp -R "$lproj" "$TMP/Contents/Resources/"
@@ -213,7 +207,7 @@ PY
 
 # Sign inside-out: libraries, helper executables, Sparkle's helpers and framework, then the bundle
 # (executable + sealed resources). The worker has no extra entitlements.
-for f in "$FW"/*.dylib "$worker" "$TMP/Contents/Resources/gvproxy" \
+for f in "$FW"/*.dylib "$worker" \
          "$FW/Sparkle.framework/Versions/B/Autoupdate" "$FW/Sparkle.framework/Versions/B/Updater.app" "$FW/Sparkle.framework"; do
     codesign --force --sign - --timestamp=none "$f"
 done

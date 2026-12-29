@@ -261,8 +261,11 @@ rust_graph(root / 'host/shader-store/Cargo.toml', '', 'aarch64-apple-darwin', 's
 # module graph). Download each module to an isolated, persistent cache, never a guess.
 goenv = dict(os.environ, GOMODCACHE=str(cache), GOWORK='off')
 for binary in ('gvproxy',):
-    location = res + '/' + binary
-    lines = run('go', 'version', '-m', str(bindir / binary)).splitlines()
+    # gvproxy is no longer bundled in the app: the license inventory still covers the pinned
+    # binary the app downloads at runtime (work/out/host/bin/gvproxy from fetch-gvproxy.sh).
+    binary_path = root / 'work/out/host/bin' / binary
+    location = '~/Library/Application Support/es.fxgam.steamac/guest-assets/' + binary + ' (downloaded from GitHub)'
+    lines = run('go', 'version', '-m', str(binary_path)).splitlines()
     go_version = lines[0].split()[-1]
     if not re.fullmatch(r'go[0-9]+\.[0-9]+(?:\.[0-9]+)?', go_version):
         raise RuntimeError(f'{binary}: unknown embedded Go toolchain version: {go_version}')
@@ -307,8 +310,8 @@ for kind, version, location in (
         [(license, pinned_text('rust-' + version + '-' + license,
           'https://raw.githubusercontent.com/rust-lang/rust/' + version + '/' + license))
          for license in ('LICENSE-APACHE', 'LICENSE-MIT')])
-image = res + '/Image'
-layer = res + '/debian-rootfs.img'
+image = '~/Library/Application Support/es.fxgam.steamac/guest-assets/Image (downloaded from GitHub)'
+layer = '~/Library/Application Support/es.fxgam.steamac/guest-assets/debian-rootfs.img (downloaded from GitHub)'
 kernel_version = '7.2.9'
 archive('linux-kernel', kernel_version, 'GPL-2.0-only WITH Linux-syscall-note', image,
         'https://cdn.kernel.org/pub/linux/kernel/v7.x/linux-' + kernel_version + '.tar.xz',
