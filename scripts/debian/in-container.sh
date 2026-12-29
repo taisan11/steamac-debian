@@ -58,6 +58,9 @@ mkdir -p /etc/systemd/system/sysinit.target.wants
 ln -sf /lib/systemd/system/systemd-networkd.service /etc/systemd/system/sysinit.target.wants/systemd-networkd.service
 ln -sf /lib/systemd/system/systemd-networkd.socket /etc/systemd/system/sockets.target.wants/systemd-networkd.socket
 ln -sf /lib/systemd/system/systemd-networkd.service "$WANTS/systemd-networkd.service"
+# Out of memory: systemd-oomd ends the game in app.slice instead of letting the VM stand still.
+ln -sf /usr/lib/systemd/system/systemd-oomd.service "$WANTS/systemd-oomd.service" 2>/dev/null || \
+    ln -sf /lib/systemd/system/systemd-oomd.service "$WANTS/systemd-oomd.service"
 
 # --- Venus Mesa (built from source by scripts/debian/build-mesa.sh when present; else the
 #     upstream release layer's tree) + DXMT/Neptune/Fossilize payloads (upstream layer).
@@ -110,9 +113,10 @@ for f in audio-layout compact-disk mac-clock-format reclaim-memory stage-d3dmeta
 done
 install -m 0755 /work/cache/progress-agent/fx-progress-agent /usr/lib/steamac/fx-progress-agent
 install -m 0644 "$LAYER/lib/udev/rules.d/70-fx-clipboard.rules" "$LAYER/lib/udev/rules.d/70-fx-progress.rules" /usr/lib/udev/rules.d/
-for d in coredump.conf.d logind.conf.d sleep.conf.d system.conf.d user.conf.d; do
+for d in coredump.conf.d logind.conf.d oomd.conf.d sleep.conf.d system.conf.d user.conf.d; do
     [ -d "$LAYER/lib/systemd/$d" ] && cp -a "$LAYER/lib/systemd/$d" /usr/lib/systemd/
 done
+[ -d "$LAYER/lib/systemd/user/app.slice.d" ] && cp -a "$LAYER/lib/systemd/user/app.slice.d" /usr/lib/systemd/user/
 mkdir -p /usr/lib/systemd/system /usr/lib/systemd/user
 for f in fx-clock-sync.service fx-compact-disk.path fx-compact-disk.service fx-pad.service fx-pad@.service \
          fx-reclaim-memory.path fx-reclaim-memory.service; do
