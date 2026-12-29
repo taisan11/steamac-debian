@@ -219,7 +219,7 @@ jobs:
             work/out/debian.img.tar.gz
             work/out/debian.img.partuuids
             work/out/debian-rootfs.img
-          key: debian-disk-v3-${{ hashFiles('scripts/debian/config.env', 'scripts/debian/in-container.sh', 'scripts/debian/make-disk.py', 'guest/debian/overlay/usr/local/bin/steamac-steam', 'guest/progress-agent/Cargo.toml', 'guest/mesa/versions.env', 'host/dxmt/pin.env') }}
+          key: debian-disk-v4-${{ hashFiles('scripts/debian/**', 'guest/debian/overlay/**', 'guest/layer/**', 'guest/progress-agent/Cargo.toml', 'guest/progress-agent/src/**', 'guest/mesa/versions.env', 'host/dxmt/pin.env') }}
       - name: Install Rust (fx-progress-agent cross build)
         if: steps.diskcache.outputs.cache-hit != 'true'
         run: |
