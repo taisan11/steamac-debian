@@ -28,7 +28,9 @@ permissions:
 
 jobs:
   host:
-    runs-on: xcode-27
+    # macOS 26 arm64 image (Xcode 26.6) builds the macOS 27-targeted app: xcode-27 (macOS 27
+    # preview image) is scarce and often unavailable.
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/cache@v4
@@ -39,8 +41,8 @@ jobs:
             work/build
             work/out/host
             host/launcher/.build
-          key: host-macos27-${{ hashFiles('host/launcher/build.sh', 'host/libkrun/build.sh', 'host/kosmickrisp/build.sh', 'host/virglrenderer/build.sh', 'build.sh', 'scripts/config.env') }}
-          restore-keys: host-macos27-
+          key: host-macos-latest-${{ hashFiles('host/launcher/build.sh', 'host/libkrun/build.sh', 'host/kosmickrisp/build.sh', 'host/virglrenderer/build.sh', 'build.sh', 'scripts/config.env') }}
+          restore-keys: host-macos-latest-
       # Guest components (Image, debian-rootfs.img, gvproxy) are downloaded from GitHub Releases
       # by the app at runtime (GuestAssets.swift), not embedded in the app bundle / DMG.
       - name: Prepare license inputs for bundle.sh
@@ -67,7 +69,7 @@ jobs:
             work/build
             work/out/host
             host/launcher/.build
-          key: host-macos27-${{ github.run_id }}-${{ github.run_attempt }}
+          key: host-macos-latest-${{ github.run_id }}-${{ github.run_attempt }}
       - uses: actions/upload-artifact@v4
         with:
           name: host-app

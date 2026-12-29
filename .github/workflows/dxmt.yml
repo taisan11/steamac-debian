@@ -18,7 +18,7 @@ on:
 
 jobs:
   wmtr-tests:
-    runs-on: macos-15
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/cache@v4
@@ -27,8 +27,8 @@ jobs:
             work/cache
             work/build
             work/out/host/llvm15
-          key: wmtr-macos15-${{ hashFiles('host/dxmt/pin.env', 'host/dxmt/patches/*', 'wmtr/**') }}
-          restore-keys: wmtr-macos15-
+          key: wmtr-macos-latest-${{ hashFiles('host/dxmt/pin.env', 'host/dxmt/patches/*', 'wmtr/**') }}
+          restore-keys: wmtr-macos-latest-
       - name: wmtr host executor tests
         # winemetal/airconv headers, LLVM 15 and the native DXMT libs must be built first
         run: ./host/dxmt/build.sh fetch llvm native host
