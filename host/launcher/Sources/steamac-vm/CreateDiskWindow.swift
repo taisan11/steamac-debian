@@ -235,6 +235,8 @@ final class CreateDiskWindowController: NSObject, NSWindowDelegate {
         let c = CreateDiskWindowController(settings: settings, firstRun: true)
         c.modal = true
         c.window.center()
+        c.window.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
         let code = NSApp.runModal(for: c.window)
         c.window.orderOut(nil)
         return firstRunOutcome(code: code, written: c.model.result?.path, chosen: c.chosenPath)

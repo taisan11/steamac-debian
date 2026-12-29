@@ -21,7 +21,7 @@ enum GuestAssetsUI {
         let previousPolicy = app.activationPolicy()
         _ = app.setActivationPolicy(.regular)
         if app.mainMenu == nil { MainMenu.installMinimal() }
-        app.activate()
+        NSApp.activate(ignoringOtherApps: true)
         defer { _ = app.setActivationPolicy(previousPolicy) }
         while true {
             let controller = GuestAssetsProgressController(assets: assets)
@@ -100,6 +100,7 @@ final class GuestAssetsProgressController: NSObject {
     func run() -> Outcome {
         window.center()
         window.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
         let assets = self.assets
         let job = self.job
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in

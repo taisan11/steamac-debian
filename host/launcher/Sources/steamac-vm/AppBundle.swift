@@ -277,7 +277,10 @@ enum FirstRun {
         log("first run: no usable disk image (\(settings.diskImage.isEmpty ? "none found" : settings.diskImage)); asking the user")
         app.setActivationPolicy(.regular)
         MainMenu.installMinimal()
-        app.activate()
+        // The VM process is spawned by the LSUIElement supervisor, not launched by LaunchServices:
+        // plain activate() can leave the first-run window behind the active app until the user
+        // clicks the Dock icon again.
+        NSApp.activate(ignoringOtherApps: true)
         guard let (path, start) = CreateDiskWindowController.runFirstRun(settings: settings) else {
             log("first run: no disk chosen; quitting")
             exit(0)
