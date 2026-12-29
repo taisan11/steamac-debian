@@ -76,13 +76,21 @@ jobs:
             work/out/dist/*.dmg
           if-no-files-found: error
       # release.yml calls this workflow with release_tag after it has created the release, so
-      # every release gets the ad-hoc DMG. A manual run can also pass an existing tag.
+      # every release gets the ad-hoc DMG. Push/manual runs without an input attach the DMG to
+      # the latest existing release (so the newest host build is always downloadable).
       - name: Upload DMG to GitHub Release
-        if: inputs.release_tag != ''
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           tag="${{ inputs.release_tag }}"
+          if [ -z "$tag" ]; then
+            tag=$(gh release list --repo "${{ github.repository }}" --limit 1 --json tagName -q '.[0].tagName')
+          fi
+          if [ -z "$tag" ]; then
+            echo "no GitHub release found; DMG stays an artifact only"
+            exit 0
+          fi
+          echo "uploading DMG to release $tag"
           gh release view "$tag" --repo "${{ github.repository }}" >/dev/null
           gh release upload "$tag" work/out/dist/*.dmg --repo "${{ github.repository }}" --clobber
           # Keep the release checksum list in sync (guest assets + DMG).
