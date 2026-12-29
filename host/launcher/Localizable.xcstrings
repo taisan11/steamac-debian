@@ -16112,6 +16112,248 @@
           }
         }
       }
+    },
+    "Update rootfs…": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "rootfs を更新…"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Обновить rootfs…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更新 rootfs…"
+          }
+        }
+      }
+    },
+    "Update SteamOS root filesystem": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SteamOS ルートファイルシステムを更新"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Обновить корневую файловую систему SteamOS"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更新 SteamOS 根文件系统"
+          }
+        }
+      }
+    },
+    "Downloads the latest root filesystem image from GitHub and replaces the root filesystem partition, keeping your home partition (Steam library and saves).": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GitHub から最新のルートファイルシステムイメージをダウンロードし、ホームパーティション（Steam ライブラリとセーブデータ）を保持したままルートファイルシステムパーティションを置き換えます。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Загружает с GitHub последний образ корневой файловой системы и заменяет раздел корневой файловой системы, сохраняя раздел home (библиотеку Steam и сохранения)."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "从 GitHub 下载最新的根文件系统镜像并替换根文件系统分区，保留 home 分区（Steam 库和存档）。"
+          }
+        }
+      }
+    },
+    "SteamOS will shut down normally, the image will be updated while it is stopped, then restart.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SteamOS を正常にシャットダウンし、停止中にイメージを更新してから再起動します。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SteamOS штатно завершит работу, образ будет обновлён после её остановки, затем произойдёт перезапуск."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SteamOS 将正常关机，停止期间更新镜像，然后重新启动。"
+          }
+        }
+      }
+    },
+    "SteamOS must be stopped. The update is written while it is stopped.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SteamOS は停止している必要があります。更新は停止中に書き込まれます。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SteamOS должна быть остановлена. Обновление записывается, пока она остановлена."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SteamOS 必须处于停止状态。更新会在停止时写入。"
+          }
+        }
+      }
+    },
+    "Update and Restart": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更新して再起動"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Обновить и перезапустить"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更新并重启"
+          }
+        }
+      }
+    },
+    "Update rootfs": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "rootfs を更新"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Обновить rootfs"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更新 rootfs"
+          }
+        }
+      }
+    },
+    "SteamOS root filesystem updated": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SteamOS ルートファイルシステムを更新しました"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Корневая файловая система SteamOS обновлена"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SteamOS 根文件系统已更新"
+          }
+        }
+      }
+    },
+    "Start SteamOS to boot the updated root filesystem. The home partition was kept.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SteamOS を起動すると更新されたルートファイルシステムでブートします。ホームパーティションは保持されました。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Запустите SteamOS, чтобы загрузиться с обновлённой корневой файловой системы. Раздел home сохранён."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "启动 SteamOS 即可从更新后的根文件系统引导。home 分区已保留。"
+          }
+        }
+      }
+    },
+    "SteamOS root filesystem could not be updated": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SteamOS ルートファイルシステムを更新できませんでした"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось обновить корневую файловую систему SteamOS"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法更新 SteamOS 根文件系统"
+          }
+        }
+      }
+    },
+    "The disk selected for the root filesystem update is no longer the next boot's writable disk.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "root ファイルシステム更新用に選択されたディスクは、次回起動時の書き込み可能ディスクではなくなりました。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Диск, выбранный для обновления корневой файловой системы, больше не является записываемым диском следующей загрузки."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "用于更新根文件系统的磁盘已不再是下次启动的可写磁盘。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

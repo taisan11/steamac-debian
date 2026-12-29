@@ -16,8 +16,7 @@ final class OverlayView: NSView {
     private let fill = CALayer()
     private var state = ProgressState()
     private(set) var shown = false
-    private var fading = false
-    /// Called with the new `shown` value when the overlay starts showing / starts fading out.
+    /// Called with the new `shown` value when the overlay starts showing / starts hiding.
     var onVisibilityChange: ((Bool) -> Void)?
     /// Progress bar track, in view coordinates (self-test pixel checks).
     var barFrame: CGRect { track.frame }
@@ -87,48 +86,25 @@ final class OverlayView: NSView {
 
     // MARK: visibility
 
-    /// Show the overlay (a short alpha fade when `animated`).
+    /// Show the overlay immediately (no background fade animation).
     func show(animated: Bool = true) {
-        guard !shown || fading else { return }
+        guard !shown else { return }
         shown = true
         onVisibilityChange?(true)
-        fading = false
         isHidden = false
+        alphaValue = 1
         layoutSubtreeIfNeeded()
         apply(state)
-        if animated && alphaValue < 1 {
-            NSAnimationContext.runAnimationGroup { ctx in
-                ctx.duration = 0.25
-                animator().alphaValue = 1
-            }
-        } else {
-            alphaValue = 1
-        }
     }
 
-    /// Fade out, then hide. `launch` is kept for the caller's "Steam is ready" exit.
+    /// Hide immediately (no fade); `launch` and `completion` keep the caller API.
     func hide(animated: Bool = true, launch: Bool = false, completion: (() -> Void)? = nil) {
-        guard shown, !fading else { completion?(); return }
-        let finish = { [weak self] in
-            guard let self else { return }
-            self.fading = false
-            guard !self.shown else { return }
-            self.alphaValue = 0
-            self.isHidden = true
-            completion?()
-        }
+        guard shown else { completion?(); return }
         shown = false
         onVisibilityChange?(false)
-        if animated {
-            fading = true
-            NSAnimationContext.runAnimationGroup({ ctx in
-                ctx.duration = 0.25
-                animator().alphaValue = 0
-            }, completionHandler: finish)
-        } else {
-            alphaValue = 0
-            finish()
-        }
+        alphaValue = 0
+        isHidden = true
+        completion?()
     }
 
     /// True when hidden and idle.

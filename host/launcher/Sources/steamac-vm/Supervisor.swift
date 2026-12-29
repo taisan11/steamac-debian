@@ -178,6 +178,14 @@ enum Supervisor {
                 cleanup()
                 exit(1)
             }
+            do {
+                try DiskRootfs.applyPending(runDir: dir, disks: o.disks)
+            } catch {
+                log("update-rootfs: \(error)")
+                MainActor.assumeIsolated { AppBundle.alertIfLaunchedFromFinder("SteamOS root filesystem could not be updated", error.localizedDescription) }
+                cleanup()
+                exit(1)
+            }
             // A Shrink Disk on one of the disks: continue it from the journal on the disk (queued
             // by Settings, or left by a launcher that went away). An unfinished filesystem
             // phase gets one offline pass before the supervisor decides whether it can boot.

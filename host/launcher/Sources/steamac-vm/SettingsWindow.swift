@@ -1459,13 +1459,14 @@ private struct AdvancedTab: View {
                     HStack {
                         Spacer()
                         Button("Create New Disk…") { CreateDiskWindowController.show(settings: settings) }
-                        Button("Grow Disk…") { growDisk() }.disabled(nextDisk == nil)
-                        Button("Shrink Disk…") { shrinkDisk() }.disabled(nextDisk == nil)
+                        Button("Update rootfs…") { updateRootfs() }.disabled(nextDisk == nil)
                         Button("Use Existing Disk…") { chooseDisk() }
                         Button("Use Default") { settings.diskImage = "" }.disabled(settings.diskImage.isEmpty)
                     }
                     HStack {
                         Spacer()
+                        Button("Grow Disk…") { growDisk() }.disabled(nextDisk == nil)
+                        Button("Shrink Disk…") { shrinkDisk() }.disabled(nextDisk == nil)
                         Button("Reclaim Disk Space…") { reclaimDiskSpace() }
                             .disabled(context.compactDisk == nil || context.diskPath == nil || context.diskPath != nextDisk)
                     }
@@ -1584,6 +1585,42 @@ private struct AdvancedTab: View {
             Button("Reset", role: .destructive) { settings.resetAll() }
         } message: {
             Text("Per-game mouse settings and the chosen disk image are forgotten too.")
+        }
+    }
+
+    private func updateRootfs() {
+        guard let path = nextDisk else { return }
+        let running = context.diskPath == path && context.restart != nil
+        let alert = NSAlert()
+        alert.messageText = String(localized: "Update SteamOS root filesystem")
+        alert.informativeText = String(localized: "Downloads the latest root filesystem image from GitHub and replaces the root filesystem partition, keeping your home partition (Steam library and saves).")
+            + " " + (running
+                ? String(localized: "SteamOS will shut down normally, the image will be updated while it is stopped, then restart.")
+                : String(localized: "SteamOS must be stopped. The update is written while it is stopped."))
+        alert.addButton(withTitle: running ? String(localized: "Update and Restart") : String(localized: "Update rootfs"))
+        alert.addButton(withTitle: String(localized: "Cancel"))
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        // Always fetch the latest rootfs: drop a cached copy from an earlier install/create.
+        GuestAssets.discardRootfsIfCached(GuestAssets.rootfsPath)
+        guard GuestAssetsUI.download([.rootfs]) else { return }
+        let rootfs = GuestAssets.rootfsPath
+        do {
+            if running, let runDir = Supervisor.runDir {
+                try DiskRootfs.queue(path: path, rootfsImage: rootfs, runDir: runDir)
+                context.restart?()
+            } else {
+                try DiskCreator.reimageRootfs(disk: path, rootfsImage: rootfs)
+                GuestAssets.discardRootfsIfCached(rootfs)
+                let done = NSAlert()
+                done.messageText = String(localized: "SteamOS root filesystem updated")
+                done.informativeText = String(localized: "Start SteamOS to boot the updated root filesystem. The home partition was kept.")
+                done.runModal()
+            }
+        } catch {
+            let fail = NSAlert()
+            fail.messageText = String(localized: "SteamOS root filesystem could not be updated")
+            fail.informativeText = error.localizedDescription
+            fail.runModal()
         }
     }
 

@@ -6,7 +6,6 @@ import Foundation
 enum GuestAssetsUI {
     /// Ensure the components the app needs for this launch, showing progress and allowing retry.
     /// Called from the supervisor before it spawns the VM process. Returns false if cancelled.
-    @MainActor
     static func downloadNeeded() -> Bool {
         let needed = GuestAssets.neededForLaunch()
         guard !needed.isEmpty else { return true }
@@ -14,7 +13,6 @@ enum GuestAssetsUI {
         return download(needed)
     }
 
-    @MainActor
     static func download(_ assets: [GuestAssets.Asset]) -> Bool {
         guard !assets.isEmpty else { return true }
         let app = NSApplication.shared
