@@ -321,6 +321,16 @@ jobs:
 
   host:
     needs: release
-    uses: ./.github/workflows/host.yml
-    with:
-      release_tag: ${{ needs.release.outputs.tag }}
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - name: Trigger host app build for the new release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.release.outputs.tag }}
+        run: |
+          [ -n "$TAG" ] || TAG=$(gh release list --repo "${{ github.repository }}" --limit 1 --json tagName -q '.[0].tagName')
+          echo "dispatching host.yml for release $TAG"
+          gh workflow run host.yml --repo "${{ github.repository }}" --ref main -f "release_tag=$TAG"
