@@ -16,8 +16,9 @@ export MESA_GL_VERSION_OVERRIDE=4.6 MESA_GLSL_VERSION_OVERRIDE=460
 export WLR_NO_HARDWARE_CURSORS=1
 export XCURSOR_THEME=Adwaita
 export XCURSOR_SIZE=24
-# Host contract services (fx.progress boot/session reporting, fx.clipboard).
+# Host contract services (fx.progress boot/session reporting, fx.clipboard) and idle shader pre-compilation.
 i=0
 while [ ! -S "$XDG_RUNTIME_DIR/bus" ] && [ "$i" -lt 50 ]; do i=$((i + 1)); sleep 0.1; done
 systemctl --user start fx-progress-agent.service fx-clipboard-agent.service 2>/dev/null || true
+systemctl --user start steamac-shader-precache.service 2>/dev/null || true
 exec dbus-run-session -- sway --config /etc/sway/config

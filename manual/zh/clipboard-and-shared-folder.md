@@ -26,7 +26,7 @@ Klipper 恢复的历史）不发往 Mac；共享内容改为在 Mac 侧提供。
 ## 共享文件夹
 
 **设置 → 高级 → 共享文件夹**（下次启动生效）把一个 Mac 文件夹作为标签为 `macshare` 的 virtio-fs 设备提供给
-SteamOS，每次启动时挂载到 **SteamOS 中的挂载点**（默认 `/home/steamos/MacShare`）。文件就地读写，不复制：
+SteamOS，每次启动时挂载到 **SteamOS 中的挂载点**（默认 `/home/steam/MacShare`）。文件就地读写，不复制：
 存放在 Mac 上的游戏以 Mac 磁盘的速度加载，SteamOS 写入的内容立即出现在 Mac 上。默认关闭（未选择文件夹）。
 命令行：`--share DIR`、`--share-mount PATH`，`--no-share` 仅本次启动。
 
@@ -61,7 +61,7 @@ Linux 库；请为 SteamOS 使用单独的文件夹。
 
 启动器通过 `krun_fs_device_new` 添加设备（`KRUN_PERMISSION_SEMANTICS_LINUX_SIMPLIFIED`：客户机在每个文件上看到自己的
 uid/gid，因此 `steamos` 用户无需所有权映射即可读写；无 DAX 窗口），并在内核命令行传入
-`steamac.share=PATH`。initramfs（“shared folder” 一节）检查路径——`/home/steamos/` 的子目录，
+`steamac.share=PATH`。initramfs（“shared folder” 一节）检查路径——`/home/steam/` 的子目录，
 无空组件、`.` 或 `..`，仅 `[A-Za-z0-9/_.-]`——并写入运行时挂载单元
 （`/run/systemd/system/<path>.mount`，`What=macshare`、`Type=virtiofs`、`TimeoutSec=15`），由
 `multi-user.target` wanted。它依赖并等待 `steamos-create-homedir.service`，在用户会话之前挂载：

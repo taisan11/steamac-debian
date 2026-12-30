@@ -6,11 +6,6 @@ import PackageDescription
 let package = Package(
     name: "steamac-vm",
     platforms: [.macOS("27.0")],
-    dependencies: [
-        // In-app updates of release builds (SparkleUpdates.swift). Sparkle.framework (dynamic binary
-        // target): build.sh copies it next to the dev launcher, bundle.sh embeds it, dist.sh signs it.
-        .package(url: "https://github.com/sparkle-project/Sparkle.git", exact: "2.10.1"),
-    ],
     targets: [
         .systemLibrary(name: "CKrun", path: "Sources/CKrun"),
         // zstd decoder (sources fetched by fetch-zstd.sh into Sources/CZstd/zstd, included by czstd.c).
@@ -35,7 +30,7 @@ let package = Package(
         ),
         .executableTarget(
             name: "steamac-vm",
-            dependencies: ["CKrun", "CZstd", "CEnet", "CNanors", .product(name: "Sparkle", package: "Sparkle")],
+            dependencies: ["CKrun", "CZstd", "CEnet", "CNanors"],
             path: "Sources/steamac-vm",
             linkerSettings: [
                 .linkedFramework("AppKit"),

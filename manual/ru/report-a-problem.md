@@ -32,7 +32,7 @@
   `vrwebhelper`, `vrstream`, `streaming_log`, до 256 КиБ каждый, IP-адреса скрыты), необязательный
   лог FEX и последние 512 КиБ `game.log.txt` American Truck
   Simulator. Для сбоя эмулятора ATS задайте параметры запуска в Steam
-  `FEX_SILENTLOG=0 FEX_OUTPUTLOG=/home/steamos/fex-amtrucks.log %command%`, повторите сбой
+  `FEX_SILENTLOG=0 FEX_OUTPUTLOG=/home/steam/fex-amtrucks.log %command%`, повторите сбой
   и отправьте отчёт: в него войдут последние 512 КиБ лога. Затем уберите параметры запуска.
   Логи Proton больше 1 МиБ собираются после очистки: первый 1 МиБ начала работы и последний 1 МиБ,
   без середины, чтобы заголовок среды выполнения и первое исключение не терялись среди потока сообщений

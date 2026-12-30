@@ -108,7 +108,7 @@ fi
 LAYER="$REPO/guest/layer/usr"
 mkdir -p /usr/lib/steamac /usr/lib/udev/rules.d
 for f in audio-layout compact-disk mac-clock-format reclaim-memory stage-d3dmetal-tool.py steam_vdf.py \
-         steam-compat-default steam-dxmt-tool steam-gfx-env steam-gfx-path steam-idle-screensaver \
+         steam-client steam-compat-default steam-dxmt-tool steam-gfx-env steam-gfx-path steam-idle-screensaver \
          steam-native-resolution steam-profiles-wait steam-shader-defaults steam-shader-precache \
          steam-share-library steam-title-defaults; do
     install -m 0755 "$LAYER/lib/steamac/$f" /usr/lib/steamac/$f
@@ -118,7 +118,13 @@ install -m 0644 "$LAYER/lib/udev/rules.d/70-fx-clipboard.rules" "$LAYER/lib/udev
 for d in coredump.conf.d logind.conf.d oomd.conf.d sleep.conf.d system.conf.d user.conf.d; do
     [ -d "$LAYER/lib/systemd/$d" ] && cp -a "$LAYER/lib/systemd/$d" /usr/lib/systemd/
 done
-[ -d "$LAYER/lib/systemd/user/app.slice.d" ] && cp -a "$LAYER/lib/systemd/user/app.slice.d" /usr/lib/systemd/user/
+for d in systemd-suspend.service.d systemd-hybrid-sleep.service.d systemd-suspend-then-hibernate.service.d; do
+    [ -d "$LAYER/lib/systemd/system/$d" ] && cp -a "$LAYER/lib/systemd/system/$d" /usr/lib/systemd/system/
+done
+mkdir -p /usr/lib/systemd/user
+for d in app.slice.d app-steam-.scope.d steam.service.d wireplumber.service.d; do
+    [ -d "$LAYER/lib/systemd/user/$d" ] && cp -a "$LAYER/lib/systemd/user/$d" /usr/lib/systemd/user/
+done
 mkdir -p /usr/lib/systemd/system /usr/lib/systemd/user
 for f in fx-clock-sync.service fx-compact-disk.path fx-compact-disk.service fx-pad.service fx-pad@.service \
          fx-reclaim-memory.path fx-reclaim-memory.service; do
@@ -130,6 +136,7 @@ for f in fx-clipboard-agent.service fx-progress-agent.service steamac-replay-mem
 done
 ln -sf /usr/lib/systemd/system/fx-compact-disk.path /etc/systemd/system/multi-user.target.wants/fx-compact-disk.path
 ln -sf /usr/lib/systemd/system/fx-reclaim-memory.path /etc/systemd/system/multi-user.target.wants/fx-reclaim-memory.path
+ln -sf ../steamac-share.service /etc/systemd/system/multi-user.target.wants/steamac-share.service
 
 # --- clean up
 rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/*.deb

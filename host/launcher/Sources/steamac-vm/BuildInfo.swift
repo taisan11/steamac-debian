@@ -13,6 +13,11 @@ enum BuildInfo {
         case development
     }
 
+    /// CFBundleShortVersionString of the running binary (or bundle).
+    static var version: String {
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
+    }
+
     static var releaseName: String {
         let info = Bundle.main.infoDictionary ?? [:]
         let version = info["CFBundleShortVersionString"] as? String ?? "0"

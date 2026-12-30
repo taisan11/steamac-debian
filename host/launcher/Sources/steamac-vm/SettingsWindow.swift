@@ -557,16 +557,6 @@ private struct GeneralTab: View {
                 Text("When FX Steam Launcher is in the background")
             }
             Section {
-                Toggle(isOn: $settings.checkForUpdates) {
-                    Label2(title: "Check for updates at startup",
-                           detail: (UpdateChecker.shared.inAppFeedHost.map {
-                                       String(localized: "Asks \($0) for the newest version, at most every 6 hours; only the app version is sent. Updates download and install in the app.")
-                                   } ?? String(localized: "Asks GitHub (api.github.com) for the newest release, at most every 6 hours; only the app version is sent."))
-                               + " " + (BuildInfo.buildKind == .development
-                                   ? String(localized: "This development build never checks at startup; FX Steam Launcher > Check for Updates… does.")
-                                   : String(localized: "FX Steam Launcher > Check for Updates… checks at any time.")),
-                           now: true)
-                }
                 Toggle(isOn: $settings.perfStats) {
                     Label2(title: "Log frame-pacing statistics",
                            detail: String(localized: "Every 5 s: guest flush and on-screen frame intervals, latency, dropped frames."),
@@ -1491,7 +1481,7 @@ private struct AdvancedTab: View {
                     .disabled(settings.sharedFolder.isEmpty)
                     HStack {
                         Label2(title: "Mount point in SteamOS",
-                               detail: String(localized: "A new subdirectory of /home/steamos/ (letters, digits, / _ . -). Saved when you press Return or leave the field."),
+                               detail: String(localized: "A new subdirectory of /home/steam/ (letters, digits, / _ . -). Saved when you press Return or leave the field."),
                                now: false, key: .sharedMount)
                         Spacer()
                         VStack(alignment: .trailing, spacing: 2) {

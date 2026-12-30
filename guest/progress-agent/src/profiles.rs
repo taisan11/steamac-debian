@@ -121,7 +121,7 @@ fn status(sha: &str, applied: &str, active: bool) -> &'static str {
 fn apply(encoded: &str) -> io::Result<String> {
     let bytes = codec::unbase64(encoded).ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "invalid base64"))?;
     validate(&bytes)?;
-    let home = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("/home/steamos"));
+    let home = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("/home/steam"));
     persist(&bytes, &home, &runtime())?;
     let sha = codec::sha256_hex(&bytes);
     let active = Command::new("systemctl").args(["--user", "is-active", "--quiet", "steam.service"])

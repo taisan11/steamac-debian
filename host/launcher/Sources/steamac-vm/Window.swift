@@ -1218,6 +1218,7 @@ extension WindowController {
     func pointerExited() {
         if !captured {
             setHostCursorHidden(false)
+            guestCursor = nil   // re-anchor the guest pointer when the Mac pointer comes back
             reportCursorPresentation(covered: guestCursorCovered(at: window.mouseLocationOutsideOfEventStream), hidden: false)
         }
     }
@@ -1426,7 +1427,7 @@ extension WindowController {
 }
 
 enum MainMenu {
-    static func install(target: AnyObject, settings: Selector, report: Selector, checkForUpdates: Selector, restart: Selector,
+    static func install(target: AnyObject, settings: Selector, report: Selector, restart: Selector,
                         suspend: Selector, shutdown: Selector, forceQuit: Selector, fullscreen: Selector, grab: Selector,
                         overlay: Selector, metalHUD: Selector) {
         let main = NSMenu()
@@ -1434,9 +1435,6 @@ enum MainMenu {
         main.addItem(appItem)
         let appMenu = NSMenu()
         appItem.submenu = appMenu
-        // Titled by the target's validateMenuItem ("Update Available: X.Y…" once one was found).
-        appMenu.addItem(item("Check for Updates…", checkForUpdates, target))
-        appMenu.addItem(.separator())
         appMenu.addItem(item("Settings…", settings, target, key: ","))
         appMenu.addItem(item("Report a Problem…", report, target))
         appMenu.addItem(.separator())

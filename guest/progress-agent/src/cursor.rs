@@ -342,12 +342,20 @@ fn connect(display: &str) -> Result<Conn, Fail> {
         _ => Fail::Retry,
     })?;
     let root = conn.setup().roots.get(screen).ok_or(Fail::NotOurs)?.root;
+    // gamescope marks its Xwayland with GAMESCOPE_XWAYLAND_SERVER_ID; sway's Xwayland is
+    // identified by its EWMH supporting-wm window instead (both are ours).
     let server_id = conn.intern_atom(false, b"GAMESCOPE_XWAYLAND_SERVER_ID")
         .map_err(|_| Fail::Retry)?.reply().map_err(|_| Fail::Retry)?.atom;
     let prop = conn.get_property(false, root, server_id, AtomEnum::CARDINAL, 0, 1)
         .map_err(|_| Fail::Retry)?.reply().map_err(|_| Fail::Retry)?;
     if prop.value.is_empty() {
-        return Err(Fail::NotOurs);
+        let wm_check = conn.intern_atom(false, b"_NET_SUPPORTING_WM_CHECK")
+            .map_err(|_| Fail::Retry)?.reply().map_err(|_| Fail::Retry)?.atom;
+        let check = conn.get_property(false, root, wm_check, AtomEnum::WINDOW, 0, 1)
+            .map_err(|_| Fail::Retry)?.reply().map_err(|_| Fail::Retry)?;
+        if check.value.is_empty() {
+            return Err(Fail::NotOurs);
+        }
     }
     let active_atom = conn.intern_atom(false, b"_NET_ACTIVE_WINDOW")
         .map_err(|_| Fail::Retry)?.reply().map_err(|_| Fail::Retry)?.atom;

@@ -3,7 +3,7 @@
 Description=FX Steam Launcher compact-disk request
 
 [Path]
-PathExists=/home/steamos/.local/share/steamac/compact-request
+PathExists=/home/steam/.local/share/steamac/compact-request
 Unit=fx-compact-disk.service
 
 [Install]

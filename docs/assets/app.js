@@ -15,20 +15,6 @@
   document.querySelectorAll("[data-set-lang]").forEach((b) =>
     b.addEventListener("click", () => setLang(b.dataset.setLang)));
 
-  // ---------- Latest release from the same-origin Sparkle feed ----------
-  fetch("appcast.xml")
-    .then((r) => (r.ok ? r.text() : ""))
-    .then((xml) => {
-      if (!xml) return;
-      const release = new DOMParser().parseFromString(xml, "application/xml").querySelector("channel > item");
-      const asset = release?.querySelector(":scope > enclosure")?.getAttribute("url");
-      if (!asset) return;
-      const version = release.querySelector("title")?.textContent;
-      document.querySelectorAll("[data-dl]").forEach((a) => { a.href = asset; });
-      document.querySelectorAll("[data-ver]").forEach((s) => { s.textContent = version || ""; });
-    })
-    .catch(() => {});
-
   // ---------- Nav: hairline once the page scrolls ----------
   const nav = document.querySelector(".nav");
   const onScroll = () => nav.classList.toggle("scrolled", window.scrollY > 8);

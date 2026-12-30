@@ -209,7 +209,10 @@ fn read_state(c: &mut Conn, desktop: bool) -> Option<(u32, Option<(u16, u16)>)> 
     Some((app, size.filter(|&(w, h)| w > 0 && h > 0)))
 }
 
-/// Focus from sway's IPC tree: (app id (769 = Steam UI, 0 = unknown), window size).
+/// Focus from sway's IPC tree: (app id (769 = Steam UI, 0 = unknown), surface size).
+/// sway does not fit/scaled surfaces into the output the way gamescope does: its cursor moves over
+/// the whole output and the launcher maps the host pointer onto display pixels, so report no
+/// surface size (None = display).
 fn sway_focus() -> Option<(u32, Option<(u16, u16)>)> {
     let sock = std::env::var("SWAYSOCK").ok().filter(|s| !s.is_empty()).or_else(|| {
         let dir = std::env::var("XDG_RUNTIME_DIR").ok()?;
@@ -226,11 +229,7 @@ fn sway_focus() -> Option<(u32, Option<(u16, u16)>)> {
     let tree: serde_json::Value = serde_json::from_slice(&out.stdout).ok()?;
     let node = find_focused(&tree)?;
     let pid = node.get("pid")?.as_u64()? as u32;
-    let rect = node.get("rect")?;
-    let w = rect.get("width")?.as_u64()?;
-    let h = rect.get("height")?.as_u64()?;
-    let size = (w > 0 && h > 0 && w <= u16::MAX as u64 && h <= u16::MAX as u64).then_some((w as u16, h as u16));
-    Some((appid_for_pid(pid), size))
+    Some((appid_for_pid(pid), None))
 }
 
 fn find_focused(v: &serde_json::Value) -> Option<&serde_json::Value> {

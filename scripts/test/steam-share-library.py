@@ -92,8 +92,8 @@ class ShareLibraryTests(unittest.TestCase):
     def test_unmounted_or_disabled_share_never_changes_files(self):
         cmdline = Path(self.tmp.name) / "cmdline"
         env = {"STEAMAC_CMDLINE": str(cmdline), "STEAMAC_STEAM_ROOT": str(self.root)}
-        for args in ['steamac.share=/home/steamos/MacShare steamac.share_library=1',
-                     'steamac.share=/home/steamos/MacShare steamac.share_library=0',
+        for args in ['steamac.share=/home/steam/MacShare steamac.share_library=1',
+                     'steamac.share=/home/steam/MacShare steamac.share_library=0',
                      'steamac.share_library=1']:
             cmdline.write_text(args)
             with patch.dict(os.environ, env), patch.object(share.subprocess, "run", return_value=subprocess.CompletedProcess([], 1)) as findmnt:
@@ -101,7 +101,7 @@ class ShareLibraryTests(unittest.TestCase):
             self.assertFalse(self.root.exists())
             self.assertEqual(list(self.mount.iterdir()), [])
             if 'share_library=1' in args and 'steamac.share=' in args:
-                self.assertEqual(findmnt.call_args.args[0], ['findmnt', '--mountpoint', '/home/steamos/MacShare', '--types', 'virtiofs', '--noheadings'])
+                self.assertEqual(findmnt.call_args.args[0], ['findmnt', '--mountpoint', '/home/steam/MacShare', '--types', 'virtiofs', '--noheadings'])
             else:
                 findmnt.assert_not_called()
 
@@ -110,10 +110,10 @@ class ShareLibraryTests(unittest.TestCase):
         with patch.dict(os.environ, {"STEAMAC_CMDLINE": str(cmdline), "STEAMAC_STEAM_ROOT": str(self.root)}), \
                 patch.object(share.subprocess, "run", return_value=subprocess.CompletedProcess([], 0)), \
                 patch.object(share, "register_library") as register:
-            cmdline.write_text('steamac.share=/home/steamos/MacShare steamac.share_library=1')
+            cmdline.write_text('steamac.share=/home/steam/MacShare steamac.share_library=1')
             share.main()
-            register.assert_called_once_with(self.root, Path('/home/steamos/MacShare'))
-            for bad in ['/home/steamos/', '/home/steamos/a/../b', '/home/steamos//a', '/tmp/share', '/home/steamos/a/']:
+            register.assert_called_once_with(self.root, Path('/home/steam/MacShare'))
+            for bad in ['/home/steam/', '/home/steam/a/../b', '/home/steam//a', '/tmp/share', '/home/steam/a/']:
                 cmdline.write_text('steamac.share=' + bad + ' steamac.share_library=1')
                 with self.assertRaises(ValueError):
                     share.main()
@@ -136,7 +136,7 @@ class ShareLibraryTests(unittest.TestCase):
             self.assertFalse(self.marker.exists())
 
     def test_quoted_paths_comments_and_single_line_vdf(self):
-        library = Path('/home/steamos/quotes"and\\slashes/SteamLibrary')
+        library = Path('/home/steam/quotes"and\\slashes/SteamLibrary')
         for suffix in ('} // retained\n', '} // retained "\r\n'):
             with self.subTest(suffix=suffix):
                 changed = share.add_library('"libraryfolders" { "0" "/internal" ' + suffix, library, self.root)

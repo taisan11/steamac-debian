@@ -191,16 +191,6 @@ final class Lifecycle: NSObject, NSApplicationDelegate {
         requestShutdown()
     }
 
-    /// Sparkle's Install and Relaunch (SparkleUpdates): SteamOS powers off as with Shut Down
-    /// (power key, grace period, never a force quit); Sparkle installs once the launcher is gone.
-    /// A shutdown or restart already under way serves (a restart became the update's relaunch).
-    func shutdownForUpdate() {
-        guard requireShrinkFinished() else { return }
-        if requestedAt != nil { log("update: SteamOS is already shutting down"); return }
-        if let progress, case .shutdown = progress.state.phase { log("update: SteamOS is already shutting down"); return }
-        requestShutdown()
-    }
-
     /// "Restart VM" (menu / Settings): power the guest off cleanly, then the supervisor boots it
     /// again with the current settings.
     func requestRestart() {
@@ -264,24 +254,12 @@ final class Lifecycle: NSObject, NSApplicationDelegate {
     /// later without a modal loop); logout / restart / shutdown of the Mac does not.
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         guard requireShrinkFinished() else { return .terminateCancel }
-        // Sparkle's installer asks the app to quit once the update is handed over; SteamOS's
-        // shutdown for it is under way (shutdownForUpdate): another request would force-quit.
-        if Lifecycle.quitByUpdater {
-            log("update: quit request from Sparkle's installer: SteamOS's shutdown for the update is under way")
-            return .terminateCancel
-        }
         if requestedAt == nil, let suspender, suspender.suspended, !Lifecycle.quitBySystem {
             suspender.askQuit { [weak self] in self?.requestShutdown() }
             return .terminateCancel
         }
         requestShutdown()
         return .terminateCancel
-    }
-
-    private static var quitByUpdater: Bool {
-        guard let event = NSAppleEventManager.shared().currentAppleEvent,
-              let pid = event.attributeDescriptor(forKeyword: AEKeyword(keySenderPIDAttr))?.int32Value, pid > 0 else { return false }
-        return SparkleUpdates.isUpdater(pid: pid)
     }
 
     /// The quit Apple event comes from a logout, restart or shutdown of the Mac.
@@ -304,14 +282,13 @@ final class Lifecycle: NSObject, NSApplicationDelegate {
     @objc func menuMetalHUD() { window?.toggleMetalHUD() }
     @objc func menuSettings() { if requireShrinkFinished() { settingsWindow?.show() } }
     @objc func menuReport() { report?() }
-    @objc func menuCheckForUpdates() { if requireShrinkFinished() { UpdateChecker.shared.menuAction() } }
 }
 
 extension Lifecycle: NSMenuItemValidation {
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
         if shrinkingHome, let action = item.action,
            [#selector(menuShutdown), #selector(menuRestart), #selector(menuForceQuit),
-            #selector(menuSuspend), #selector(menuSettings), #selector(menuCheckForUpdates)].contains(action) {
+            #selector(menuSuspend), #selector(menuSettings)].contains(action) {
             return false
         }
         if item.action == #selector(menuMetalHUD) {
@@ -319,10 +296,6 @@ extension Lifecycle: NSMenuItemValidation {
             // libMTLHud's own item (MainMenu.adoptHUDMenuItems): titled and ticked like the View menu item.
             if item.tag == MainMenu.adoptedHUDItemTag { item.title = String(localized: "Show Metal Performance HUD (Ctrl+Cmd+P)") }
             item.toolTip = MetalHUD.crashWarning + " " + MetalHUD.restartNote
-        }
-        if item.action == #selector(menuCheckForUpdates) {
-            item.title = UpdateChecker.shared.menuTitle
-            item.badge = UpdateChecker.shared.available != nil ? NSMenuItemBadge(string: String(localized: "New", comment: "Badge on a menu item when an update is available")) : nil
         }
         if item.action == #selector(menuSuspend) {
             let suspended = suspender?.suspended ?? false
@@ -395,8 +368,6 @@ do {
         progress.guestLine(line)
     }
     progress.onRebootIntent = {
-        // A prepared update installs instead and Sparkle opens the new launcher (SparkleUpdates).
-        if UpdateChecker.shared.takeOverReboot() { return }
         // Tell the supervisor to boot again once libkrun exits; remember where the window was
         // (unless Settings changed the default window size: then the next boot opens at that).
         guard let dir = Supervisor.runDir else { return }
@@ -667,7 +638,6 @@ do {
     }
     MainActor.assumeIsolated { ReportControl.open = { openReport("control", on: wc.window) } }
     MainMenu.install(target: lifecycle, settings: #selector(Lifecycle.menuSettings), report: #selector(Lifecycle.menuReport),
-                     checkForUpdates: #selector(Lifecycle.menuCheckForUpdates),
                      restart: #selector(Lifecycle.menuRestart), suspend: #selector(Lifecycle.menuSuspend),
                      shutdown: #selector(Lifecycle.menuShutdown), forceQuit: #selector(Lifecycle.menuForceQuit),
                      fullscreen: #selector(Lifecycle.menuFullscreen), grab: #selector(Lifecycle.menuGrab),
@@ -691,10 +661,6 @@ do {
     if shrinkBoot || settings.showOverlay { wc.overlay.show() }
     if options.fullscreen && !wc.window.styleMask.contains(.fullScreen) { wc.window.toggleFullScreen(nil) }
     gamepad?.start()
-    // New-version check (first boot of this launch; Settings > General), after the window is up.
-    if !shrinkBoot {
-        UpdateChecker.shared.start(vmWindow: { [weak wc] in wc?.window }, shutdownForUpdate: { lifecycle.shutdownForUpdate() })
-    }
     if let d = options.inputSelftestDelay { InputSelfTest.schedule(after: d, window: wc, gamepad: gamepad) }
     if let d = options.resizeSelftestDelay {
         ResizeSelfTest.start(after: d, window: wc, display: display, progress: progress,

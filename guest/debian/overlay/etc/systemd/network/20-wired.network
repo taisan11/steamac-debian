@@ -2,4 +2,5 @@
 Name=en* eth*
 
 [Network]
-DHCP=yes
+DHCP=ipv4
+LinkLocalAddressing=no

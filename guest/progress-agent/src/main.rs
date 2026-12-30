@@ -389,7 +389,7 @@ fn report_boot(
     compact: &compact::Compact,
     cursor: &mut cursor::Cursor,
 ) {
-    let home = std::env::var("HOME").unwrap_or_else(|_| "/home/steamos".into());
+    let home = std::env::var("HOME").unwrap_or_else(|_| "/home/steam".into());
     let log_path = std::env::var("FX_PROGRESS_STEAM_LOG")
         .unwrap_or_else(|_| format!("{home}/.local/share/Steam/logs/bootstrap_log.txt"));
     // 5 s margin: the guest clock is set from the RTC before Steam writes.
@@ -489,7 +489,7 @@ fn main() {
     // Old hosts ignore this; new hosts resend their cursor and memory pressure policies.
     port.send_quiet("cursor-ready");
     install_signals();
-    let home = std::env::var("HOME").unwrap_or_else(|_| "/home/steamos".into());
+    let home = std::env::var("HOME").unwrap_or_else(|_| "/home/steam".into());
     let steam_root = std::env::var("FX_PROGRESS_STEAM_ROOT").unwrap_or_else(|_| format!("{home}/.local/share/Steam"));
     let mut rep = Reporter {
         port,

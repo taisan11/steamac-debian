@@ -121,7 +121,7 @@ enum GuestAssets {
 
     static let repository = "taisan11/steamac-debian"
     static let releasesURL = URL(string: "https://api.github.com/repos/\(repository)/releases?per_page=5")!
-    /// Test hook (like UpdateCheck.urlEnv): another release JSON (a single release object or a list).
+    /// Test hook: another release JSON (a single release object or a list).
     static let releaseURLEnv = "STEAMAC_ASSETS_RELEASE_URL"
 
     /// Same pinned gvproxy as host/launcher/fetch-gvproxy.sh.
@@ -448,7 +448,7 @@ enum GuestAssets {
         try job.checkCancelled()
         if url.isFileURL { return try Data(contentsOf: url) }
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 30)
-        request.setValue("FXSteamLauncher/\(UpdateChecker.currentVersion)", forHTTPHeaderField: "User-Agent")
+        request.setValue("FXSteamLauncher/\(BuildInfo.version)", forHTTPHeaderField: "User-Agent")
         request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
         let config = URLSessionConfiguration.ephemeral
         config.urlCache = nil
@@ -665,7 +665,7 @@ final class FileDownloadDelegate: NSObject, URLSessionDownloadDelegate {
         let session = URLSession(configuration: config, delegate: self, delegateQueue: queue)
         defer { session.finishTasksAndInvalidate() }
         var request = URLRequest(url: url)
-        request.setValue("FXSteamLauncher/\(UpdateChecker.currentVersion)", forHTTPHeaderField: "User-Agent")
+        request.setValue("FXSteamLauncher/\(BuildInfo.version)", forHTTPHeaderField: "User-Agent")
         let task = session.downloadTask(with: request)
         job.attach(task)
         task.resume()

@@ -23,7 +23,7 @@
   配置、可选 FEX 日志、内存限制、内存/IO/CPU 压力（`/proc/pressure/*`）、`/proc/vmstat` 与三次 `vmstat` 采样、
   SteamVR 与串流日志尾部（`vrserver`、`vrcompositor`、`vrmonitor`、`vrwebhelper`、`vrstream`、`streaming_log`，各 256 KiB，IP 地址已脱敏）与 American Truck
   Simulator `game.log.txt` 最近 512 KiB。ATS 模拟器崩溃请将其 Steam 启动选项设为
-  `FEX_SILENTLOG=0 FEX_OUTPUTLOG=/home/steamos/fex-amtrucks.log %command%`，复现后报告；
+  `FEX_SILENTLOG=0 FEX_OUTPUTLOG=/home/steam/fex-amtrucks.log %command%`，复现后报告；
   收集器收录该日志最近 512 KiB。事后移除启动选项。
   大于 1 MiB 的 Proton 日志经脱敏后按启动部分前 1 MiB 加最后 1 MiB 收集，中间省略，
   以免运行时头部信息与首个异常被崩溃处理程序刷屏淹没（STEAMAC-AA）。桌面模式报告记录 `plasmashell`、KWin

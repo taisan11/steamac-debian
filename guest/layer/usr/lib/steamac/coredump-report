@@ -5,8 +5,8 @@
 set -euo pipefail
 export PATH=/usr/bin:/bin LC_ALL=C SYSTEMD_COLORS=0 SYSTEMD_PAGER=
 umask 077
-uid=$(id -u steamos)
-gid=$(id -g steamos)
+uid=$(id -u steam)
+gid=$(id -g steam)
 boot_id=$(cat /proc/sys/kernel/random/boot_id)
 boot_match="_BOOT_ID=${boot_id//-/}"
 dir=/run/steamac-coredumps

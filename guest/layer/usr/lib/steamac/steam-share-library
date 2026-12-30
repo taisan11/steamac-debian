@@ -94,7 +94,7 @@ def main():
     if args.get("steamac.share_library") != "1" or not share:
         return
     # Same contract as Options.isValidShareMount and the initramfs.
-    if not re.fullmatch(r"/home/steamos/[A-Za-z0-9/_.-]+", share) or any(p in ("", ".", "..") for p in share.split("/")[3:]):
+    if not re.fullmatch(r"/home/steam/[A-Za-z0-9/_.-]+", share) or any(p in ("", ".", "..") for p in share.split("/")[3:]):
         raise ValueError("invalid shared mount path")
     mounted = subprocess.run(["findmnt", "--mountpoint", share, "--types", "virtiofs", "--noheadings"],
                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)

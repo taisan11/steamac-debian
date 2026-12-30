@@ -493,8 +493,8 @@ mod tests {
         // Size first in some language: still (done, total).
         assert_eq!(d("Download (564,334 KB: 493,215)..."), Some((493215, 564334)));
         // Not download lines.
-        assert_eq!(d("uninstalled manifest found in /home/steamos/.local/share/Steam/package/steam_client_steamdeck_stable_linuxarm64 (1)."), None);
-        assert_eq!(d("Saving metrics to disk (/home/steamos/.local/share/Steam/package/steam_client_metrics.bin)"), None);
+        assert_eq!(d("uninstalled manifest found in /home/steam/.local/share/Steam/package/steam_client_steamdeck_stable_linuxarm64 (1)."), None);
+        assert_eq!(d("Saving metrics to disk (/home/steam/.local/share/Steam/package/steam_client_metrics.bin)"), None);
         assert_eq!(d("1. https://client-update.fastly.steamstatic.com, /, Realm 'steamglobal', weight was 900, source = 'update_hosts_cached.vdf'"), None);
         assert_eq!(d("Startup - updater built Sep  1 2026 19:03:26"), None);
         assert_eq!(d("Downloading update..."), None);
@@ -532,7 +532,7 @@ mod tests {
 
     #[test]
     fn registry() {
-        let r = "\"Registry\"\n{\n\"HKLM\" { \"Software\" { \"Valve\" { \"Steam\" { \"SteamPID\" \"0\" } } } }\n\"HKCU\"\n{\n\"Software\"\n{\n\"Valve\"\n{\n\"Steamsteamglobal\" { \"language\" \"german\" }\n\"Steam\"\n{\n\"language\"\t\t\"Russian\"\n\"SourceModInstallPath\"\t\t\"/home/steamos/.local/share/Steam/steamapps\\\\sourcemods\"\n}\n}\n}\n}\n}\n";
+        let r = "\"Registry\"\n{\n\"HKLM\" { \"Software\" { \"Valve\" { \"Steam\" { \"SteamPID\" \"0\" } } } }\n\"HKCU\"\n{\n\"Software\"\n{\n\"Valve\"\n{\n\"Steamsteamglobal\" { \"language\" \"german\" }\n\"Steam\"\n{\n\"language\"\t\t\"Russian\"\n\"SourceModInstallPath\"\t\t\"/home/steam/.local/share/Steam/steamapps\\\\sourcemods\"\n}\n}\n}\n}\n}\n";
         assert_eq!(registry_language(r).as_deref(), Some("russian"));
         assert_eq!(registry_language("\"Registry\" { }"), None);
     }

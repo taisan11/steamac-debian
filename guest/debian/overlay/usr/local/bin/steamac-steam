@@ -1,6 +1,8 @@
-#!/bin/sh
-# sway autostart: bootstrap Valve's ARM64 Steam client on first run, then start Big Picture.
-set -e
+#!/bin/bash
+# sway autostart: bootstrap Valve's ARM64 Steam client on first run, apply the layer's
+# Steam pre-start hooks, select the client branch/sign-in mode, then start Steam Big Picture.
+set -euo pipefail
+
 STEAMROOT="$HOME/.local/share/Steam"
 D="$STEAMROOT/steamrtarm64"
 if [ ! -x "$D/steam" ]; then
@@ -14,23 +16,146 @@ ln -sfn "$STEAMROOT" "$HOME/.steam/root"
 [ -d "$STEAMROOT/linux64" ] && ln -sfn "$STEAMROOT/linux64" "$HOME/.steam/sdk64"
 [ -d "$STEAMROOT/linux32" ] && ln -sfn "$STEAMROOT/linux32" "$HOME/.steam/sdk32"
 
+export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
 export VKD3D_DISABLE_EXTENSIONS=VK_KHR_shader_atomic_int64,VK_EXT_shader_image_atomic_int64
-/usr/lib/steamac/steam-gfx-path >/dev/null 2>&1 || true
+
+# --- Steam client selection (the same contract as /usr/lib/steamac/steam-client).
+# deck/deckbeta use that public client branch without -deckard. Frame (or no selection)
+# uses -deckard, except while no account is remembered: the Frame login screen is made for
+# a headset, so switch to the Deck client for the on-screen QR sign-in, then return to Frame.
+client=""
+read -r -a cmdline < /proc/cmdline || true
+for word in "${cmdline[@]}"; do
+    case "$word" in steamac.steam_client=*) client=${word#steamac.steam_client=} ;; esac
+done
+requested_branch=""
+frame_mode=1
+case "$client" in
+    deck) requested_branch=steamdeck_stable; frame_mode=0 ;;
+    deckbeta) requested_branch=steamdeck_publicbeta; frame_mode=0 ;;
+    frame|"") ;;
+    *) echo "steamac: ignoring unknown steamac.steam_client='$client'" >&2 ;;
+esac
+branch_conf=/etc/steamac/steam-client-branch
+if [[ -z $requested_branch && -r $branch_conf ]]; then
+    read -r configured_branch _ < "$branch_conf" || true
+    if [[ ${configured_branch:-} =~ ^[A-Za-z0-9_.-]+$ ]]; then
+        requested_branch=$configured_branch
+        frame_mode=0
+    else
+        echo "steamac: ignoring invalid branch '${configured_branch:-}' in $branch_conf" >&2
+    fi
+fi
+account_remembered() {
+    grep -Eqs '"(Allow)?AutoLogin"[[:space:]]+"1"' "$STEAMROOT/config/loginusers.vdf"
+}
+# Hooks the SteamOS steam.service runs before starting Steam (without a SteamOS service here).
+"/usr/lib/steamac/steam-profiles-wait" || true
+"/usr/lib/steamac/steam-share-library" || true
+"/usr/lib/steamac/steam-gfx-env" || true
+"/usr/lib/steamac/steam-gfx-path" >/dev/null 2>&1 || true
+"/usr/lib/steamac/stage-d3dmetal-tool.py" --boot || true
+"/usr/lib/steamac/steam-shader-defaults" || true
+"/usr/lib/steamac/steam-idle-screensaver" || true
+"/usr/lib/steamac/steam-native-resolution" || true
+"/usr/lib/steamac/mac-clock-format" || true
+"/usr/lib/steamac/steam-title-defaults" || true
+
+signin=0
+if [[ $frame_mode == 1 ]] && ! account_remembered; then
+    for _ in 1 2 3; do
+        if curl -fsS -m 5 -o /dev/null --head https://client-update.steamstatic.com/steam_client_steamdeck_stable_linuxarm64; then
+            signin=1
+            break
+        fi
+        sleep 1
+    done
+    if [[ $signin == 1 ]]; then
+        echo 'steamac: no remembered Steam account: sign-in mode (Steam Deck client, on-screen QR code)' >&2
+    else
+        echo 'steamac: no remembered Steam account, but client-update.steamstatic.com is unreachable: Frame client' >&2
+    fi
+fi
+
+write_branch() {
+    local branch=$1 beta_file="$STEAMROOT/package/beta" current
+    mkdir -p "$STEAMROOT/package"
+    current=$(head -n1 "$beta_file" 2>/dev/null || true)
+    if [[ $current != "$branch" ]]; then
+        echo "steamac: Steam client branch '${current:-<none>}' -> '$branch'" >&2
+        printf '%s\n' "$branch" > "$beta_file"
+    fi
+}
+clear_branch() {
+    local beta_file="$STEAMROOT/package/beta" current
+    current=$(head -n1 "$beta_file" 2>/dev/null || true)
+    case "$current" in
+        steamdeck_stable|steamdeck_publicbeta) rm -f "$beta_file" ;;
+    esac
+}
+
 cd "$D"
 # First start / self-update: the bootstrapper applies the update and exits ("Update complete,
 # launching..."); start the updated client again (Steam-ARM's launcher does the same).
 BOOTLOG="$STEAMROOT/logs/bootstrap_log.txt"
+signin_marker="$XDG_RUNTIME_DIR/steamac-steam-signin"
 off=0
 [ -f "$BOOTLOG" ] && off=$(wc -c < "$BOOTLOG")
 tries=0
 while :; do
+    branch=$requested_branch
+    if [[ $signin == 1 ]]; then
+        branch=steamdeck_stable
+    fi
+    args=(-steamos3 -gamepadui "$@")
+    if [[ -n $branch ]]; then
+        write_branch "$branch"
+    else
+        clear_branch
+        args=(-deckard -steamos3 -gamepadui "$@")
+    fi
+    if [[ $signin == 1 ]]; then
+        : > "$signin_marker"
+    else
+        rm -f "$signin_marker"
+    fi
+
+    watcher=
+    if [[ $signin == 1 ]]; then
+        # Signing in with "Remember me" writes AllowAutoLogin=1; restart once with the chosen
+        # client (Frame) after Steam has saved it.
+        (
+            while sleep 3; do
+                if account_remembered; then
+                    sleep 5
+                    echo 'steamac: Steam account remembered: restarting Steam with the selected client' >&2
+                    pkill -TERM -u "$(id -u)" -x steam 2>/dev/null || true
+                    exit 0
+                fi
+            done
+        ) &
+        watcher=$!
+    fi
+
     rc=0
-    ./steam -deckard -steamos3 -gamepadui "$@" || rc=$?
+    ./steam "${args[@]}" || rc=$?
+    if [ -n "${watcher:-}" ]; then
+        kill "$watcher" 2>/dev/null || true
+        wait "$watcher" 2>/dev/null || true
+        watcher=
+    fi
     n=0
     while [ "$n" -lt 5 ] && ! pgrep -u "$(id -u)" -x steam >/dev/null 2>&1; do n=$((n + 1)); sleep 1; done
     if pgrep -u "$(id -u)" -x steam >/dev/null 2>&1; then
         while pgrep -u "$(id -u)" -x steam >/dev/null 2>&1; do sleep 2; done
         exit 0
+    fi
+    if [[ $signin == 1 ]] && account_remembered; then
+        signin=0
+        tries=0
+        off=0
+        [ -f "$BOOTLOG" ] && off=$(wc -c < "$BOOTLOG")
+        continue
     fi
     if [ "$tries" -lt 2 ] && [ -f "$BOOTLOG" ] && [ "$(wc -c < "$BOOTLOG")" -gt "$off" ] \
         && tail -c +$((off + 1)) "$BOOTLOG" | grep -q "Update complete, launching"; then

@@ -81,7 +81,7 @@ fn first_value(text: &str, key: &str) -> Option<String> {
 
 /// Steam's default library; shared by manifest and Proton prefix lookups.
 pub(crate) fn steam_root() -> PathBuf {
-    let home = std::env::var("HOME").unwrap_or_else(|_| "/home/steamos".into());
+    let home = std::env::var("HOME").unwrap_or_else(|_| "/home/steam".into());
     std::env::var("FX_PROGRESS_STEAM_ROOT")
         .map(PathBuf::from)
         .unwrap_or_else(|_| PathBuf::from(format!("{home}/.local/share/Steam")))
@@ -137,9 +137,9 @@ mod tests {
 
     #[test]
     fn vdf_paths() {
-        let vdf = "\"libraryfolders\"\n{\n\"0\"\n{\n\"path\"\t\t\"/home/steamos/.local/share/Steam\"\n}\n\"1\"\n{\n\"path\"\t\t\"/run/media/sd\"\n}\n}";
+        let vdf = "\"libraryfolders\"\n{\n\"0\"\n{\n\"path\"\t\t\"/home/steam/.local/share/Steam\"\n}\n\"1\"\n{\n\"path\"\t\t\"/run/media/sd\"\n}\n}";
         let t = tokens(vdf);
         let paths: Vec<_> = t.windows(2).filter(|w| w[0] == "path").map(|w| w[1].clone()).collect();
-        assert_eq!(paths, vec!["/home/steamos/.local/share/Steam", "/run/media/sd"]);
+        assert_eq!(paths, vec!["/home/steam/.local/share/Steam", "/run/media/sd"]);
     }
 }

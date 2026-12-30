@@ -35,7 +35,7 @@ Klipper's restored history) is not sent to the Mac; the shared content is offere
 
 **Settings → Advanced → Shared folder** (next start) exposes one Mac folder to SteamOS as a
 virtio-fs device tagged `macshare`, mounted at **Mount point in SteamOS** (default
-`/home/steamos/MacShare`) on every boot. Files are read and written in place, nothing is copied:
+`/home/steam/MacShare`) on every boot. Files are read and written in place, nothing is copied:
 games stored on the Mac load at the Mac disk's speed, and what SteamOS writes there is on the Mac
 at once. Off by default (no folder chosen). Command line: `--share DIR`, `--share-mount PATH`,
 `--no-share` for one launch.
@@ -79,7 +79,7 @@ disk. Keep an external volume connected before starting the VM; reconnect and re
 The launcher adds the device with `krun_fs_device_new` (`KRUN_PERMISSION_SEMANTICS_LINUX_SIMPLIFIED`: the
 guest sees its own uid/gid on every file, so the `steamos` user reads and writes without ownership
 mapping; no DAX window) and passes `steamac.share=PATH` on the kernel command line. The initramfs
-("shared folder" section) checks the path — a subdirectory of `/home/steamos/`, no empty, `.` or `..`
+("shared folder" section) checks the path — a subdirectory of `/home/steam/`, no empty, `.` or `..`
 components, `[A-Za-z0-9/_.-]` only — and writes a runtime mount unit
 (`/run/systemd/system/<path>.mount`, `What=macshare`, `Type=virtiofs`, `TimeoutSec=15`) wanted by
 `multi-user.target`. It requires and runs after `steamos-create-homedir.service`, before user

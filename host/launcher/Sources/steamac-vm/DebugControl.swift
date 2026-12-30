@@ -37,9 +37,6 @@ import Foundation
 ///   status item TITLE     choose the menu-bar item's menu entry TITLE (e.g. Resume)
 ///   report …              Report a Problem sheet (ReportControl: open, fill, include, preview, send,
 ///                         retry, close, dsn, dump)
-///   update …              new-version check (UpdateChecker.control: check, startup, press
-///                         download|skip|later|ok|releases|cancel|hide|install|quit, dump PATH,
-///                         state)
 ///   pad on|off|test [N] | state  GamepadBridge.control: a guest pad for player N (1 if not
 ///                         given) without a controller (as --input-selftest) / follow the
 ///                         controller again; press A + push the left stick; log the guest pads
@@ -233,7 +230,6 @@ enum DebugControl {
             let value = args.dropFirst().joined(separator: " ")
             if !LauncherSettings.shared.set(args[0], value) { log("control: set: unknown key or bad value") }
         case "report": MainActor.assumeIsolated { ReportControl.handle(args) }
-        case "update": UpdateChecker.shared.control(args)
         case "reclaim-memory":
             guard let memoryReclaim else { log("control: no memory reclaim"); break }
             memoryReclaim.control()

@@ -4,14 +4,10 @@
 
 ## What is sent
 
-- **Nothing is uploaded automatically.** Crash reporting and game statistics are removed from this fork.
-- **Update check**: when enabled, the app asks GitHub (`api.github.com`) for the newest release at most
-  every 6 hours; only the app version is sent. In-app updates use Sparkle.
+- **Nothing is uploaded automatically.** Crash reporting, game statistics and the automatic
+  update check are removed from this fork.
+- **Root filesystem updates** are manual: Settings → Advanced → Disk image → **Update rootfs…**
+  downloads the current guest image from this fork's GitHub Releases when you ask for it.
 - **Report a Problem** saves the report folder locally (see [Report a Problem](report-a-problem.md)).
   You decide whether to attach it to a GitHub issue.
 - The guest's Steam client and games talk to Valve's services as they do on any Steam installation.
-
-## Update check
-
-Settings → General → **Check for updates at startup** (on by default; never in the development
-launcher). **Check for Updates…** in the app menu checks at any time.

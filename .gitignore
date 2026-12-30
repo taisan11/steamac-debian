@@ -5,3 +5,6 @@
 /host/launcher/Sources/CEnet/enet/
 /host/launcher/Sources/CEnet/include/enet/
 /host/launcher/Sources/CNanors/nanors/
+
+guest/progress-agent/target/
+__pycache__/

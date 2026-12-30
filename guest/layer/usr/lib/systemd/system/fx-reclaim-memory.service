@@ -3,7 +3,7 @@
 # drop the clean page cache and compact memory, so free page reporting returns whole 2 MiB blocks.
 [Unit]
 Description=FX Steam Launcher reclaim memory for the Mac
-ConditionPathExists=/home/steamos/.local/share/steamac/reclaim-request
+ConditionPathExists=/home/steam/.local/share/steamac/reclaim-request
 
 [Service]
 Type=oneshot

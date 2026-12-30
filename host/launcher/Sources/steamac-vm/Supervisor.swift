@@ -25,9 +25,6 @@ enum Supervisor {
     static var isShrinkBoot: Bool { isChild && ProcessInfo.processInfo.environment[shrinkEnv] == "1" }
     static func shrinkResultMarker(_ dir: String) -> String { dir + "/shrink-result" }
     static func rebootMarker(_ dir: String) -> String { dir + "/reboot" }
-    /// Sparkle prepared an update (SparkleUpdates): it installs once this launcher exits, so no
-    /// VM process boots from the bundle again.
-    static func updateMarker(_ dir: String) -> String { dir + "/update" }
     private static let profileDriverEnv = "STEAMAC_PROFILE_DRIVER"
     private static let profileLaunchEnv = "STEAMAC_PROFILE_LAUNCH"
     static var profileDriver: LauncherSettings.VulkanDriver? {
@@ -250,7 +247,7 @@ enum Supervisor {
                 log("VM process ended by SIGPIPE (an output pipe closed; not a crash)")
             }
 
-            // Do not take any reboot/update marker from the one-shot VM. Complete or safely
+            // Do not take any reboot marker from the one-shot VM. Complete or safely
             // cancel the operation first. Unexpected termination leaves the on-disk journal.
             if shrinkBoot && status == 0 {
                 let result = try? String(contentsOfFile: shrinkResult, encoding: .utf8)
@@ -278,10 +275,6 @@ enum Supervisor {
                 continue
             }
             let marker = rebootMarker(dir)
-            if FileManager.default.fileExists(atPath: updateMarker(dir)), FileManager.default.fileExists(atPath: marker) {
-                try? FileManager.default.removeItem(atPath: marker)
-                log("update: not booting again: the prepared update installs now that the launcher exits")
-            }
             if !shrinkBoot, let contents = try? String(contentsOfFile: marker, encoding: .utf8) {
                 try? FileManager.default.removeItem(atPath: marker)
                 let text = contents.trimmingCharacters(in: .whitespacesAndNewlines)

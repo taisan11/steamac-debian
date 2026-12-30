@@ -30,8 +30,6 @@ done
 # build identity: SteamacGitCommit (release name
 # es.fxgam.steamac@<CFBundleShortVersionString>+<commit>) and SteamacKosmicKrispRevision (patch
 # revision from $KRUN_PREFIX/KOSMICKRISP.txt; KosmicKrisp is the only host Vulkan driver).
-# CFBundleVersion repeats CFBundleShortVersionString: Sparkle orders updates by it
-# (SparkleUpdates; 1.9.10 > 1.9.9).
 PLIST="$HERE/.build/Info.plist"
 mkdir -p "$HERE/.build"
 commit=$(git -C "$ROOT" rev-parse --short=10 HEAD 2>/dev/null || echo unknown)
@@ -108,12 +106,6 @@ for lproj in "$HERE/.build/l10n"/*.lproj; do
     rm -rf "$OUT/$(basename "$lproj")"
     cp -R "$lproj" "$OUT/"
 done
-# Sparkle.framework (SwiftPM binary target, linked by every build): the dev binary loads it from
-# work/out/Frameworks; bundle.sh embeds this copy.
-rm -rf "$OUT/Frameworks/Sparkle.framework"
-mkdir -p "$OUT/Frameworks"
-ditto "$(dirname "$BIN")/Sparkle.framework" "$OUT/Frameworks/Sparkle.framework"
-
 "$HERE/fetch-gvproxy.sh"
 
 echo "built $OUT/steamac-vm"

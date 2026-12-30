@@ -4,11 +4,10 @@ import Foundation
 /// The original error must still be logged by the caller.
 enum NetworkFailure {
     enum Server {
-        case valve, updates, assets
+        case valve, assets
         var name: String {
             switch self {
             case .valve: return "Valve's servers"
-            case .updates: return "the update server (GitHub)"
             case .assets: return "GitHub"
             }
         }
@@ -51,8 +50,6 @@ enum NetworkFailure {
                 switch server {
                 case .valve:
                     return String(localized: "Can't reach Valve's servers securely. A VPN, proxy, or network filter may be interfering; try without it or on another network. Technical details are in the launcher log.")
-                case .updates:
-                    return String(localized: "Can't reach the update server (GitHub) securely. A VPN, proxy, or network filter may be interfering; try without it or on another network. Technical details are in the launcher log.")
                 case .assets:
                     return String(localized: "Can't reach GitHub securely. A VPN, proxy, or network filter may be interfering; try without it or on another network. Technical details are in the launcher log.")
                 }
@@ -65,8 +62,6 @@ enum NetworkFailure {
                 switch server {
                 case .valve:
                     return String(localized: "Can't reach Valve's servers. Check your internet connection. A VPN, proxy, or network filter may be interfering; try without it or on another network. Technical details are in the launcher log.")
-                case .updates:
-                    return String(localized: "Can't reach the update server (GitHub). Check your internet connection. A VPN, proxy, or network filter may be interfering; try without it or on another network. Technical details are in the launcher log.")
                 case .assets:
                     return String(localized: "Can't reach GitHub. Check your internet connection. A VPN, proxy, or network filter may be interfering; try without it or on another network. Technical details are in the launcher log.")
                 }

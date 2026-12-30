@@ -35,7 +35,7 @@ Plasma через `zwlr_data_control_manager_v1` (`ext_data_control_manager_v1`,
 
 **Настройки → Дополнительно → Общая папка** (со следующего запуска) открывает SteamOS одну папку Mac
 как устройство virtio-fs с меткой `macshare`, монтируемое по пути **Точка монтирования в SteamOS**
-(по умолчанию `/home/steamos/MacShare`) при каждой загрузке. Файлы читаются и пишутся на месте,
+(по умолчанию `/home/steam/MacShare`) при каждой загрузке. Файлы читаются и пишутся на месте,
 ничего не копируется: игры, хранящиеся на Mac, загружаются со скоростью диска Mac, а записанное из
 SteamOS сразу есть на Mac. По умолчанию выключено (папка не выбрана). Командная строка: `--share DIR`,
 `--share-mount PATH`, `--no-share` на один запуск.
@@ -79,7 +79,7 @@ Mac/Windows-библиотеки Steam в Linux-библиотеку; выдел
 Лаунчер добавляет устройство через `krun_fs_device_new` (`KRUN_PERMISSION_SEMANTICS_LINUX_SIMPLIFIED`: гость
 видит на каждом файле свои uid/gid, так что пользователь `steamos` читает и пишет без сопоставления
 владельцев; без окна DAX) и передаёт `steamac.share=PATH` в командной строке ядра. Initramfs
-(раздел «shared folder») проверяет путь — подкаталог `/home/steamos/`, без пустых компонентов,
+(раздел «shared folder») проверяет путь — подкаталог `/home/steam/`, без пустых компонентов,
 `.` и `..`, только `[A-Za-z0-9/_.-]` — и создаёт runtime-юнит монтирования
 (`/run/systemd/system/<path>.mount`, `What=macshare`, `Type=virtiofs`, `TimeoutSec=15`), wanted от
 `multi-user.target`. Юнит требует и ждёт `steamos-create-homedir.service`, перед пользовательскими

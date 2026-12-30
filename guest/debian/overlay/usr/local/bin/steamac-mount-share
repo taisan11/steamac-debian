@@ -1,0 +1,41 @@
+#!/bin/sh
+# Mount the Mac's shared folder (virtio-fs tag "macshare") at the path the launcher passes
+# in the kernel cmdline (steamac.share=/home/steam/...). No share configured: nothing to do.
+set -eu
+
+path=
+for word in $(cat /proc/cmdline); do
+    case "$word" in steamac.share=*) path=${word#steamac.share=} ;; esac
+done
+[ -n "$path" ] || exit 0
+
+# Same contract as the launcher (Options.isValidShareMount): a subdirectory of steam's home,
+# characters A-Z a-z 0-9 / _ . -, no empty/"."/".." components.
+printf '%s\n' "$path" | grep -Eq '^/home/steam/[A-Za-z0-9/_.-]+$' || {
+    echo "steamac-mount-share: ignoring invalid path '$path'" >&2
+    exit 0
+}
+case "/${path#/home/steam/}/" in
+    */../*|*/./*|*//*) echo "steamac-mount-share: ignoring unsafe path '$path'" >&2; exit 0 ;;
+esac
+
+# Never follow a symlink steam may have placed under its home: mount as root only on real dirs.
+check=/home/steam
+for part in $(printf '%s' "${path#/home/steam/}" | tr '/' ' '); do
+    check="$check/$part"
+    if [ -L "$check" ]; then
+        echo "steamac-mount-share: refusing symlink $check" >&2
+        exit 0
+    fi
+done
+if [ -e "$path" ] && [ ! -d "$path" ]; then
+    echo "steamac-mount-share: $path is not a directory" >&2
+    exit 0
+fi
+mkdir -p "$path"
+if findmnt -n --mountpoint "$path" >/dev/null 2>&1; then
+    exit 0
+fi
+mount -t virtiofs macshare "$path"
+chown 1000:1000 "$path"
+echo "steamac-mount-share: mounted macshare at $path"

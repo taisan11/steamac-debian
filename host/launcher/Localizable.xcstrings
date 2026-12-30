@@ -968,24 +968,24 @@
         }
       }
     },
-    "A new subdirectory of /home/steamos/ (letters, digits, / _ . -). Saved when you press Return or leave the field.": {
+    "A new subdirectory of /home/steam/ (letters, digits, / _ . -). Saved when you press Return or leave the field.": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Новый подкаталог в /home/steamos/ (буквы, цифры, / _ . -). Сохраняется по Return или при выходе из поля."
+            "value": "Новый подкаталог в /home/steam/ (буквы, цифры, / _ . -). Сохраняется по Return или при выходе из поля."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "/home/steamos/ 下的新子目录（字母、数字、/ _ . -）。按 Return 或离开该字段时保存。"
+            "value": "/home/steam/ 下的新子目录（字母、数字、/ _ . -）。按 Return 或离开该字段时保存。"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "A new subdirectory of /home/steamos/ (letters, digits, / _ . -). Saved when you press Return or leave the field."
+            "value": "A new subdirectory of /home/steam/ (letters, digits, / _ . -). Saved when you press Return or leave the field."
           }
         }
       }

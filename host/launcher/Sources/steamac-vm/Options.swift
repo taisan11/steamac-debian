@@ -32,14 +32,14 @@ struct Options {
     var shareMount = Options.defaultShareMount
     /// Register SteamLibrary inside the share once per guest path (`steamac.share_library=1`).
     var shareLibrary = true
-    static let defaultShareMount = "/home/steamos/MacShare"
+    static let defaultShareMount = "/home/steam/MacShare"
     static func isReadableFolder(_ path: String) -> Bool {
         var isDir: ObjCBool = false
         return FileManager.default.fileExists(atPath: path, isDirectory: &isDir) && isDir.boolValue
             && FileManager.default.isReadableFile(atPath: path)
     }
     /// A subdirectory of the writable home, never the home itself.
-    static let shareMountRoots = ["/home/steamos/"]
+    static let shareMountRoots = ["/home/steam/"]
     /// The same check as the initramfs ("shared folder" section): a subdirectory of
     /// `shareMountRoots`, no empty, "." or ".." components, only [A-Za-z0-9/_.-].
     static func isValidShareMount(_ p: String) -> Bool {
@@ -63,12 +63,12 @@ struct Options {
     /// --selftest-settings: the validator agrees with the initramfs on what it accepts.
     static func shareMountSelfCheck() -> [String] {
         var failures: [String] = []
-        for good in ["/home/steamos/MacShare", "/home/steamos/Games/Mac-1", "/home/steamos/.cache"] where !isValidShareMount(good) {
+        for good in ["/home/steam/MacShare", "/home/steam/Games/Mac-1", "/home/steam/.cache"] where !isValidShareMount(good) {
             failures.append("share mount: \(good) rejected")
         }
-        for bad in ["", "/", "/home", "/home/steamos", "/home/steamos/", "/mnt", "/mnt/mac", "/media/mac", "/usr/mac", "/etc", "/home/steamos//x",
-                    "/home/steamos/../x", "/home/steamos/./x", "/home/steamos/My Games", "~/Games", "/home/steamos/x/",
-                    "/home/steamos/é", "/home/steamos/a:b", "/home/steamosx"] where isValidShareMount(bad) {
+        for bad in ["", "/", "/home", "/home/steam", "/home/steam/", "/mnt", "/mnt/mac", "/media/mac", "/usr/mac", "/etc", "/home/steam//x",
+                    "/home/steam/../x", "/home/steam/./x", "/home/steam/My Games", "~/Games", "/home/steam/x/",
+                    "/home/steam/é", "/home/steam/a:b", "/home/steamx"] where isValidShareMount(bad) {
             failures.append("share mount: \(bad) accepted")
         }
         log("selftest-settings: share mount: \(failures.isEmpty ? "ok" : "FAIL: \(failures.joined(separator: "; "))")")
@@ -225,7 +225,7 @@ struct Options {
                            (default: Settings > Advanced "Shared folder", none unless chosen). virtio-fs does
                            not confine the guest to DIR: root in SteamOS may reach what this Mac user can read
       --share-mount PATH   where SteamOS mounts the shared folder (default: Settings > Advanced "Mount point in
-                           SteamOS", /home/steamos/MacShare): a subdirectory of /home/steamos/;
+                           SteamOS", /home/steam/MacShare): a subdirectory of /home/steam/;
                            kernel cmdline steamac.share=PATH, the initramfs creates a mount unit for it on every boot
       --no-share           no shared folder this run
       --share-library      create SteamLibrary in the shared folder on next start and register it in Steam
@@ -325,12 +325,6 @@ struct Options {
     SSH: --ssh-password DISK prints user, generated password and state (pending / applied) of DISK
     (the password Settings > Advanced shows; it exists once SSH was enabled for that disk).
 
-    Updates (Settings > General "Check for updates at startup", on; never in the dev launcher
-    work/out/steamac-vm): the first boot asks api.github.com for the latest fxgl/steamac release, at
-    most every 6 h; menu FX Steam Launcher > Check for Updates… checks at any time. Test hooks:
-    STEAMAC_UPDATE_URL (release JSON, http(s):// or file://; also enables the dev launcher's startup
-    check), STEAMAC_FAKE_VERSION (the version this launcher compares as)
-
     Diagnostics:
       --perf-stats         every 5 s log frame pacing (also STEAMAC_PERF_STATS=1): guest flush and
                            on-screen frame intervals (p50/p95/p99/max, count > 25 / > 50 ms), libkrun's
@@ -366,8 +360,6 @@ struct Options {
                            guest LINE (as if sent on fx.progress) | dump PNG (+ -window, -overlay,
                            -screen = as composited on screen, Metal HUD included) |
                            settings TAB|close | settings-dump PNG | set KEY VALUE | restart |
-                           update check|startup|state | update press download|skip|later|ok |
-                           update dump PNG (+ -with-vm = beside the VM window, as on screen) |
                            stats state|flush|ask|reset-question | stats press share|decline |
                            stats dump PNG (game statistics question window)
 

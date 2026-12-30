@@ -4,7 +4,7 @@
 # DISCARD then punches holes in the host image (see "Reclaim space on the Mac" in manual/settings.md).
 [Unit]
 Description=FX Steam Launcher reclaim sparse disk space
-ConditionPathExists=/home/steamos/.local/share/steamac/compact-request
+ConditionPathExists=/home/steam/.local/share/steamac/compact-request
 
 [Service]
 Type=oneshot

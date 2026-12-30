@@ -8,9 +8,6 @@
 #                                       the Intel libd3dmetal-native adapter for Neptune,
 #                                       + their non-system dependencies (libepoxy), install names
 #                                       @rpath/<name>
-#   Contents/Frameworks/Sparkle.framework  in-app updates (SparkleUpdates), build.sh's copy of
-#                                       SwiftPM's; without the XPC services (sandboxed apps only)
-#                                       and headers
 #   Contents/Resources/                 Intel virgl_render_server (Neptune; loads a user-supplied
 #                                       Apple D3DMetal framework at runtime), generated licenses/
 #                                       notices, Assets.car + AppIcon.icns (app icon, see below),
@@ -37,7 +34,6 @@ ADAPTER="$KRUN_PREFIX/lib/libd3dmetal-native.dylib"
 die() { echo "bundle.sh: $*" >&2; exit 1; }
 
 # Fail before notices/staging (and before touching an existing app).
-[[ -f "$OUT/Frameworks/Sparkle.framework/Sparkle" ]] || die "missing $OUT/Frameworks/Sparkle.framework/Sparkle"
 [[ -f "$WORKER" && -x "$WORKER" ]] || die "missing render worker: $WORKER (run host/virglrenderer/build.sh --neptune)"
 [[ -f "$ADAPTER" ]] || die "missing D3DMetal adapter: $ADAPTER (run host/virglrenderer/build-neptune-d3dmetal.sh)"
 
@@ -126,10 +122,6 @@ for f in "$worker" "$adapter"; do
         is_system "$dep" || die "$(basename "$f"): unexpected dependency $dep"
     done < <(awk -v first="$first_dep" 'NR >= first {print $1}' <<<"$linked")
 done
-ditto "$OUT/Frameworks/Sparkle.framework" "$FW/Sparkle.framework"
-rm -rf "$FW/Sparkle.framework/Versions/B/"{XPCServices,Headers,PrivateHeaders,Modules} \
-       "$FW/Sparkle.framework/"{XPCServices,Headers,PrivateHeaders,Modules}
-
 # The executable: only the bundle's Frameworks on its rpath.
 while read -r rp; do
     install_name_tool -delete_rpath "$rp" "$exe" 2>/dev/null   # (re-signed below)
@@ -205,10 +197,9 @@ PY
 "$HERE/licenses.sh" "$TMP/Contents/Resources"
 [[ -s "$TMP/Contents/Resources/licenses/THIRD-PARTY-NOTICES.txt" ]] || { echo 'bundle.sh: missing notices index' >&2; exit 1; }
 
-# Sign inside-out: libraries, helper executables, Sparkle's helpers and framework, then the bundle
+# Sign inside-out: libraries and helper executables, then the bundle
 # (executable + sealed resources). The worker has no extra entitlements.
-for f in "$FW"/*.dylib "$worker" \
-         "$FW/Sparkle.framework/Versions/B/Autoupdate" "$FW/Sparkle.framework/Versions/B/Updater.app" "$FW/Sparkle.framework"; do
+for f in "$FW"/*.dylib "$worker"; do
     codesign --force --sign - --timestamp=none "$f"
 done
 codesign --force --sign - --timestamp=none --entitlements "$HERE/steamac-vm.entitlements" "$TMP"

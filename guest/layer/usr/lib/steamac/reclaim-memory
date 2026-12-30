@@ -8,12 +8,12 @@
 # reclaim-request. The launcher can ask automatically under host memory pressure while no
 # game runs (including after the last game quits), or manually via the control FIFO.
 set -euo pipefail
-DIR=/home/steamos/.local/share/steamac
+DIR=/home/steam/.local/share/steamac
 REQ=$DIR/reclaim-request
 RES=$DIR/reclaim-result
 # The directory is controlled by steamos. Never access it with root privileges,
 # including after a type check (the user can replace paths at any time).
-ID=$(runuser -u steamos -- bash -c '
+ID=$(runuser -u steam -- bash -c '
 	req=$1
 	if [[ ! -f $req || -L $req ]]; then
 		rm -f -- "$req"
@@ -26,7 +26,7 @@ ID=$(runuser -u steamos -- bash -c '
 ' bash "$REQ") || exit 1
 write_result() {
 	printf '%s %s %s\n' "$1" "${ID:-unknown}" "$2" |
-		runuser -u steamos -- bash -c '
+		runuser -u steam -- bash -c '
 			set -eu
 			tmp=$(mktemp "$1/reclaim-result.XXXXXXXX")
 			trap '\''rm -f -- "$tmp"'\'' EXIT

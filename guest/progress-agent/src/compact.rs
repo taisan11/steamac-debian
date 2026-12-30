@@ -122,7 +122,7 @@ impl Drop for Compact {
 }
 
 fn runtime_dir() -> PathBuf {
-    PathBuf::from("/home/steamos/.local/share/steamac")
+    PathBuf::from("/home/steam/.local/share/steamac")
 }
 
 /// The job waited in the queue longer than it may.

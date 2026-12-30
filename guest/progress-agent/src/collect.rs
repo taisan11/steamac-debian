@@ -185,7 +185,7 @@ pub fn run_cli() -> i32 {
 
 
 fn collect(id: &str, game: Option<u32>) -> Result<Vec<u8>, String> {
-    let home = std::env::var("HOME").unwrap_or_else(|_| "/home/steamos".into());
+    let home = std::env::var("HOME").unwrap_or_else(|_| "/home/steam".into());
     let steam = PathBuf::from(
         std::env::var("FX_PROGRESS_STEAM_ROOT").unwrap_or_else(|_| format!("{home}/.local/share/Steam")),
     );
@@ -377,7 +377,7 @@ fn gather(dir: &Path, steam: &Path, home: &Path, game: Option<u32>) -> Result<()
     }
     let note = copy_tail(&home.join("fex-amtrucks.log"), &fex_dir.join("amtrucks.log"), STEAM_LOG_TAIL, &s);
     notes.push(format!("fex/amtrucks.log: {note}"));
-    notes.push("To enable FEX diagnostics for ATS, use Steam launch options: FEX_SILENTLOG=0 FEX_OUTPUTLOG=/home/steamos/fex-amtrucks.log %command%".into());
+    notes.push("To enable FEX diagnostics for ATS, use Steam launch options: FEX_SILENTLOG=0 FEX_OUTPUTLOG=/home/steam/fex-amtrucks.log %command%".into());
     let note = copy_tail(&home.join(".local/state/steamac/fault-report.txt"), &fex_dir.join("fault-report.txt"), 256 << 10, &s);
     notes.push(format!("fex/fault-report.txt: {note}"));
     notes.push("To record where an emulated x86 game faults, create ~/.local/share/Steam/steamapps/compatdata/<appid>/fex-emu/AppConfig/<executable>.json with {\"Config\":{\"Env\":\"LD_PRELOAD=/usr/lib/steamac/x86_64/fault-report.so\"}} (Steam launch options cannot set LD_PRELOAD: FEX's compat tool removes it)".into());

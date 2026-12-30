@@ -35,7 +35,7 @@ Klipper が復元した履歴) は Mac に送られず、代わりに共有さ�
 
 **Settings → Advanced → Shared folder** (次回起動時) は、1 つの Mac フォルダーを、タグ `macshare` の
 virtio-fs デバイスとして SteamOS に公開し、起動のたびに **Mount point in SteamOS** (デフォルトは
-`/home/steamos/MacShare`) にマウントします。ファイルはその場で読み書きされ、何もコピーされません:
+`/home/steam/MacShare`) にマウントします。ファイルはその場で読み書きされ、何もコピーされません:
 Mac に保存したゲームは Mac のディスクの速度で読み込まれ、SteamOS がそこに書き込んだものはすぐに Mac に
 反映されます。デフォルトではオフです (フォルダー未選択)。コマンドライン: `--share DIR`、`--share-mount PATH`、
 1 回の起動に限って無効にする `--no-share`。
@@ -79,7 +79,7 @@ not mounted” をログに記録します**。共有が戻るまで、そこは
 ランチャーは `krun_fs_device_new` でデバイスを追加し (`KRUN_PERMISSION_SEMANTICS_LINUX_SIMPLIFIED`: ゲストには
 すべてのファイルが自身の uid/gid に見えるため、`steamos` ユーザーは所有者の
 マッピングなしで読み書きできます。DAX ウィンドウはありません)、カーネルコマンドラインで `steamac.share=PATH` を渡します。initramfs
-(「shared folder」セクション) はパスを確認し — `/home/steamos/` のサブディレクトリで、空、`.`、`..` の
+(「shared folder」セクション) はパスを確認し — `/home/steam/` のサブディレクトリで、空、`.`、`..` の
 要素がなく、`[A-Za-z0-9/_.-]` のみであること — `multi-user.target` が必要とするランタイムのマウントユニット
 (`/run/systemd/system/<path>.mount`、`What=macshare`、`Type=virtiofs`、`TimeoutSec=15`) を
 書き込みます。このユニットは `steamos-create-homedir.service` を必要とし、その後、ユーザー

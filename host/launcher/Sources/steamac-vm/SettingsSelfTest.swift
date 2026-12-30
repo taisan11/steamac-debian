@@ -10,7 +10,7 @@ import SwiftUI
 /// size with its warnings), and check that each capture has content.
 /// Also checks that crash-report scrubbing redacts the user, host, computer and Bonjour names,
 /// that a guest process's GPU teardown is no crash report (LineScanner), and the automatic VM size
-/// (VMSizing) on simulated Macs, the update check's version ordering and release selection,
+/// (VMSizing) on simulated Macs,
 /// the Mac time zone and clock format kernel parameters (MacTime), and the clipboard port's frame codec and
 /// concealed-item filter (ClipboardSync), plus shared-library preferences and boot arguments.
 enum SettingsSelfTest {
@@ -100,7 +100,7 @@ enum SettingsSelfTest {
             }
             settings.sharedFolder = folder
             settings.sharedLibrary = true
-            let mount = "/home/steamos/OtherShare"
+            let mount = "/home/steam/OtherShare"
             let (options, _) = try Options.resolve(base + ["--cmdline", "steamac.share=\(mount)"], settings: settings)
             let mounts = options.cmdline.split(separator: " ").filter { $0.hasPrefix("steamac.share=") }
             check(mounts == [Substring("steamac.share=\(mount)")], "explicit share mount is preserved")
@@ -232,7 +232,7 @@ enum SettingsSelfTest {
         let dir = o.selftestOut ?? "."
         try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
         var failures = VMSizing.selfCheck()
-            + UpdateChecker.selfCheck() + MacTime.selfCheck() + Options.bootCmdlineSelfCheck()
+            + MacTime.selfCheck() + Options.bootCmdlineSelfCheck()
             + Options.shareMountSelfCheck() + ClipboardSync.selfCheck() + GameProfile.selfCheck()
             + SteamControllerRouting.selfCheck() + GenericHIDRouting.selfCheck() + PadPort.coalesceSelfCheck()
             + HIDPlugIn.selfCheck()

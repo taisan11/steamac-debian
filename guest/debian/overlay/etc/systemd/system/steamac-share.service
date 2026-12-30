@@ -1,0 +1,13 @@
+[Unit]
+Description=Mount the Mac shared folder (virtio-fs macshare)
+DefaultDependencies=no
+After=local-fs.target home.mount systemd-udevd.service
+Before=getty@tty1.service multi-user.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/bin/steamac-mount-share
+
+[Install]
+WantedBy=multi-user.target
