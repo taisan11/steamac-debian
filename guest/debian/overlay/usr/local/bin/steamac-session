@@ -13,9 +13,22 @@ export MESA_LOADER_DRIVER_OVERRIDE=zink
 export MESA_GL_VERSION_OVERRIDE=4.6 MESA_GLSL_VERSION_OVERRIDE=460
 # virtio-gpu's hardware cursor plane is not part of the scanout the launcher captures:
 # draw the cursor into the scene (software cursor) with a known cursor theme.
+# Settings > Mouse passes the Gamescope cursor reference height (720 default, 360 large,
+# 240 extra large, 30 = saved Medium preset, 0 = 24 px); map it to Adwaita's pixel size.
 export WLR_NO_HARDWARE_CURSORS=1
 export XCURSOR_THEME=Adwaita
-export XCURSOR_SIZE=24
+cursor_preset=720
+for word in $(cat /proc/cmdline); do
+    case "$word" in steamac.cursor_scale_height=*) cursor_preset=${word#*=} ;; esac
+done
+case "$cursor_preset" in
+    0) XCURSOR_SIZE=24 ;;
+    30) XCURSOR_SIZE=48 ;;
+    240) XCURSOR_SIZE=108 ;;
+    360) XCURSOR_SIZE=72 ;;
+    *) XCURSOR_SIZE=36 ;;
+esac
+export XCURSOR_SIZE
 # Host contract services (fx.progress boot/session reporting, fx.clipboard) and idle shader pre-compilation.
 i=0
 while [ ! -S "$XDG_RUNTIME_DIR/bus" ] && [ "$i" -lt 50 ]; do i=$((i + 1)); sleep 0.1; done
