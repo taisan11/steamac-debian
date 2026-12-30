@@ -1,0 +1,6 @@
+#!/bin/sh
+# Exit 0 when the launcher enabled SSH for this boot (steamac.ssh=1); 1 to skip ssh.service.
+for word in $(cat /proc/cmdline); do
+    [ "$word" = "steamac.ssh=1" ] && exit 0
+done
+exit 1
