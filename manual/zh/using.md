@@ -12,10 +12,11 @@
 desync 与 Valve 磁盘创建 CA（许可证在 `Resources/licenses`）；图标：
 `host/launcher/AppIcon.icon`（Icon Composer 文档）由 `actool` 编译为 `Assets.car`
 （macOS 26 的 Liquid Glass，macOS 15 用预渲染），外加回退 `AppIcon.icns`；
-带 hypervisor + disable-library-validation 权利的 ad-hoc 签名。应用可移到
+带 hypervisor + disable-library-validation 权利的签名：使用钥匙串中唯一的
+“Developer ID Application”证书，没有时用 ad-hoc 签名。应用可移到
 `/Applications`。
 
-从访达启动（无参数）用包内的内核、initramfs 与层，SteamOS 磁盘取自 设置 → 高级 → 磁盘映像。默认：
+从访达启动（无参数）用包内的内核、initramfs 与层，SteamOS 磁盘取自 设置 → SteamOS → 磁盘映像。默认：
 `~/Library/Application Support/es.fxgam.steamac/steamos.img`；否则用仓库的
 `work/out/steamos.img`（包旁边或构建处）。无磁盘时，会打开设置助理，提供**安装 SteamOS**（见[无需 Docker 创建 SteamOS 磁盘](building.md#无需-docker-创建-steamos-磁盘)）或**使用现有磁盘**
 （映像就地使用从不复制；`scripts/build-image.sh` 也可构建）。磁盘必须是带本布局分区的 SteamOS 原始 GPT 磁盘：选择 Steam Deck 恢复压缩包或 macOS 版 Steam 安装器时会被拒绝，已保存但不合格的磁盘在启动前即被拒绝（STEAMAC-7Y/7Z）。若客户机 initramfs 仍然失败（`steamac-init: FATAL …`），窗口显示错误而不是停在 3%。启动器无法打开或锁定的磁盘（权限、可移除卷访问）会提示检查 Finder → 显示简介 → 共享与权限以及隐私与安全性，并只记日志，不作为崩溃报告发送（STEAMAC-15）；磁盘所在驱动器报告输入/输出错误时同样处理（重新连接、在“磁盘工具”中运行“急救”、保留映像；STEAMAC-15）。虚拟机一端的 gvproxy 网络套接字在虚拟机启动前即连接（并完成 vfkit 握手）：启动磁盘已满时给出说明并拒绝启动，gvproxy 已退出时报告附带其日志的启动错误，而不是在客户机启用 virtio-net 时让 libkrun 崩溃（STEAMAC-82）。释放 HID 设备时一并注销其输入与移除回调：IOHIDDevice 关闭后仍保留它们，而交给 GameController 又交回的普通控制器会经同一引用再次打开（STEAMAC-CV）。若写入磁盘前整个目标文件夹消失，会给出说明且不发送到 Sentry（STEAMAC-CR）。此模式客户机控制台与启动器日志写入
@@ -23,7 +24,8 @@ desync 与 Valve 磁盘创建 CA（许可证在 `Resources/licenses`）；图标
 与 `work/out/steamac-vm` 照常用（除非被标志覆盖，窗口设置对它们同样有效）。
 
 映像在外接盘上时，首次从访达启动 macOS 会问“FX Steam Launcher
-想访问可移动宗卷上的文件”——允许（回应前虚拟机等待磁盘打开）。ad-hoc 签名，重建包后 macOS 可能再问。
+想访问可移动宗卷上的文件”——允许（回应前虚拟机等待磁盘打开）。没有“Developer ID Application”证书时
+使用 ad-hoc 签名，重建包后 macOS 会再问。
 
 一个磁盘映像一次只能被一台虚拟机使用：虚拟机进程退出前持有可写磁盘独占锁
 （`flock`），第二个启动器（应用的另一份拷贝，如 `/Applications` 旁的源码构建，或 `steamac-vm`）以“SteamOS 已在运行”拒绝启动，而非两次挂载同一文件系统（那会损坏 `/home` 与 `/var`）。启动器被杀而客户机仍在关机时，锁会存活。加锁之前的启动器不检查。
@@ -35,7 +37,7 @@ desync 与 Valve 磁盘创建 CA（许可证在 `Resources/licenses`）；图标
 启动器不会给 Mac 的硬盘分区：SteamOS、游戏和存档都在一个磁盘映像文件里。完全删除：
 
 1. 退出 FX Steam Launcher（SteamOS 随之关机）。
-2. 删除设置 → 高级 → 磁盘映像中显示的磁盘映像（默认 `~/Library/Application Support/es.fxgam.steamac/steamos.img`，第 4 步会删除）。位于其他宗卷的磁盘旁边还可能留有 `steamos.provision.img`（首次启动完成前）和下载缓存 `steamos.img.cache`。
+2. 删除设置 → SteamOS → 磁盘映像中显示的磁盘映像（默认 `~/Library/Application Support/es.fxgam.steamac/steamos.img`，第 4 步会删除）。位于其他宗卷的磁盘旁边还可能留有 `steamos.provision.img`（首次启动完成前）和下载缓存 `steamos.img.cache`。
 3. 把“应用程序”中的 `FX Steam Launcher.app` 移到废纸篓。
 4. 在终端删除启动器的数据（磁盘、游戏统计、Moonlight 配对、下载与崩溃报告缓存、日志、已保存的问题报告）和设置：
 
@@ -55,7 +57,7 @@ desync 与 Valve 磁盘创建 CA（许可证在 `Resources/licenses`）；图标
 
 ## Steam 客户端
 
-可以在安装 SteamOS 时通过设置助理选择要启动的 Steam 客户端，也可以在**设置 → 高级 → Steam 客户端**中更改（下次启动时生效，
+可以在安装 SteamOS 时通过设置助理选择要启动的 Steam 客户端，也可以在**设置 → SteamOS → Steam 客户端**中更改（下次启动时生效，
 “重启虚拟机以应用”）；单次启动用 `--steam-client frame|deck|deckbeta`。启动器
 每次启动经内核命令行传递所选 `steamac.steam_client=…`；
 层中 `/usr/lib/steamac/steam-client` 在每次 Steam 启动时读取。Steam 服务仍是原生 SteamOS 服务（`steam.service`）；层只给它加

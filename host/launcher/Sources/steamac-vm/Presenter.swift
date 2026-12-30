@@ -1,4 +1,5 @@
 import AppKit
+import CFrameGeneration
 import Foundation
 import Metal
 import QuartzCore
@@ -29,7 +30,10 @@ final class Presenter: DisplaySink {
     // DisplaySink (GPU thread)
     func scanoutConfigured(_ s: Scanout, changed: Bool) {
         guard s.id == 0, changed, let g = s.geometry else { return }
-        DispatchQueue.main.async { [weak self] in self?.onScanoutResize?(g.width, g.height) }
+        DispatchQueue.main.async { [weak self] in
+            if let view = self?.view, view.renderer.generatingFrames { fx_framegen_invalidate(view.metalLayer) }
+            self?.onScanoutResize?(g.width, g.height)
+        }
     }
 
     /// A guest mode switch is disable_scanout (x2) followed by configure_scanout 10-80 ms later:
@@ -88,7 +92,63 @@ final class VMView: NSView {
     var onStreamChange: (() -> Void)?
     private var streamLayerPolicies: [CAMetalLayer: Bool] = [:]
     @objc dynamic var streamCaptureActive = false {
-        didSet { updateStreamLayers() }
+        didSet {
+            updateStreamLayers()
+            updateFrameGeneration()
+        }
+    }
+
+    var frameGenerationGame: Int? { didSet { updateFrameGeneration() } }
+    private weak var generatingLayer: CAMetalLayer?
+
+    // Vulkan and Neptune/GPTK present through Gamescope. A visible DXMT overlay
+    // replaces that picture: never interpolate the underlying desktop too.
+    var frameGenerationTarget: CAMetalLayer? {
+        guard gameLayersVisible, frameGenerationGame != nil, !streamCaptureActive else { return nil }
+        return activeGameLayer ?? metalLayer
+    }
+
+    @objc private func updateFrameGeneration() {
+        let target = window?.occlusionState.contains(.visible) == true ? frameGenerationTarget : nil
+        if let old = generatingLayer, old !== target { fx_framegen_configure(old, nil, 0) }
+        if let target, let game = frameGenerationGame {
+            fx_framegen_configure(target, window, game)
+            generatingLayer = fx_framegen_for_layer(target) != nil ? target : nil
+        } else {
+            generatingLayer = nil
+        }
+        renderer.generationGame = generatingLayer === metalLayer ? frameGenerationGame : nil
+        // The generator times the frames. A synced layer queues them as well: on a busy GPU nextDrawable then took
+        // 15 ms, a third of the game's frames were lost and the rest came 105 ms late instead of 30. DXMT turns sync
+        // off on its layers itself.
+        let synced = generatingLayer !== metalLayer
+        if metalLayer.displaySyncEnabled != synced { metalLayer.displaySyncEnabled = synced }
+        updateGuestFrameLimit()
+        if generatingLayer == nil {
+            frameGenerationTimer?.invalidate()
+            frameGenerationTimer = nil
+            FrameGenerationMonitor.shared.stopped()
+        } else if frameGenerationTimer == nil {
+            let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in
+                guard let self, let layer = self.generatingLayer else { return }
+                FrameGenerationMonitor.shared.update(fx_framegen_status(layer))
+            }
+            RunLoop.main.add(timer, forMode: .common)
+            frameGenerationTimer = timer
+        }
+    }
+    private var frameGenerationTimer: Timer?
+
+    /// A game drawn by gamescope is held to the generator's rate in the guest, where it also stops rendering the
+    /// rest. DXMT games wait in the generator. Only for a virtual display faster than that rate.
+    var onGuestFrameLimit: ((Int) -> Void)?
+    private(set) var guestFrameLimit = 0
+    private func updateGuestFrameLimit() {
+        let cap = Int(fx_framegen_cap(Double(window?.screen?.maximumFramesPerSecond ?? 0)))
+        let limit = renderer.generatingFrames && guestRefreshRate > cap + 2 ? cap : 0
+        guard limit != guestFrameLimit else { return }
+        guestFrameLimit = limit
+        onGuestFrameLimit?(limit)
     }
 
     private func updateStreamLayers() {
@@ -228,6 +288,7 @@ final class VMView: NSView {
 
     deinit {
         displayDiagnosticTimer?.invalidate()
+        frameGenerationTimer?.invalidate()
         NotificationCenter.default.removeObserver(self)
     }
 
@@ -237,7 +298,10 @@ final class VMView: NSView {
         displayDiagnosticTimer = nil
         let nc = NotificationCenter.default
         nc.removeObserver(self)
+        updateFrameGeneration()
         guard let window else { return }
+        nc.addObserver(self, selector: #selector(updateFrameGeneration),
+                       name: NSWindow.didChangeOcclusionStateNotification, object: window)
         nc.addObserver(self, selector: #selector(displayConfigurationChanged(_:)),
                        name: NSWindow.didChangeScreenNotification, object: window)
         nc.addObserver(self, selector: #selector(displayConfigurationChanged(_:)),
@@ -268,6 +332,7 @@ final class VMView: NSView {
     /// of this screen per guest frame. A variable-refresh screen reports its fastest refresh, so a
     /// frame there is shown when it arrives once that minimum has passed.
     private func updateFramePacing() {
+        updateGuestFrameLimit()
         guard guestRefreshRate > 0, let screen = window?.screen else { return }
         let d = Renderer.minimumFrameDuration(guestRefresh: guestRefreshRate,
                                               refreshInterval: screen.minimumRefreshInterval,
@@ -435,8 +500,8 @@ final class VMView: NSView {
         onStreamChange?()
     }
 
-    /// `flushedAt`: the guest flush time of a new frame (perf stats), 0 for a plain redraw.
-    func redraw(flushedAt: CFTimeInterval = 0) {
+    /// Nil for a plain redraw; zero is a new frame with perf stats off.
+    func redraw(flushedAt: CFTimeInterval? = nil) {
         renderer.draw(to: metalLayer, flushedAt: flushedAt)
         updateCursorLayer()
     }
@@ -448,6 +513,7 @@ final class VMView: NSView {
         didSet {
             Self.applyGameLayers(visible: gameLayersVisible, in: metalLayer)
             updateStreamLayers()
+            updateFrameGeneration()
             Self.applyHUD(metalHUD, gameVisible: gameLayersVisible, main: metalLayer, mainAttached: hudAttached)
             let tracking = gameLayersVisible && activeGameLayer != nil
             if cursorTracking != tracking {

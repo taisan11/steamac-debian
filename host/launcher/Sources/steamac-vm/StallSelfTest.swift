@@ -26,6 +26,8 @@ enum StallSelfTest {
     static func run(_ o: Options) -> Never {
         if let error = StallThreadDiagnostics.selfCheck() { fatal(error) }
         log("stall selftest: PASS bounded host thread snapshot includes named waiting worker")
+        if let error = MainThreadWatchdog.selfCheck() { fatal(error) }
+        log("stall selftest: PASS blocked main thread is logged with its stack")
         // A poll observes hb=1 before host paging delays persistence/UI work by 5 s.
         // Re-reading the clock inside evaluate used to report hb=6 against that hb=1 row.
         guard !StallMonitor.heartbeatTimedOut(at: 101, lastAlive: 100, observationStarted: 1, lastPoll: 101),
@@ -141,6 +143,11 @@ enum StallSelfTest {
                                detail: "Did it close by itself? Report it with the logs of this session.",
                                link: "Report…", duration: 30) {}
         }
+        let gameTitle = "Half Sword"
+        let lowMemory = String(localized: "Your Mac is low on memory")
+        func showEngineNotice() {
+            wc.noticeView.showGameEngine(appid: 4242, title: gameTitle, path: .vulkan, driver: .kosmickrisp)
+        }
         let steps: [Step] = [
             Step(name: "01-boot-overlay-gpu-idle", action: {}, wait: 3.0) {
                 wc.overlay.shown ? expectHidden("boot overlay up, GPU idle 3 s") : "boot overlay should be shown"
@@ -254,15 +261,22 @@ enum StallSelfTest {
             Step(name: "14-setting-on", action: { monitor.enabled = true }, wait: 2.6) {
                 expectShown(title: working, detail: workingDetail)
             },
-            // The notice card (main.swift): a game closed, with Report…; low memory, without a link.
-            Step(name: "14a-notice-game-closed", action: showClosedNotice, wait: 0.6) {
+            // The notice card (main.swift): game closed, low memory and the actual graphics engine.
+            Step(name: "14a-notice-game-closed", action: {
+                showClosedNotice()
+                showEngineNotice()
+            }, wait: 0.6) {
                 expectReportLink(wc.noticeView)
             },
             Step(name: "14b-notice-low-memory", action: {
-                wc.noticeView.show(symbol: "memorychip.fill", tint: 0xf0a030, title: "Your Mac is low on memory",
-                                   detail: "Half Sword may stutter or close. Quit other apps to free memory.", duration: 30)
+                wc.noticeView.show(symbol: "memorychip.fill", tint: 0xf0a030, title: lowMemory,
+                                   detail: String(localized: "\(gameTitle) may stutter or close. Quit other apps to free memory."),
+                                   duration: 30)
+                showEngineNotice()
             }, wait: 0.6) {
-                wc.noticeView.shown && wc.noticeView.linkFrame.isEmpty ? nil : "low-memory notice (no link) should replace it"
+                let notice = wc.noticeView
+                return notice.shown && notice.linkFrame.isEmpty && notice.currentTitle == lowMemory
+                    ? nil : "the engine notice must not replace the memory warning"
             },
             Step(name: "14c-notice-during-fade", action: {
                 wc.noticeView.hide()
@@ -273,8 +287,17 @@ enum StallSelfTest {
             Step(name: "14d-notice-hidden", action: { wc.noticeView.hide() }, wait: 0.6) {
                 wc.noticeView.isIdle ? nil : "notice should be hidden and idle"
             },
-            Step(name: "15-shutdown", action: { guest("shutdown poweroff\n") }, wait: 0.6) {
-                wc.overlay.shown && progress.state.phase == .shutdown(reboot: false)
+            Step(name: "14e-notice-engine", action: showEngineNotice, wait: 0.6) {
+                let notice = wc.noticeView
+                return notice.shown && notice.linkFrame.isEmpty && notice.currentTitle == gameTitle
+                    && notice.currentDetail.contains("KosmicKrisp") ? nil : "expected the game's title and the booted Vulkan driver"
+            },
+            Step(name: "15-shutdown", action: {
+                wc.noticeView.hideGameEngine(appid: 4242)
+                guest("shutdown poweroff\n")
+            }, wait: 0.6) {
+                guard wc.noticeView.isIdle else { return "the finished game's engine notice should be gone" }
+                return wc.overlay.shown && progress.state.phase == .shutdown(reboot: false)
                     ? expectHidden("shutdown overlay") : "shutdown overlay should be shown"
             },
         ]

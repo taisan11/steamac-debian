@@ -15,7 +15,8 @@ OUT ?= build
 CC = clang
 
 WINEMETAL = $(DXMT)/src/winemetal
-INC = -Iinclude -Isrc -I../host/vrhost/include -I../guest/vr/include -I$(WINEMETAL) -I$(DXMT)/src/airconv
+FRAMEGEN = ../host/launcher/Sources/CFrameGeneration
+INC = -Iinclude -Isrc -I$(FRAMEGEN)/include -I../host/vrhost/include -I../guest/vr/include -I$(WINEMETAL) -I$(DXMT)/src/airconv
 CFLAGS = -O2 -g -Wall -Wno-unused-function $(INC)
 FRAMEWORKS = -framework Foundation -framework Metal -framework MetalFX -framework QuartzCore -framework Cocoa \
              -framework CoreGraphics -framework ColorSync -framework CoreFoundation -framework IOSurface
@@ -32,7 +33,7 @@ AIRCONV = $(DXMT_BUILD)/src/airconv/darwin/libairconv.a $(DXMT_BUILD)/libs/DXBCP
 # in sync with the host objects, including the protocol headers outside wmtr/.
 WINEMETAL_HEADERS = $(WINEMETAL)/winemetal.h $(WINEMETAL)/winemetal_thunks.h
 THUNK_HEADERS = $(WINEMETAL_HEADERS) $(WINEMETAL)/airconv_thunks.h $(DXMT)/src/airconv/airconv_public.h
-HOST_INPUTS = src/wmtr_host.m include/*.h $(THUNK_HEADERS) src/wmtr_calls.inc \
+HOST_INPUTS = src/wmtr_host.m include/*.h $(THUNK_HEADERS) src/wmtr_calls.inc $(FRAMEGEN)/include/CFrameGeneration.h \
   src/wmtr_objects.h src/wmtr_objects.inc src/wmtr_object_cmds.inc
 VR_INPUTS = src/wmtr_vr.m include/wmtr_vr.h $(WINEMETAL_HEADERS) \
   ../host/vrhost/include/vrlink.h ../guest/vr/include/steamac_vr_guest.h
@@ -52,6 +53,8 @@ $(OUT)/cache.o: $(WINEMETAL)/unix/cache.c $(WINEMETAL_HEADERS) | $(OUT)
 	$(CC) $(CFLAGS) -ObjC -c $< -o $@
 $(OUT)/wmtr_host.o: $(HOST_INPUTS) | $(OUT)
 	$(CC) $(CFLAGS) -ObjC -c $< -o $@
+$(OUT)/wmtr_framegen.o: $(FRAMEGEN)/FrameGeneration.m $(FRAMEGEN)/include/CFrameGeneration.h | $(OUT)
+	$(CC) $(CFLAGS) -fobjc-arc -c $< -o $@
 $(OUT)/wmtr_vr.o: $(VR_INPUTS) | $(OUT)
 	$(CC) $(CFLAGS) -ObjC -c $< -o $@
 $(OUT)/wmtr_store.o: $(STORE_INPUTS) | $(OUT)
@@ -62,14 +65,17 @@ $(OUT)/libwmtr_host.dylib: $(OUT)/wmtr_host.o $(OUT)/wmtr_vr.o $(OUT)/wmtr_store
 	$(CC) -dynamiclib -install_name @rpath/libwmtr_host.dylib -o $@ $^ $(LLVM_LIBS) $(FRAMEWORKS) -lsqlite3
 	codesign -s - -f $@
 
-test: $(OUT)/wmtr_loopback $(OUT)/wmtr_present_test $(OUT)/wmtr_spin_test $(OUT)/wmtr_lifetime_test $(OUT)/wmtr_dxmt_test $(OUT)/dxmt_test.metallib
+test: $(OUT)/wmtr_framegen_test $(OUT)/wmtr_loopback $(OUT)/wmtr_present_test $(OUT)/wmtr_spin_test $(OUT)/wmtr_lifetime_test $(OUT)/wmtr_dxmt_test $(OUT)/dxmt_test.metallib
 	./$(OUT)/wmtr_loopback
 	WMTR_TEST_TRIGGER=1 ./$(OUT)/wmtr_loopback
 	WMTR_CLIENT_HANDLES=0 ./$(OUT)/wmtr_loopback
 	./$(OUT)/wmtr_present_test
+	./$(OUT)/wmtr_framegen_test
 	./$(OUT)/wmtr_spin_test
 	./$(OUT)/wmtr_lifetime_test
 	./$(OUT)/wmtr_dxmt_test $(OUT)/dxmt_test.metallib
+$(OUT)/wmtr_framegen_test: tests/wmtr_framegen_test.m tests/framegen_scene.h $(OUT)/wmtr_framegen.o
+	$(CC) $(CFLAGS) -fobjc-arc -o $@ $(filter-out %.h,$^) $(FRAMEWORKS)
 $(OUT)/wmtr_lifetime_test: tests/wmtr_lifetime_test.m $(HOST_INPUTS) $(VR_INPUTS) $(STORE_INPUTS) | $(OUT)
 	$(CC) $(CFLAGS) -o $@ tests/wmtr_lifetime_test.m src/wmtr_vr.m src/wmtr_store.m -framework Foundation -framework Metal -framework Cocoa -framework QuartzCore -framework IOSurface
 $(OUT)/wmtr_spin_test: tests/wmtr_spin_test.c include/wmtr_spin.h | $(OUT)

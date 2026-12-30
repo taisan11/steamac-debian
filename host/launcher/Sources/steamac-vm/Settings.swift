@@ -24,7 +24,7 @@ final class LauncherSettings: ObservableObject {
              closeAction, followMacTime, shareClipboard, shareConcealedClipboard
         // Display
         case dpiSource, fixedDPI, fixedWidthMM, fixedHeightMM, refreshRate, followWindowSize, windowWidth, windowHeight,
-             windowSizePreset, retinaResolution, metalHUD, superResolution, fullscreenBehindNotch
+             windowSizePreset, retinaResolution, metalHUD, superResolution, frameGeneration, fullscreenBehindNotch
         // Mouse
         case autoCaptureGames, cursorSize, gameNames
         // Controller
@@ -342,6 +342,8 @@ final class LauncherSettings: ObservableObject {
     @Published var metalHUD = false { didSet { save(.metalHUD, metalHUD) } }
     /// MetalFX spatial upscaling of the guest picture to the window's pixel size (Renderer); applies now.
     @Published var superResolution = false { didSet { save(.superResolution, superResolution) } }
+    /// Host-only default for the focused game; a game profile may override it.
+    @Published var frameGeneration = false { didSet { save(.frameGeneration, frameGeneration) } }
     /// Full screen covers the strip beside and behind the camera housing (VMWindow); read each
     /// time the window enters full screen.
     @Published var fullscreenBehindNotch = false { didSet { save(.fullscreenBehindNotch, fullscreenBehindNotch) } }
@@ -465,6 +467,7 @@ final class LauncherSettings: ObservableObject {
         bool(.retinaResolution, &retinaResolution)
         bool(.metalHUD, &metalHUD)
         bool(.superResolution, &superResolution)
+        bool(.frameGeneration, &frameGeneration)
         bool(.fullscreenBehindNotch, &fullscreenBehindNotch)
         if let height = d.object(forKey: Key.cursorSize.rawValue) as? Int,
            let size = CursorSize(rawValue: height) { cursorSize = size }
@@ -550,6 +553,7 @@ final class LauncherSettings: ObservableObject {
         case .retinaResolution: guard let b else { return false }; retinaResolution = b
         case .metalHUD: guard let b else { return false }; metalHUD = b
         case .superResolution: guard let b else { return false }; superResolution = b
+        case .frameGeneration: guard let b else { return false }; frameGeneration = b
         case .fullscreenBehindNotch: guard let b else { return false }; fullscreenBehindNotch = b
         case .autoCaptureGames: guard let b else { return false }; autoCaptureGames = b
         case .cursorSize:
@@ -610,7 +614,7 @@ final class LauncherSettings: ObservableObject {
         fixedHeightMM = fresh.fixedHeightMM; refreshRate = fresh.refreshRate; followWindowSize = fresh.followWindowSize
         windowWidth = fresh.windowWidth; windowHeight = fresh.windowHeight; windowSizePreset = fresh.windowSizePreset
         retinaResolution = fresh.retinaResolution
-        metalHUD = fresh.metalHUD; superResolution = fresh.superResolution
+        metalHUD = fresh.metalHUD; superResolution = fresh.superResolution; frameGeneration = fresh.frameGeneration
         fullscreenBehindNotch = fresh.fullscreenBehindNotch
         autoCaptureGames = fresh.autoCaptureGames
         cursorSize = fresh.cursorSize
@@ -683,6 +687,10 @@ final class LauncherSettings: ObservableObject {
     // MARK: per-game profiles
 
     func profile(for appid: Int) -> GameProfile { profiles[appid] ?? GameProfile() }
+
+    func frameGenerationEnabled(for appid: Int) -> Bool {
+        profiles[appid]?.frameGeneration ?? frameGeneration
+    }
 
     func setProfile(_ profile: GameProfile, for appid: Int) {
         guard appid > 0 else { return }

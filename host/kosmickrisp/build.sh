@@ -47,6 +47,7 @@ if [ "${1:-}" = clean ]; then
 	exit 0
 fi
 
+inputs=$(python3 "$root/scripts/guest-artifacts.py" begin kosmickrisp)
 [ "$(uname -m)" = arm64 ] || { echo "KosmicKrisp needs Apple silicon" >&2; exit 1; }
 macos=$(sw_vers -productVersion | cut -d. -f1)
 [ "$macos" -ge 26 ] || { echo "KosmicKrisp needs macOS 26 or newer (Metal 4); this is macOS $macos" >&2; exit 1; }
@@ -118,7 +119,7 @@ built=$work/build/src/kosmickrisp/vulkan/libvulkan_kosmickrisp.dylib
 # Name every regression so a missing or empty suite fails the build.
 PATH="$clc/bin:$work/venv/bin:$PATH" MACOSX_DEPLOYMENT_TARGET=26.0 meson test -C "$work/build" \
 	--suite steamac --num-processes 1 --print-errorlogs \
-	util_queue_finish nir_object_ids compile_queue queue_history msl_text
+	util_queue_finish nir_object_ids compile_queue queue_history msl_text task_queue
 
 # --- stage
 stage=$work/stage
@@ -181,6 +182,7 @@ lib=$out/lib/libvulkan_kosmickrisp.dylib
 cp "$staged" "$lib.tmp.$$"
 mv -f "$lib.tmp.$$" "$lib"
 mv -f "$out/KOSMICKRISP.txt.tmp.$$" "$out/KOSMICKRISP.txt"
+python3 "$root/scripts/guest-artifacts.py" finish kosmickrisp "$inputs"
 
 echo ">> $lib"
 otool -L "$lib"

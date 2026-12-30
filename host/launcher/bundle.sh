@@ -36,6 +36,7 @@ die() { echo "bundle.sh: $*" >&2; exit 1; }
 # Fail before notices/staging (and before touching an existing app).
 [[ -f "$WORKER" && -x "$WORKER" ]] || die "missing render worker: $WORKER (run host/virglrenderer/build.sh --neptune)"
 [[ -f "$ADAPTER" ]] || die "missing D3DMetal adapter: $ADAPTER (run host/virglrenderer/build-neptune-d3dmetal.sh)"
+[[ -f "$OUT/Frameworks/libsteamac_voucher_guard.dylib" ]] || die "missing voucher guard: $OUT/Frameworks/libsteamac_voucher_guard.dylib (rebuild the launcher)"
 
 rm -rf "$STAGE"
 trap 'rm -rf "$STAGE"' EXIT
@@ -98,6 +99,7 @@ libs=(libkrun.2.dylib libvirglrenderer.1.dylib libvulkan_kosmickrisp.dylib)
 for lib in "${libs[@]}"; do
     copy_lib "$KRUN_PREFIX/lib/$lib"
 done
+install -m 755 "$OUT/Frameworks/libsteamac_voucher_guard.dylib" "$FW/libsteamac_voucher_guard.dylib"
 
 # These Intel binaries do not link each other, our ARM64 libraries, or the user's
 # GPTK. Keep their load commands as built; don't follow dependencies into the app.

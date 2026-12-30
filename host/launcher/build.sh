@@ -43,6 +43,12 @@ cp "$HERE/Info.plist" "$PLIST.new"
 version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$PLIST.new")
 /usr/libexec/PlistBuddy -c "Add :CFBundleVersion string $version" "$PLIST.new"
 
+# Interposes one libSystem call for the whole process (voucher_guard.c). dyld honours that only in a
+# library linked at launch, so it is a dylib of its own, needed although nothing refers to it.
+GUARD="$HERE/.build/libsteamac_voucher_guard.dylib"
+clang -O2 -Wall -Wextra -Werror -arch arm64 -mmacosx-version-min=15.0 -fvisibility=hidden -dynamiclib \
+    -install_name @rpath/libsteamac_voucher_guard.dylib -o "$GUARD" "$HERE/voucher-guard/voucher_guard.c"
+
 SWIFT_FLAGS=(
     -c release
     --package-path "$HERE"
@@ -52,6 +58,7 @@ SWIFT_FLAGS=(
     -Xlinker -rpath -Xlinker @executable_path/host/lib
     -Xlinker -rpath -Xlinker @executable_path/Frameworks
     -Xlinker -rpath -Xlinker "$KRUN_PREFIX/lib"
+    -Xlinker -needed_library -Xlinker "$GUARD"
     -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __info_plist -Xlinker "$PLIST"
     -Xswiftc -emit-localized-strings -Xswiftc -emit-localized-strings-path -Xswiftc "$HERE/.build/stringsdata"
 )
@@ -101,6 +108,8 @@ fi
 
 codesign --force --sign - --entitlements "$HERE/steamac-vm.entitlements" "$tmp"
 mv -f "$tmp" "$OUT/steamac-vm"
+mkdir -p "$OUT/Frameworks"
+install -m 755 "$GUARD" "$OUT/Frameworks/libsteamac_voucher_guard.dylib"
 # Bundle.main of the bare dev binary resolves its .lproj directories next to it.
 for lproj in "$HERE/.build/l10n"/*.lproj; do
     rm -rf "$OUT/$(basename "$lproj")"

@@ -1,4 +1,5 @@
 import CKrun
+import CFrameGeneration
 import Foundation
 import Metal
 import MetalFX
@@ -25,6 +26,12 @@ final class Renderer {
     var onFirstOnScreen: (() -> Void)?
     private var textureGeneration = -1
     private var lastCommandBuffer: MTLCommandBuffer?
+    var generationGame: Int? {
+        didSet {
+            if oldValue != generationGame { deferredDraw = nil }
+        }
+    }
+    var generatingFrames: Bool { generationGame != nil }
     /// Minimum time each new drawable stays on screen (`present(_:afterMinimumDuration:)`), set by
     /// VMView from the guest refresh rate and its screen (`minimumFrameDuration(...)`); 0 = the
     /// next refresh. The guest clock is not phase-locked to the Mac's, so a frame flushed near a
@@ -39,7 +46,7 @@ final class Renderer {
     /// waiting one already take the layer's three. The texture then holds the newest frame.
     private var queuedPresents = 0
     private var lastQueuedPresent: CFTimeInterval = 0
-    private var deferredDraw: (layer: CAMetalLayer, flushedAt: CFTimeInterval)?
+    private var deferredDraw: (layer: CAMetalLayer, flushedAt: CFTimeInterval?)?
     /// A presented handler can be missed (a window going off screen): after this long the count
     /// is ignored, and a timer draws a deferred frame even if the guest sends no new one.
     private static let presentedHandlerTimeout: CFTimeInterval = 0.1
@@ -69,6 +76,10 @@ final class Renderer {
     /// The MetalFX spatial scaler runs on this Mac's GPU (every Apple silicon Mac).
     static let superResolutionSupported: Bool =
         MTLCreateSystemDefaultDevice().map { MTLFXSpatialScalerDescriptor.supportsDevice($0) } ?? false
+    static let frameGenerationSupported: Bool = {
+        guard #available(macOS 26, *), let device = MTLCreateSystemDefaultDevice() else { return false }
+        return MTLFXFrameInterpolatorDescriptor.supportsDevice(device)
+    }()
     /// Scaler + its output texture for the current input format/size -> output size.
     private var scaler: MTLFXSpatialScaler?
     private var upscaled: MTLTexture?
@@ -267,31 +278,69 @@ final class Renderer {
         enc.endEncoding()
     }
 
-    /// `flushedAt` > 0 marks a new guest frame for the perf stats (on-screen time and latency).
-    func draw(to layer: CAMetalLayer, flushedAt: CFTimeInterval = 0) {
+    private func deferDraw(to layer: CAMetalLayer, flushedAt timestamp: CFTimeInterval?, by delay: CFTimeInterval) {
+        deferredDraw = (layer, timestamp ?? deferredDraw?.flushedAt)
+        guard !deferredDrawTimerArmed else { return }
+        deferredDrawTimerArmed = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+            guard let self else { return }
+            self.deferredDrawTimerArmed = false
+            if let d = self.deferredDraw { self.draw(to: d.layer, flushedAt: d.flushedAt, again: true) }
+        }
+    }
+
+    /// Only guest frames have a timestamp (zero if perf stats are off).
+    func draw(to layer: CAMetalLayer, flushedAt timestamp: CFTimeInterval? = nil, again: Bool = false) {
+        if generatingFrames, timestamp != nil, !again { fx_framegen_scanout_arrived(layer) }
         let paced = minimumFrameDuration > 0
         if paced, queuedPresents >= 1 {
             let waited = CACurrentMediaTime() - lastQueuedPresent
             if waited < Self.presentedHandlerTimeout {
-                deferredDraw = (layer, max(flushedAt, deferredDraw?.flushedAt ?? 0))
-                if !deferredDrawTimerArmed {
-                    deferredDrawTimerArmed = true
-                    DispatchQueue.main.asyncAfter(deadline: .now() + (Self.presentedHandlerTimeout - waited)) { [weak self] in
-                        guard let self else { return }
-                        self.deferredDrawTimerArmed = false
-                        if let d = self.deferredDraw { self.draw(to: d.layer, flushedAt: d.flushedAt) }
-                    }
-                }
+                deferDraw(to: layer, flushedAt: timestamp, by: Self.presentedHandlerTimeout - waited)
                 return
             }
             queuedPresents = 0
         }
+        if generatingFrames, timestamp != nil {
+            // gamescope also repaints for the pointer and overlays: keep to the rate that leaves room for
+            // generated frames, always with the newest picture.
+            let delay = fx_framegen_scanout_delay(layer)
+            if delay > 0 { return deferDraw(to: layer, flushedAt: timestamp, by: delay) }
+        }
         deferredDraw = nil
+        let flushedAt = timestamp ?? 0
         let perf = flushedAt > 0 ? PerfStats.shared : nil
         let t0 = perf != nil ? CACurrentMediaTime() : 0
         guard layer.drawableSize.width >= 1, layer.drawableSize.height >= 1,
-              let drawable = layer.nextDrawable(),
               let cb = queue.makeCommandBuffer() else { return }
+        if generatingFrames {
+            // Resizes, screenshots and the initial HUD attachment need a native present.
+            if timestamp != nil, texture != nil, captureNextDraw == nil, onFirstOnScreen == nil {
+                let completed = perf.map { _ in CompletionTime() }
+                let presented: ((Double) -> Void)? = completed.map { timing in
+                    { at in perf?.presented(at: at, completedAt: timing.at) }
+                }
+                switch fx_framegen_scanout(layer, cb, minimumFrameDuration, { target in
+                    self.encode(into: target, commandBuffer: cb)
+                    if let perf, let completed {
+                        cb.addCompletedHandler { _ in
+                            completed.at = CACurrentMediaTime()
+                            perf.rendered(flushedAt: flushedAt)
+                        }
+                    }
+                }, presented) {
+                case .taken:
+                    cb.commit()
+                    lastCommandBuffer = cb
+                    return
+                case .busy: return deferDraw(to: layer, flushedAt: timestamp, by: 0.004)
+                default: break
+                }
+            } else {
+                fx_framegen_invalidate(layer)
+            }
+        }
+        guard let drawable = layer.nextDrawable() else { return }
         if onFirstOnScreen != nil {
             drawable.addPresentedHandler { [weak self] d in
                 guard d.presentedTime > 0 else { return }   // dropped, or the window is not on screen yet

@@ -8,6 +8,9 @@ let package = Package(
     platforms: [.macOS("27.0")],
     targets: [
         .systemLibrary(name: "CKrun", path: "Sources/CKrun"),
+        .target(name: "CFrameGeneration", cSettings: [.unsafeFlags(["-fobjc-arc"])]),
+        // Stack of a blocked main thread (MainThreadWatchdog).
+        .target(name: "CStackSample", path: "Sources/CStackSample"),
         // zstd decoder (sources fetched by fetch-zstd.sh into Sources/CZstd/zstd, included by czstd.c).
         .target(name: "CZstd", path: "Sources/CZstd", exclude: ["zstd"]),
         // ENet for the Moonlight host's control stream (fetch-enet.sh: sources into Sources/CEnet/enet,
@@ -30,11 +33,12 @@ let package = Package(
         ),
         .executableTarget(
             name: "steamac-vm",
-            dependencies: ["CKrun", "CZstd", "CEnet", "CNanors"],
+            dependencies: ["CKrun", "CFrameGeneration", "CZstd", "CEnet", "CNanors", "CStackSample"],
             path: "Sources/steamac-vm",
             linkerSettings: [
                 .linkedFramework("AppKit"),
                 .linkedFramework("Metal"),
+                .linkedFramework("MetalFX"),
                 .linkedFramework("QuartzCore"),
                 .linkedFramework("GameController"),
                 .linkedFramework("ImageIO"),

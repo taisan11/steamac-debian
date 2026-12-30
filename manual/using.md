@@ -13,11 +13,12 @@ addition to `work/out/steamac-vm` (`host/launcher/bundle.sh`): `es.fxgam.steamac
 desync, and Valve's CA for disk creation (licenses are in `Resources/licenses`); the icon:
 `host/launcher/AppIcon.icon` (an Icon Composer document) is compiled by `actool` into `Assets.car`
 (Liquid Glass on macOS 26, ready-made renders for macOS 15), with a fallback `AppIcon.icns`;
-ad-hoc signing with hypervisor + disable-library-validation entitlements. The app can be moved to
+signing with hypervisor + disable-library-validation entitlements, with the only “Developer ID
+Application” certificate in Keychain, otherwise ad hoc. The app can be moved to
 `/Applications`.
 
 Launching from Finder (without arguments) uses the kernel, initramfs, and layer from the bundle,
-and the SteamOS disk from Settings → Advanced → Disk image. By default:
+and the SteamOS disk from Settings → SteamOS → Disk image. By default:
 `~/Library/Application Support/es.fxgam.steamac/steamos.img`; otherwise, the repository's
 `work/out/steamos.img` (next to the bundle or where it was built). If there is no disk, the
 setup assistant opens and offers **Install SteamOS** (see [Creating the SteamOS disk without Docker](building.md#creating-the-steamos-disk-without-docker)) or **Use an Existing Disk**
@@ -39,7 +40,8 @@ flags).
 
 If the image is on an external disk, on the first launch from Finder macOS asks “FX Steam Launcher
 would like to access files on a removable volume” — allow it (the VM waits for the disk to open
-until you respond). Signing is ad-hoc, so macOS may ask again after the bundle is rebuilt.
+until you respond). Without a “Developer ID Application” certificate the app is signed ad hoc, and
+macOS asks again after the bundle is rebuilt.
 
 One disk image can only be used by one VM at a time: the VM process holds an exclusive lock
 (`flock`) on the writable disk until it exits, and a second launcher (another copy of the app, e.g.
@@ -59,7 +61,7 @@ The launcher does not partition the Mac's drive: SteamOS, its games and saves li
 file. To remove everything:
 
 1. Quit FX Steam Launcher (SteamOS shuts down with it).
-2. Delete the disk image shown in Settings → Advanced → Disk image (by default
+2. Delete the disk image shown in Settings → SteamOS → Disk image (by default
    `~/Library/Application Support/es.fxgam.steamac/steamos.img`, deleted in step 4). A disk on another
    volume may also leave `steamos.provision.img` (until its first start finished) and the download cache
    `steamos.img.cache` next to it.
@@ -101,7 +103,7 @@ also open the catalogs directly. To check a language without changing the system
 ## Steam client
 
 Choose which Steam client SteamOS launches in the setup assistant when installing SteamOS, or in
-**Settings → Advanced → Steam client** (applies on next start,
+**Settings → SteamOS → Steam client** (applies on next start,
 “Restart VM to apply”); for a single launch, use `--steam-client frame|deck|deckbeta`. The launcher
 passes the selection on every boot in the kernel cmdline as `steamac.steam_client=…`;
 `/usr/lib/steamac/steam-client` in the layer reads it each time Steam starts. The Steam service

@@ -507,6 +507,7 @@ do {
         _ = progressPort.send("cursor-track \(tracking ? 1 : 0)")
     }
     wc.view.onCursorTrackingChange = { sendCursorTracking($0) }
+    wc.view.onGuestFrameLimit = { _ = progressPort.send("fps-limit \($0)") }
     progress.onCursorReady = { [weak wc] in
         wc?.view.guestCursorVisibility(false)
         sendCursorTracking(wc?.view.cursorTracking ?? false)
@@ -636,6 +637,32 @@ do {
                            detail: String(localized: "\(gameStats.title(of: id)) may stutter or close. Quit other apps to free memory."),
                            duration: 10)
     }
+    progress.onHomeFull = {
+        guard !options.headless else { return }
+        let alert = NSAlert()
+        alert.alertStyle = .critical
+        alert.messageText = String(localized: "The SteamOS disk is full")
+        alert.informativeText = String(localized: "Steam cannot start without free space. Grow the disk to make room; your games and saves stay.")
+        alert.addButton(withTitle: String(localized: "OK"))
+        alert.beginSheetModal(for: wc.window)
+    }
+    // The Mac's disk filling up: SteamOS then gets write errors (HostDiskSpace).
+    let hostDisk = options.disks.first { !$0.readOnly }.map { disk in
+        HostDiskSpace(diskPath: disk.path) { level, free in
+            // While SteamOS starts only a full disk matters: it may be why Steam never appears.
+            let booting = progress.state.phase == .boot
+            guard !wc.overlay.shown || (booting && level == .full) else { return false }
+            let left = String(format: "%.1f", Double(free) / 1e9)
+            wc.noticeView.show(symbol: "externaldrive.fill.badge.exclamationmark", tint: 0xf0a030,
+                               title: level == .full ? String(localized: "Your Mac's disk is almost full")
+                                   : String(localized: "Your Mac is running out of disk space"),
+                               detail: booting ? String(localized: "\(left) GB left. SteamOS may not start. Free up space on the Mac, then restart SteamOS.")
+                                   : String(localized: "\(left) GB left. When it is full, SteamOS cannot save games. Free up space on the Mac."),
+                               duration: level == .full ? 60 : 20)
+            return true
+        }
+    }
+    hostDisk?.start()
     MainActor.assumeIsolated { ReportControl.open = { openReport("control", on: wc.window) } }
     MainMenu.install(target: lifecycle, settings: #selector(Lifecycle.menuSettings), report: #selector(Lifecycle.menuReport),
                      restart: #selector(Lifecycle.menuRestart), suspend: #selector(Lifecycle.menuSuspend),
@@ -671,8 +698,10 @@ do {
     }
     console.start()
     vm.start()
+    let mainWatchdog = MainThreadWatchdog()
+    mainWatchdog.start()
     withExtendedLifetime((presenter, gamepad, progressPort, supervisorWatch, perfSubscription, gamePause, suspender, clipboard,
-                          gameStats, streamCapture, streamInput, streamHost, streamPrompt, streamSubscription, streamStatusSubscription)) {
+                          gameStats, hostDisk, mainWatchdog, streamCapture, streamInput, streamHost, streamPrompt, streamSubscription, streamStatusSubscription)) {
         app.run()
     }
 } catch let error as DiskLock.InUse {

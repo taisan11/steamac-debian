@@ -3,17 +3,45 @@ import Combine
 import Foundation
 import SwiftUI
 
+extension GuestGraphicsPath {
+    var name: String {
+        switch self {
+        case .vulkan: return "Vulkan"
+        case .dxmt: return "DXMT"
+        case .gptk: return "GPTK"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .vulkan: return "cube"
+        case .dxmt: return "bolt.fill"
+        case .gptk: return "hammer.fill"
+        }
+    }
+
+    func displayName(driver: LauncherSettings.VulkanDriver) -> String {
+        switch self {
+        case .vulkan: return "Vulkan · " + driver.name
+        case .dxmt: return name
+        case .gptk: return "GPTK (D3DMetal)"
+        }
+    }
+}
+
 /// Host-only driver choice is deliberately absent from the guest payload.
 struct GameProfile: Codable, Equatable {
     var gfx: String?
     var driver: String?
     var env = ""
-    var isDefault: Bool { gfx == nil && driver == nil && env.isEmpty }
+    var frameGeneration: Bool?
+    var isDefault: Bool { gfx == nil && driver == nil && env.isEmpty && frameGeneration == nil }
 
-    init(gfx: String? = nil, driver: String? = nil, env: String = "") {
+    init(gfx: String? = nil, driver: String? = nil, env: String = "", frameGeneration: Bool? = nil) {
         self.gfx = gfx
         self.driver = driver
         self.env = env
+        self.frameGeneration = frameGeneration
     }
     /// Every field is optional in the stored JSON: a profile without launch words (or written by
     /// hand, `defaults write … profile.<appid>`) must not be dropped.
@@ -22,6 +50,7 @@ struct GameProfile: Codable, Equatable {
         gfx = try c.decodeIfPresent(String.self, forKey: .gfx)
         driver = try c.decodeIfPresent(String.self, forKey: .driver)
         env = try c.decodeIfPresent(String.self, forKey: .env) ?? ""
+        frameGeneration = try c.decodeIfPresent(Bool.self, forKey: .frameGeneration)
     }
 
     private static let word = try! NSRegularExpression(pattern: "^(VKD3D|DXVK|PROTON|WINE|MESA|RADV|VK|DXMT|MTL|STEAMAC)_[A-Z0-9_]*=[A-Za-z0-9_.,:;+-]*$")

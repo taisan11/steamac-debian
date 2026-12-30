@@ -708,7 +708,27 @@ private struct DisplayTab: View {
                            now: true)
                 }
                 .disabled(!Renderer.superResolutionSupported && !settings.superResolution)
+                Toggle(isOn: $settings.frameGeneration) {
+                    Label2(title: "Frame generation",
+                           detail: Renderer.frameGenerationSupported
+                               ? String(localized: "MetalFX inserts one frame between game frames on all engines. On screens of 100 Hz and more the game is held to half the refresh rate; on slower ones it must stay below that itself. Adds input lag. Override this in each game’s settings.")
+                               : String(localized: "MetalFX frame generation requires macOS 26 or later and a supported GPU."),
+                           now: true)
+                }
+                .disabled(!Renderer.frameGenerationSupported && !settings.frameGeneration)
+                FrameGenerationStatusText()
             }
+        }
+    }
+}
+
+/// Live status of the focused game's generator under the Frame generation setting.
+private struct FrameGenerationStatusText: View {
+    @ObservedObject private var monitor = FrameGenerationMonitor.shared
+
+    var body: some View {
+        if let text = monitor.text {
+            Text(verbatim: text).font(.callout).foregroundStyle(.secondary)
         }
     }
 }

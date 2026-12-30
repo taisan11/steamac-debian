@@ -26,6 +26,7 @@
 #include "wmtr_wire.h"
 #include "wmtr_host.h"
 #include "wmtr_vr.h"
+#import "CFrameGeneration.h"
 
 typedef int NTSTATUS;
 typedef NTSTATUS (*impl_fn)(void *);
@@ -528,21 +529,6 @@ layer_policy_on_present(id<MTLCommandBuffer> cb, id drawable) {
       if ([view respondsToSelector:@selector(gameLayersVisible)])
         [view setValue:[view valueForKey:@"gameLayersVisible"] forKey:@"gameLayersVisible"];
     });
-  }];
-}
-
-/* Actual drawable timings, not completed-command-buffer or extrapolated scanout times.
- * No executor/context capture: Metal may deliver this after the guest exits. */
-static void
-trace_drawable_present(id drawable, double duration) {
-  static int enabled = -1;
-  if (enabled < 0) enabled = getenv("WMTR_PRESENT_TRACE") != NULL;
-  if (!enabled || !drawable) return;
-  double submitted = CACurrentMediaTime();
-  [drawable addPresentedHandler:^(id<MTLDrawable> shown) {
-    double t = shown.presentedTime;
-    LOG(0, "present timing: drawable=%llu submitted=%.9f presented=%.9f latency_ms=%.3f minimum_ms=%.3f\n",
-        (unsigned long long)shown.drawableID, submitted, t, t > 0 ? (t - submitted) * 1000 : -1, duration * 1000);
   }];
 }
 
@@ -1140,7 +1126,23 @@ host_call(struct wmtr_host *h, uint16_t call, uint8_t *params, const struct wmtr
     layer_policy_on_present(cb, (id)((struct unixcall_generic_obj_obj_noret *)params)->arg);
     stream_capture_present(cb, (id)((struct unixcall_generic_obj_obj_noret *)params)->arg);
     double duration = call == 48 ? ((struct unixcall_generic_obj_obj_double_noret *)params)->arg1 : 0;
-    trace_drawable_present((id)((struct unixcall_generic_obj_obj_noret *)params)->arg, duration);
+    id<CAMetalDrawable> drawable = (id)((struct unixcall_generic_obj_obj_noret *)params)->arg;
+    if ([drawable respondsToSelector:@selector(layer)] &&
+        [fx_framegen_for_drawable(drawable) submitDrawable:drawable buffer:cb duration:duration
+          bypass:atomic_load_explicit(&stream_capture_active, memory_order_relaxed) || atomic_load(&h->vr) != NULL])
+      return STATUS_SUCCESS;
+    fx_framegen_trace(drawable, duration, NO);
+  }
+  if (call == 67) {
+    struct unixcall_generic_obj_obj_ret *p = (void *)params;
+    id<FXFramePresenting> generator = fx_framegen_for_layer((CAMetalLayer *)p->handle);
+    [generator waitForSlot];
+    id<CAMetalDrawable> frame = [generator nextFrame:(CAMetalLayer *)p->handle];
+    if (frame) {
+      p->ret = (obj_handle_t)frame;
+      keep_autoreleased(h, r->h.slot, call, params);
+      return STATUS_SUCCESS;
+    }
   }
   NTSTATUS st = f(params);
   if (st == STATUS_SUCCESS && call == 67 && !((struct unixcall_generic_obj_obj_ret *)params)->ret &&

@@ -142,7 +142,7 @@ final class WindowController: NSObject, NSWindowDelegate {
     let overlay: OverlayView
     /// "Still working" card shown when the guest GPU goes idle (StallMonitor), above the overlay.
     let stallView: StallIndicatorView
-    /// Short notices near the bottom: a game closed (Report…), low memory at a game start.
+    /// Short notices near the bottom: game graphics, unexpected game exits and host resource warnings.
     let noticeView: NoticeCardView
     private var stall: StallMonitor?
     /// "Compiling shaders…" card in the upper left (ShaderCompileMonitor), above the GPU-idle card.
@@ -305,8 +305,10 @@ final class WindowController: NSObject, NSWindowDelegate {
         subscriptions.append(settings.objectWillChange.receive(on: DispatchQueue.main).sink { [weak self] _ in
             guard let self else { return }
             if self.captured && self.mouseMode == .auto && !self.clickCaptures { self.releasePointer() }
+            self.updateFrameGeneration()
             self.updateTitle()
         })
+        FrameGenerationMonitor.shared.onProblem = { [weak self] in self?.flashStatus($0) }
         // Only injected when enabled at boot; hiding an injected HUD cannot unload its handlers.
         applyMetalHUD(settings.metalHUD)
         subscriptions.append(settings.$metalHUD.dropFirst().removeDuplicates().receive(on: DispatchQueue.main).sink { [weak self] on in
@@ -377,6 +379,7 @@ final class WindowController: NSObject, NSWindowDelegate {
     /// runs again.
     var holdGuestSize = false {
         didSet {
+            updateFrameGeneration()
             if oldValue && !holdGuestSize {
                 if restoreStreamDisplay { endStreamDisplay() } else { scheduleGuestResize() }
             }
@@ -769,6 +772,7 @@ final class WindowController: NSObject, NSWindowDelegate {
 
     private func updateStallGate() {
         let suppressed = overlay.shown || bootOrShutdown
+        updateFrameGeneration()
         stall?.suppressed = suppressed
         compiles?.suppressed = suppressed
     }
@@ -793,6 +797,7 @@ final class WindowController: NSObject, NSWindowDelegate {
     }
 
     private func updateNoPictureGate() {
+        updateFrameGeneration()
         guard let noPicture else { return }
         noPicture.ready = progress.map { $0.state.phase == .running } ?? false
         noPicture.gameFocused = focusedGame != nil
@@ -989,6 +994,12 @@ final class WindowController: NSObject, NSWindowDelegate {
         case .tablet: return false
         case .auto: return focusedGame.map { settings.autoCapture(for: $0) } ?? false
         }
+    }
+
+    private func updateFrameGeneration() {
+        let blocked = holdGuestSize || guestAsleep || pausedGame != nil || bootOrShutdown || overlay.shown
+        let game = blocked ? nil : focusedGame.flatMap { settings.frameGenerationEnabled(for: $0) ? $0 : nil }
+        if view.frameGenerationGame != game { view.frameGenerationGame = game }
     }
 
     func guestFocusChanged(_ f: GuestFocus) {
