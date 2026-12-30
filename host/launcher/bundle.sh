@@ -204,7 +204,7 @@ PY
 for f in "$FW"/*.dylib "$worker"; do
     codesign --force --sign - --timestamp=none "$f"
 done
-codesign --force --sign - --timestamp=none --entitlements "$HERE/steamac-vm.entitlements" "$TMP"
+codesign --force --sign "$("$HERE/sign-identity.sh" --local)" --timestamp=none --entitlements "$HERE/steamac-vm.entitlements" "$TMP"
 codesign --verify --deep --strict "$TMP"
 
 rm -rf "$APP"

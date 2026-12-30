@@ -2,8 +2,9 @@
 # Verify a kernel .config against the steamac requirements.
 #   check-config.sh <.config> [requirements-fragment]   (default: config/20-steamac.config)
 # Every assignment in the fragment must hold exactly in the .config (=y, string/int
-# values, "is not set"), and no option may be built as a module (=m): the guest boots
-# without any module tree. Prints one line per requirement; exits 1 on any failure.
+# values, "is not set"), CONFIG_MODULES must be off as the fragment requires, and no
+# option may be built as a module (=m): the guest boots without any module tree.
+# Prints one line per requirement; exits 1 on any failure.
 set -eu
 cfg=$1
 req=${2:-$(dirname "$0")/config/20-steamac.config}

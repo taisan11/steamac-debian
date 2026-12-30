@@ -1392,6 +1392,16 @@ private struct AdvancedTab: View {
                         SizeWarning(text: warning)
                     }
                 }
+                Label2(title: "zram swap",
+                       detail: String(localized: "Compressed swap in the guest's RAM. Off (0) by default; a size gives games more room before the memory guard ends one."),
+                       now: false, key: .swapMiB)
+                Stepper(value: $settings.swapMiB, in: 0...32768, step: 512) {
+                    HStack {
+                        Text("Swap size")
+                        Spacer()
+                        Text(settings.swapMiB == 0 ? String(localized: "Off") : "\(settings.swapMiB) MiB").monospacedDigit()
+                    }
+                }
             }
             Section {
                 Toggle(isOn: Binding(get: { settings.sshEnabled }, set: { on in

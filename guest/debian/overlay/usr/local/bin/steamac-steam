@@ -19,7 +19,7 @@ ln -sfn "$STEAMROOT" "$HOME/.steam/root"
 export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
 export VKD3D_DISABLE_EXTENSIONS=VK_KHR_shader_atomic_int64,VK_EXT_shader_image_atomic_int64
 
-# --- Steam client selection (the same contract as /usr/lib/steamac/steam-client).
+# --- Steam client selection (kernel cmdline steamac.steam_client=).
 # deck/deckbeta use that public client branch without -deckard. Frame (or no selection)
 # uses -deckard, except while no account is remembered: the Frame login screen is made for
 # a headset, so switch to the Deck client for the on-screen QR sign-in, then return to Frame.
@@ -52,12 +52,10 @@ account_remembered() {
 # Hooks the SteamOS steam.service runs before starting Steam (without a SteamOS service here).
 "/usr/lib/steamac/steam-profiles-wait" || true
 "/usr/lib/steamac/steam-share-library" || true
-"/usr/lib/steamac/steam-gfx-env" || true
 "/usr/lib/steamac/steam-gfx-path" >/dev/null 2>&1 || true
 "/usr/lib/steamac/stage-d3dmetal-tool.py" --boot || true
 "/usr/lib/steamac/steam-shader-defaults" || true
 "/usr/lib/steamac/steam-idle-screensaver" || true
-"/usr/lib/steamac/steam-native-resolution" || true
 "/usr/lib/steamac/mac-clock-format" || true
 "/usr/lib/steamac/steam-title-defaults" || true
 

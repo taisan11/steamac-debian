@@ -1,12 +1,11 @@
 #!/usr/bin/python3
-"""Follow steamac.clock24 before Steam/Plasma starts; an observed user edit wins.
+"""Follow steamac.clock24 before Steam starts; an observed user edit wins.
 
 Steam's Time and date toggle uses FriendSettings.SetFriendSettings; steamui.so
 stores the JSON at Software/Valve/Steam/FriendsUI/FriendsUIJSON in the account's
 UserLocalConfigStore (userdata/<account>/config/localconfig.vdf). No account file
 exists before sign-in, so that account gets the Mac format on its next start.
 """
-import configparser
 import json
 from pathlib import Path
 import sys
@@ -34,24 +33,13 @@ def main():
     want = host == "1"
     home = Path.home()
     marker_path = home / ".config/steamac/mac-clock24.json"
-    state = json.loads(marker_path.read_text()) if marker_path.exists() else {}
-    # KDE's Formats setting controls Desktop Mode's locale-derived clocks.
-    plasma_path = home / ".config/plasma-localerc"
-    plasma = configparser.ConfigParser(interpolation=None)
-    plasma.optionxform = str
-    plasma.read(plasma_path)
-    current = plasma.get("Formats", "LC_TIME", fallback=None)
-    marker = state.setdefault("plasma", {})
-    if follows(marker, current):
-        value = "en_GB.UTF-8" if want else "en_US.UTF-8"
-        if current != value:
-            # KConfig owns the file syntax (including unrelated locale settings).
-            import subprocess
-            subprocess.run(["kwriteconfig6", "--file", str(plasma_path), "--group", "Formats", "--key", "LC_TIME", value], check=True)
-        marker["last"] = value
-        print("mac-clock-format: Plasma LC_TIME=" + value, file=sys.stderr)
-    else:
-        print("mac-clock-format: keeping Plasma user format", file=sys.stderr)
+    try:
+        state = json.loads(marker_path.read_text()) if marker_path.exists() else {}
+        if not isinstance(state, dict):
+            state = {}
+    except (OSError, ValueError):
+        state = {}
+    # Desktop Mode / Plasma was removed from this fork: only Steam's own account format matters.
     path = ("UserLocalConfigStore", "Software", "Valve", "Steam", "FriendsUI", "FriendsUIJSON")
     accounts = state.setdefault("accounts", {})
     for config in sorted((home / ".local/share/Steam/userdata").glob("[0-9]*/config/localconfig.vdf")):

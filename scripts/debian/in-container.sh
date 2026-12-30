@@ -18,6 +18,17 @@ apt-get update
 apt-get install -y --no-install-recommends $DEBIAN_PACKAGES
 rm -f /usr/sbin/policy-rc.d
 
+# The guest boots straight to Steam: drop package timers, maintenance scrubbers, the
+# resolved stub resolver, the extra console getty and systemd-oomd (replaced by the layer's
+# memory guard). Mask as well as remove the enable links so package upgrades cannot bring them back.
+for unit in apt-daily.timer apt-daily-upgrade.timer apt-daily.service apt-daily-upgrade.service \
+            dpkg-db-backup.timer dpkg-db-backup.service e2scrub_all.timer e2scrub_all.service \
+            e2scrub_reap.service console-getty.service systemd-resolved.service \
+            systemd-resolved-monitor.socket systemd-oomd.service systemd-oomd.socket; do
+    find /etc/systemd/system -type l -name "$unit" -delete 2>/dev/null || true
+    ln -sf /dev/null "/etc/systemd/system/$unit"
+done
+
 # --- newer libwayland-client (1.26, trixie-backports build): the Venus Vulkan ICD needs
 #     wl_fixes_interface, which trixie's 1.23 lacks.
 curl -fsSL -o /tmp/wl.deb https://deb.debian.org/debian/pool/main/w/wayland/libwayland-client0_1.26.0-1~bpo13+1_arm64.deb
@@ -28,7 +39,6 @@ rm -f /tmp/wl.deb
 echo steamac > /etc/hostname
 cat > /etc/hosts <<'EOF'
 127.0.0.1 localhost steamac
-::1 localhost
 EOF
 echo 'root:steam' | chpasswd
 for g in video render input audio; do getent group "$g" >/dev/null || groupadd --system "$g"; done
@@ -60,9 +70,8 @@ mkdir -p /etc/systemd/system/sysinit.target.wants
 ln -sf /lib/systemd/system/systemd-networkd.service /etc/systemd/system/sysinit.target.wants/systemd-networkd.service
 ln -sf /lib/systemd/system/systemd-networkd.socket /etc/systemd/system/sockets.target.wants/systemd-networkd.socket
 ln -sf /lib/systemd/system/systemd-networkd.service "$WANTS/systemd-networkd.service"
-# Out of memory: systemd-oomd ends the game in app.slice instead of letting the VM stand still.
-ln -sf /usr/lib/systemd/system/systemd-oomd.service "$WANTS/systemd-oomd.service" 2>/dev/null || \
-    ln -sf /lib/systemd/system/systemd-oomd.service "$WANTS/systemd-oomd.service"
+mkdir -p /etc/systemd/system/sysinit.target.wants
+ln -sf ../steamac-swap.service /etc/systemd/system/sysinit.target.wants/steamac-swap.service
 
 # --- Venus Mesa (built from source by scripts/debian/build-mesa.sh when present; else the
 #     upstream release layer's tree) + DXMT/Neptune/Fossilize payloads (upstream layer).
@@ -86,11 +95,16 @@ if [ -d "$MESA_SRC/lib" ]; then
     fi
     if [ -d "$SRC_LAYER/usr" ]; then
         cp -a "$SRC_LAYER/usr/lib/steamac/x86_64/fault-report.so" /usr/lib/steamac/x86_64/ 2>/dev/null || true
-        DXMT_SRC=/work/out/dxmt
-        [ -d "$DXMT_SRC/x86_64-unix" ] || DXMT_SRC="$SRC_LAYER/usr/lib/steamac/dxmt"
-        cp -a "$DXMT_SRC" /usr/lib/steamac/dxmt
-        cp -a "$SRC_LAYER/usr/lib/steamac/neptune-payload" /usr/lib/steamac/
+        cp -a "$SRC_LAYER/usr/lib/steamac/neptune-payload" /usr/lib/steamac/ 2>/dev/null || true
         cp -a "$SRC_LAYER/usr/lib/steamac/fossilize-replay" /usr/lib/steamac/ 2>/dev/null || true
+    fi
+    DXMT_SRC=/work/out/dxmt
+    [ -d "$DXMT_SRC/x86_64-unix" ] || DXMT_SRC="$SRC_LAYER/usr/lib/steamac/dxmt"
+    if [ -d "$DXMT_SRC" ]; then
+        cp -a "$DXMT_SRC" /usr/lib/steamac/dxmt
+        echo "[debian-rootfs] DXMT payload: $DXMT_SRC"
+    else
+        echo "[debian-rootfs] no DXMT payload in /work/out/dxmt or $SRC_LAYER" >&2
     fi
     chmod -R u+rwX,go+rX /usr/lib/dri /usr/lib/gbm /usr/share/vulkan /usr/share/glvnd /usr/share/drirc.d
     chmod a+r /usr/lib/lib*.so* 2>/dev/null || true
@@ -107,40 +121,40 @@ fi
 # --- guest layer (Phase 4): steamac helper scripts, progress agent, systemd units, udev rules
 LAYER="$REPO/guest/layer/usr"
 mkdir -p /usr/lib/steamac /usr/lib/udev/rules.d
-for f in audio-layout compact-disk mac-clock-format reclaim-memory stage-d3dmetal-tool.py steam_vdf.py \
-         steam-client steam-compat-default steam-dxmt-tool steam-gfx-env steam-gfx-path steam-idle-screensaver \
-         steam-native-resolution steam-profiles-wait steam-shader-defaults steam-shader-precache \
-         steam-share-library steam-title-defaults; do
+for f in audio-layout compact-disk coredump-report mac-clock-format reclaim-memory stage-d3dmetal-tool.py \
+         steam_vdf.py steam-compat-default steam-dxmt-tool steam-gfx-path steam-idle-screensaver \
+         steam-profiles-wait steam-shader-defaults steam-share-library steam-title-defaults; do
     install -m 0755 "$LAYER/lib/steamac/$f" /usr/lib/steamac/$f
 done
 install -m 0755 /work/cache/progress-agent/fx-progress-agent /usr/lib/steamac/fx-progress-agent
 install -m 0644 "$LAYER/lib/udev/rules.d/70-fx-clipboard.rules" "$LAYER/lib/udev/rules.d/70-fx-progress.rules" /usr/lib/udev/rules.d/
-for d in coredump.conf.d logind.conf.d oomd.conf.d sleep.conf.d system.conf.d user.conf.d; do
+for d in coredump.conf.d logind.conf.d sleep.conf.d system.conf.d user.conf.d; do
     [ -d "$LAYER/lib/systemd/$d" ] && cp -a "$LAYER/lib/systemd/$d" /usr/lib/systemd/
 done
-for d in systemd-suspend.service.d systemd-hybrid-sleep.service.d systemd-suspend-then-hibernate.service.d; do
+for d in systemd-coredump@.service.d systemd-suspend.service.d systemd-hybrid-sleep.service.d systemd-suspend-then-hibernate.service.d; do
     [ -d "$LAYER/lib/systemd/system/$d" ] && cp -a "$LAYER/lib/systemd/system/$d" /usr/lib/systemd/system/
 done
 mkdir -p /usr/lib/systemd/user
-for d in app.slice.d app-steam-.scope.d steam.service.d wireplumber.service.d; do
+for d in app-steam-.scope.d wireplumber.service.d; do
     [ -d "$LAYER/lib/systemd/user/$d" ] && cp -a "$LAYER/lib/systemd/user/$d" /usr/lib/systemd/user/
 done
 mkdir -p /usr/lib/systemd/system /usr/lib/systemd/user
-for f in fx-clock-sync.service fx-compact-disk.path fx-compact-disk.service fx-pad.service fx-pad@.service \
-         fx-reclaim-memory.path fx-reclaim-memory.service; do
+for f in fx-clock-sync.service fx-compact-disk.path fx-compact-disk.service fx-memory-guard.service \
+         fx-pad.service fx-pad@.service fx-reclaim-memory.path fx-reclaim-memory.service; do
     install -m 0644 "$LAYER/lib/systemd/system/$f" /usr/lib/systemd/system/$f
 done
-for f in fx-clipboard-agent.service fx-progress-agent.service steamac-replay-memory.service \
-         steamac-shader-precache.service; do
+for f in fx-clipboard-agent.service fx-progress-agent.service; do
     install -m 0644 "$LAYER/lib/systemd/user/$f" /usr/lib/systemd/user/$f
 done
 ln -sf /usr/lib/systemd/system/fx-compact-disk.path /etc/systemd/system/multi-user.target.wants/fx-compact-disk.path
+ln -sf /usr/lib/systemd/system/fx-memory-guard.service /etc/systemd/system/multi-user.target.wants/fx-memory-guard.service
 ln -sf /usr/lib/systemd/system/fx-reclaim-memory.path /etc/systemd/system/multi-user.target.wants/fx-reclaim-memory.path
 ln -sf ../steamac-share.service /etc/systemd/system/multi-user.target.wants/steamac-share.service
 
 # --- clean up
 rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/*.deb
 : > /etc/machine-id
+rm -f /etc/resolv.conf
 printf 'nameserver 1.1.1.1\nnameserver 8.8.8.8\n' > /etc/resolv.conf
 
 # --- ext4 partition images (no loop device needed) and a GPT disk:

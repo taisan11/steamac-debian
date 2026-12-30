@@ -106,7 +106,7 @@ if [[ "$ref" != @rpath/* ]]; then
     install_name_tool -change "$ref" "@rpath/$(basename "$ref")" "$tmp"
 fi
 
-codesign --force --sign - --entitlements "$HERE/steamac-vm.entitlements" "$tmp"
+codesign --force --sign "$("$HERE/sign-identity.sh" --local)" --timestamp=none --entitlements "$HERE/steamac-vm.entitlements" "$tmp"
 mv -f "$tmp" "$OUT/steamac-vm"
 mkdir -p "$OUT/Frameworks"
 install -m 755 "$GUARD" "$OUT/Frameworks/libsteamac_voucher_guard.dylib"

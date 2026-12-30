@@ -7,6 +7,18 @@ while [ ! -d "$XDG_RUNTIME_DIR" ] && [ "$i" -lt 100 ]; do i=$((i + 1)); sleep 0.
 export XDG_SESSION_TYPE=wayland
 export XDG_CURRENT_DESKTOP=sway
 export LANG=C.UTF-8 LC_ALL=C.UTF-8
+# Follow the Mac's time zone (steamac.tz=Zone): inherited by sway, Steam and games.
+for word in $(cat /proc/cmdline); do
+    case "$word" in
+        steamac.tz=*)
+            zone=${word#steamac.tz=}
+            case "$zone" in
+                ""|/*|*..*|*[!A-Za-z0-9_+/-]*) ;;
+                *) if [ -f "/usr/share/zoneinfo/$zone" ]; then export TZ="$zone"; fi ;;
+            esac
+            ;;
+    esac
+done
 # Use the layer's Venus Mesa (libEGL_mesa/libGLX_mesa/libgallium/libvulkan_virtio in /usr/lib) first.
 export LD_LIBRARY_PATH="/usr/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 export MESA_LOADER_DRIVER_OVERRIDE=zink
@@ -29,9 +41,8 @@ case "$cursor_preset" in
     *) XCURSOR_SIZE=36 ;;
 esac
 export XCURSOR_SIZE
-# Host contract services (fx.progress boot/session reporting, fx.clipboard) and idle shader pre-compilation.
+# Host contract services (fx.progress boot/session reporting, fx.clipboard).
 i=0
 while [ ! -S "$XDG_RUNTIME_DIR/bus" ] && [ "$i" -lt 50 ]; do i=$((i + 1)); sleep 0.1; done
 systemctl --user start fx-progress-agent.service fx-clipboard-agent.service 2>/dev/null || true
-systemctl --user start steamac-shader-precache.service 2>/dev/null || true
 exec dbus-run-session -- sway --config /etc/sway/config

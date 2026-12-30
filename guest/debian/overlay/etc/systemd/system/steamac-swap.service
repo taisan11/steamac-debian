@@ -1,0 +1,13 @@
+[Unit]
+Description=Configure zram swap from the host setting
+DefaultDependencies=no
+After=systemd-udevd.service systemd-udev-trigger.service
+Before=sysinit.target getty@tty1.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/bin/steamac-swap
+
+[Install]
+WantedBy=sysinit.target

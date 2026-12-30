@@ -34,7 +34,7 @@ final class LauncherSettings: ObservableObject {
         // Streaming
         case streamingHost
         // Advanced
-        case cpus, memMiB, sshEnabled, sshPort, network, lanRemotePlay, diskImage, sharedFolder, sharedMount, sharedLibrary,
+        case cpus, memMiB, swapMiB, sshEnabled, sshPort, network, lanRemotePlay, diskImage, sharedFolder, sharedMount, sharedLibrary,
              steamClient, vulkanDriver, wmtr, wmtrLibrary, gptk, gptkFramework
         // Shaders
         case shaderCacheGiB, asyncShaderCompile, shaderCompilesBackground
@@ -42,7 +42,7 @@ final class LauncherSettings: ObservableObject {
         var nextStart: Bool {
             switch self {
             case .openFullscreen, .dpiSource, .fixedDPI, .fixedWidthMM, .fixedHeightMM, .refreshRate,
-                 .windowWidth, .windowHeight, .windowSizePreset, .retinaResolution, .metalHUD, .soundEnabled, .cpus, .memMiB, .sshEnabled,
+                 .windowWidth, .windowHeight, .windowSizePreset, .retinaResolution, .metalHUD, .soundEnabled, .cpus, .memMiB, .swapMiB, .sshEnabled,
                  .sshPort, .network, .lanRemotePlay,
                  .diskImage, .sharedFolder, .sharedMount, .sharedLibrary, .steamClient, .followMacTime, .vulkanDriver, .wmtr, .wmtrLibrary,
                  .gptk, .gptkFramework, .asyncShaderCompile, .cursorSize:
@@ -376,6 +376,8 @@ final class LauncherSettings: ObservableObject {
     /// 0 = automatic (VMSizing: this Mac's performance cores / half its RAM); the key is then absent.
     @Published var cpus = 0 { didSet { saveSize(.cpus, cpus) } }
     @Published var memMiB = 0 { didSet { saveSize(.memMiB, memMiB) } }
+    /// Compressed swap (zram) in the guest, MiB; 0 = none (the default).
+    @Published var swapMiB = 0 { didSet { saveSize(.swapMiB, swapMiB) } }
     /// SSH into the guest (gvproxy forward + guest sshd; `steamac.ssh=0|1`). Off by default in
     /// release bundles (Info.plist SteamacReleaseDefaults), on for the dev launcher.
     @Published var sshEnabled = !AppBundle.releaseDefaults { didSet { save(.sshEnabled, sshEnabled) } }
@@ -487,6 +489,7 @@ final class LauncherSettings: ObservableObject {
         if let s = d.string(forKey: Key.soundLatency.rawValue).flatMap(Latency.init(rawValue:)) { soundLatency = s }
         int(.cpus, &cpus)
         int(.memMiB, &memMiB)
+        int(.swapMiB, &swapMiB)
         bool(.sshEnabled, &sshEnabled)
         int(.sshPort, &sshPort)
         bool(.network, &network)
@@ -575,6 +578,9 @@ final class LauncherSettings: ObservableObject {
         case .soundLatency: guard let v = Latency(rawValue: text) else { return false }; soundLatency = v
         case .cpus: guard let n = text == "auto" ? 0 : i, n >= 0 else { return false }; cpus = n
         case .memMiB: guard let n = text == "auto" ? 0 : i, n >= 0 else { return false }; memMiB = n
+        case .swapMiB:
+            guard let n = text == "off" ? 0 : i, (0...32768).contains(n), n == 0 || n >= 128 else { return false }
+            swapMiB = n
         case .sshEnabled: guard let b else { return false }; sshEnabled = b
         case .sshPort: guard let i else { return false }; sshPort = i
         case .network: guard let b else { return false }; network = b
@@ -623,7 +629,8 @@ final class LauncherSettings: ObservableObject {
         stickDeadzone = fresh.stickDeadzone; soundEnabled = fresh.soundEnabled; soundOutputUID = fresh.soundOutputUID
         shaderCacheGiB = fresh.shaderCacheGiB
         soundVolume = fresh.soundVolume; soundMute = fresh.soundMute; soundLatency = fresh.soundLatency
-        cpus = fresh.cpus; memMiB = fresh.memMiB; sshEnabled = fresh.sshEnabled; sshPort = fresh.sshPort; network = fresh.network
+        cpus = fresh.cpus; memMiB = fresh.memMiB; swapMiB = fresh.swapMiB
+        sshEnabled = fresh.sshEnabled; sshPort = fresh.sshPort; network = fresh.network
         lanRemotePlay = fresh.lanRemotePlay
         streamingHost = fresh.streamingHost
         diskImage = fresh.diskImage; sharedFolder = fresh.sharedFolder; sharedMount = fresh.sharedMount
@@ -661,7 +668,7 @@ final class LauncherSettings: ObservableObject {
             .refreshRate: refreshRate, .windowWidth: windowWidth, .windowHeight: windowHeight,
             .windowSizePreset: windowSizePreset, .retinaResolution: retinaResolution, .metalHUD: metalHUD,
             .cursorSize: cursorSize.rawValue,
-            .soundEnabled: soundEnabled, .cpus: cpus, .memMiB: memMiB, .sshEnabled: sshEnabled, .sshPort: sshPort,
+            .soundEnabled: soundEnabled, .cpus: cpus, .memMiB: memMiB, .swapMiB: swapMiB, .sshEnabled: sshEnabled, .sshPort: sshPort,
             .network: network, .lanRemotePlay: lanRemotePlay,
             .diskImage: diskImage, .sharedFolder: sharedFolder, .sharedMount: sharedMount, .sharedLibrary: sharedLibrary,
             .steamClient: steamClient.rawValue, .followMacTime: followMacTime,

@@ -1,10 +1,12 @@
 #!/usr/bin/python3
-"""Bootstrap Valve's ARM64 Steam client (Steam Frame build) into ~/.local/share/Steam/steamrtarm64.
+"""Bootstrap Valve's ARM64 Steam client into ~/.local/share/Steam/steamrtarm64.
 
-Approach ported from Steam-ARM (steam-arm-install.sh client_manifest/client_pkg): fetch
-steam_client_linuxarm64, download the bins_linuxarm64_linuxarm64 package, verify its checksum
-from the manifest, unpack it as the user and create the -deckard client's openvrpaths placeholder.
-The client updates itself afterwards.
+Approach ported from Steam-ARM (steam-arm-install.sh client_manifest/client_pkg): fetch the
+manifest for the selected client (Deck stable/publicbeta or Frame), download the
+bins_linuxarm64_linuxarm64 package, verify its checksum from the manifest, unpack it as the user
+and create the -deckard client's openvrpaths placeholder only for Frame. Starting directly with the
+selected branch avoids downloading one client and then switching to the other. The client updates
+itself afterwards.
 """
 import hashlib
 import os
@@ -18,8 +20,45 @@ import zipfile
 from pathlib import Path
 
 CDN = "https://client-update.steamstatic.com"
-MANIFEST = CDN + "/steam_client_linuxarm64"
+MANIFESTS = {
+    "frame": "steam_client_linuxarm64",
+    "deck": "steam_client_steamdeck_stable_linuxarm64",
+    "deckbeta": "steam_client_steamdeck_publicbeta_linuxarm64",
+}
 PKG = "bins_linuxarm64_linuxarm64"
+
+
+def account_remembered(steamroot):
+    try:
+        text = (steamroot / "config/loginusers.vdf").read_text(errors="replace")
+    except OSError:
+        return False
+    return bool(re.search(r'"(?:Allow)?AutoLogin"\s+"1"', text))
+
+
+def selected_client(steamroot):
+    """Mirror steamac-steam's client selection: deck/deckbeta, Frame, or Deck for first sign-in."""
+    client = ""
+    try:
+        words = Path("/proc/cmdline").read_text().split()
+    except OSError:
+        words = []
+    for word in words:
+        if word.startswith("steamac.steam_client="):
+            client = word.split("=", 1)[1]
+    if client in ("deck", "deckbeta"):
+        return client
+    if client not in ("", "frame"):
+        log("ignoring unknown steamac.steam_client=%r" % client)
+    try:
+        configured = Path("/etc/steamac/steam-client-branch").read_text().split()
+    except OSError:
+        configured = []
+    if configured and re.fullmatch(r"[A-Za-z0-9_.-]+", configured[0]):
+        return "deckbeta" if configured[0] == "steamdeck_publicbeta" else "deck"
+    if client == "frame" or account_remembered(steamroot):
+        return "frame"
+    return "deck"
 
 
 def log(msg):
@@ -36,10 +75,13 @@ def main():
     steamroot = Path.home() / ".local/share/Steam"
     dest = steamroot / "steamrtarm64"
     steamroot.mkdir(parents=True, exist_ok=True)
+    choice = selected_client(steamroot)
+    manifest_name = MANIFESTS[choice]
+    log("selected %s client (%s)" % (choice, manifest_name))
     stage = Path(tempfile.mkdtemp(prefix="steam-client.", dir=str(steamroot)))
     try:
         manifest = stage / "manifest"
-        fetch(MANIFEST, manifest)
+        fetch(CDN + "/" + manifest_name, manifest)
         text = manifest.read_text(errors="replace")
         entry = re.search(r'"' + re.escape(PKG) + r'\.zip\.[0-9a-f]+', text)
         if not entry:
@@ -53,17 +95,38 @@ def main():
             if sm:
                 sha2 = sm.group(1)
         zip_path = stage / "client.zip"
-        cached = Path.home() / ".cache/steamac-client.zip"
+        cached = Path.home() / ".cache" / ("steamac-client-%s.zip" % choice)
+        want = sha2 if sha2 else entry.rsplit(".", 1)[-1]
+        hash_fn = hashlib.sha256 if sha2 else hashlib.sha1
+
+        def digest(path):
+            h = hash_fn()
+            with path.open("rb") as f:
+                for block in iter(lambda: f.read(1 << 20), b""):
+                    h.update(block)
+            return h.hexdigest()
+
+        used_cache = False
         if cached.is_file():
             log("using cached %s" % cached)
             shutil.copyfile(cached, zip_path)
+            used_cache = True
         else:
             fetch(CDN + "/" + entry, zip_path)
-        digest = hashlib.sha256(zip_path.read_bytes()).hexdigest() if sha2 else hashlib.sha1(zip_path.read_bytes()).hexdigest()
-        want = sha2 if sha2 else entry.rsplit(".", 1)[-1]
-        if digest != want:
-            log("client package checksum mismatch (got %s, want %s)" % (digest, want))
-            return 1
+        if digest(zip_path) != want:
+            if used_cache:
+                log("cached client checksum mismatch; downloading again")
+                cached.unlink(missing_ok=True)
+                fetch(CDN + "/" + entry, zip_path)
+            if digest(zip_path) != want:
+                log("client package checksum mismatch (got %s, want %s)" % (digest(zip_path), want))
+                return 1
+        if not used_cache:
+            cached.parent.mkdir(parents=True, exist_ok=True)
+            try:
+                shutil.copyfile(zip_path, cached)
+            except OSError:
+                pass
         new = Path(tempfile.mkdtemp(prefix=".steamrtarm64-new.", dir=str(steamroot)))
         count = 0
         with zipfile.ZipFile(zip_path) as z:
@@ -97,11 +160,16 @@ def main():
             shutil.rmtree(dest)
         src_client.rename(dest)
         shutil.rmtree(new, ignore_errors=True)
-        # The -deckard client reads a VR runtime registry; an empty one keeps it quiet.
-        vr = Path.home() / ".config/openvr/openvrpaths.vrpath"
-        vr.parent.mkdir(parents=True, exist_ok=True)
-        if not vr.exists():
-            vr.write_text('{\n  "config": [],\n  "external_drivers": null,\n  "jsonid": "vrpathreg",\n  "log": [],\n  "runtime": [],\n  "version": 1\n}\n')
+        if choice == "frame":
+            # The -deckard client reads a VR runtime registry; an empty one keeps it quiet.
+            vr = Path.home() / ".config/openvr/openvrpaths.vrpath"
+            vr.parent.mkdir(parents=True, exist_ok=True)
+            if not vr.exists():
+                vr.write_text('{\n  "config": [],\n  "external_drivers": null,\n  "jsonid": "vrpathreg",\n  "log": [],\n  "runtime": [],\n  "version": 1\n}\n')
+        if choice in ("deck", "deckbeta"):
+            beta = steamroot / "package/beta"
+            beta.parent.mkdir(parents=True, exist_ok=True)
+            beta.write_text(("steamdeck_publicbeta" if choice == "deckbeta" else "steamdeck_stable") + "\n")
         log("Steam client ready in %s" % dest)
         return 0
     finally:

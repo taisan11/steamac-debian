@@ -2,6 +2,23 @@
 # First boot of a disk created by the launcher: p2 ("home") has no filesystem yet.
 # Format it as ext4 labelled "home" and copy the steam home skeleton; later boots skip.
 set -e
+# Follow the Mac's time zone (steamac.tz=Zone) on every boot; validated as a zoneinfo path.
+for word in $(cat /proc/cmdline); do
+    case "$word" in
+        steamac.tz=*)
+            zone=${word#steamac.tz=}
+            case "$zone" in
+                ""|/*|*..*|*[!A-Za-z0-9_+/-]*) ;;
+                *)
+                    if [ -f "/usr/share/zoneinfo/$zone" ] && [ ! -d "/usr/share/zoneinfo/$zone" ]; then
+                        ln -sf "/usr/share/zoneinfo/$zone" /etc/localtime
+                        printf '%s\n' "$zone" > /etc/timezone
+                    fi
+                    ;;
+            esac
+            ;;
+    esac
+done
 P=/dev/disk/by-partlabel/home
 [ -e "$P" ] || exit 0
 blkid -L home >/dev/null 2>&1 && exit 0

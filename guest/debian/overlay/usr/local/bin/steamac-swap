@@ -1,0 +1,41 @@
+#!/bin/sh
+# Configure compressed swap (zram) from the host's Settings > Advanced "zram swap"
+# (kernel cmdline steamac.swap_mib=N). Absent or 0 leaves the guest without swap.
+set -eu
+
+mib=0
+for word in $(cat /proc/cmdline); do
+    case "$word" in
+        steamac.swap_mib=*) mib=${word#steamac.swap_mib=} ;;
+    esac
+done
+case "$mib" in
+    ''|*[!0-9]*) exit 0 ;;
+esac
+[ "$mib" -gt 0 ] || exit 0
+if [ "$mib" -gt 32768 ]; then
+    echo "steamac-swap: ignoring steamac.swap_mib=$mib (maximum 32768)" >&2
+    exit 0
+fi
+
+dev=/dev/zram0
+if [ ! -e "$dev" ] && [ -w /sys/class/zram-control/hot_add ]; then
+    n=$(cat /sys/class/zram-control/hot_add) || exit 0
+    dev="/dev/zram$n"
+fi
+if [ ! -e "$dev" ]; then
+    echo "steamac-swap: no zram device" >&2
+    exit 0
+fi
+name=$(basename "$dev")
+bytes=$((mib * 1024 * 1024))
+if [ -w "/sys/block/$name/disksize" ]; then
+    echo 1 > "/sys/block/$name/reset" 2>/dev/null || true
+    echo "$bytes" > "/sys/block/$name/disksize"
+else
+    echo "steamac-swap: $name has no disksize control" >&2
+    exit 0
+fi
+mkswap "$dev" >/dev/null
+swapon -p 100 "$dev"
+echo "steamac-swap: zram swap ${mib} MiB enabled"

@@ -997,6 +997,9 @@ enum GenericHIDRouting {
 final class GamepadBridge {
     /// Players at most: one PadPort each.
     static let maxPads = 4
+    /// The player (1…) each controller drives, for Settings > Controller (main thread; posts
+    /// `.gamepadPlayersChanged` when it changes).
+    nonisolated(unsafe) private(set) static var players: [ObjectIdentifier: Int] = [:]
     /// Session assignments use object identity, not vendor/model (two identical pads can play together).
     private var assignments: [Int: GCController] = [:]
     /// Like the player assignment, the emulation follows a physical controller until disconnect.
@@ -1474,6 +1477,9 @@ final class GamepadBridge {
             s.releaseIfUnwanted()
         }
         for s in slots { s.reconcile() }
+        Self.players = Dictionary(uniqueKeysWithValues: slots.compactMap { s in
+            s.controller.map { (ObjectIdentifier($0), s.index + 1) }
+        })
         NotificationCenter.default.post(name: .gamepadPlayersChanged, object: self)
     }
 

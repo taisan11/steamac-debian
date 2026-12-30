@@ -118,14 +118,14 @@ fn victim(manager: &Path, proc: &Path, min_kib: u64) -> Option<Victim> {
     largest(games.collect()).or_else(|| largest(desktop_processes(manager, proc)))
 }
 
-/// The user manager that runs gamescope.
+/// The user manager that runs the session (sway/Steam in this Debian guest; gamescope on SteamOS).
 fn session_manager() -> Option<PathBuf> {
     let below = |dir: PathBuf, prefix: &'static str| {
         fs::read_dir(dir).into_iter().flatten().flatten().map(|e| e.path())
             .filter(move |p| p.file_name().is_some_and(|n| n.to_string_lossy().starts_with(prefix)))
     };
     below("/sys/fs/cgroup/user.slice".into(), "user-").flat_map(|user| below(user, "user@"))
-        .find(|manager| manager.join("session.slice/gamescope-session.service").exists())
+        .find(|manager| manager.join("session.slice").is_dir())
 }
 
 /// To the console, and with it launcher.log: what was ended has to be visible in a report.

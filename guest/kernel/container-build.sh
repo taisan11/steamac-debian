@@ -24,20 +24,13 @@ if [ "$(cat "$src/.steamac-stamp" 2>/dev/null || true)" != "$stamp" ]; then
 fi
 mkdir -p "$obj"
 
-# Config: libkrunfw base + Frame userspace options + steamac requirements.
+# Config: libkrunfw base + steamac-debian requirements/overrides (no Frame fragment).
 echo ">> configuring"
 cp /steamac/config/00-base-libkrunfw-aarch64.config "$obj/.config"
 "$src/scripts/kconfig/merge_config.sh" -m -O "$obj" "$obj/.config" \
-	/steamac/config/10-frame-userspace.config /steamac/config/20-steamac.config \
+	/steamac/config/20-steamac.config \
 	> "$obj/merge_config.log"
 make $make_args olddefconfig > /dev/null
-# Everything built in: promote modules until Kconfig settles.
-i=0
-while grep -qE '^CONFIG_[A-Za-z0-9_]+=m$' "$obj/.config" && [ $i -lt 10 ]; do
-	sed -i -E 's/^(CONFIG_[A-Za-z0-9_]+)=m$/\1=y/' "$obj/.config"
-	make $make_args olddefconfig > /dev/null
-	i=$((i + 1))
-done
 sh /steamac/check-config.sh "$obj/.config" /steamac/config/20-steamac.config > "$obj/check-config.log" || {
 	cat "$obj/check-config.log"
 	exit 1

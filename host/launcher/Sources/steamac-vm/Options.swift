@@ -79,6 +79,8 @@ struct Options {
     var memMiB = VMSizing.autoMemMiB(.current)
     var cpusSource = VMSizing.Source.auto
     var memSource = VMSizing.Source.auto
+    /// Compressed swap (zram) in the guest, MiB; 0 = none (Settings > Advanced, default 0).
+    var swapMiB = 0
     /// --cmdline steamac.gpu_mib=N overrides both renderer and guest reporting for tests.
     var gpuBudgetMiB: Int {
         let prefix = "steamac.gpu_mib="
@@ -562,6 +564,7 @@ struct Options {
             }
             if o.gptk != nil { add("steamac.gptk", "1") }
             add("steamac.gpu_mib", String(VMSizing.gpuBudgetMiB(memMiB: o.memMiB)))
+            add("steamac.swap_mib", o.swapMiB > 0 ? String(o.swapMiB) : nil)
             add("steamac.share", o.share == nil ? nil : o.shareMount)
             add("steamac.share_library", o.share != nil && o.shareLibrary ? "1" : nil)
             if o.macTime {
@@ -601,6 +604,8 @@ struct Options {
             memMiB = VMSizing.autoMemMiB(.current)
             memSource = .auto
         }
+        swapMiB = min(32768, max(0, s.swapMiB))
+        if swapMiB > 0 && swapMiB < 128 { swapMiB = 128 }
         if given("--no-ssh") {
             ov[.sshEnabled] = "--no-ssh"
             ov[.sshPort] = "--no-ssh"

@@ -1,14 +1,13 @@
 #!/bin/sh
-# Build the steamac guest kernel (raw arm64 Image, all drivers built in).
+# Build the steamac-debian guest kernel (raw arm64 Image, all drivers built in, no modules).
 #
 #   guest/kernel/build.sh          build/refresh work/out/Image + work/out/kernel.config
 #   guest/kernel/build.sh clean    drop the docker build volume (next build is from scratch)
 #
 # Source: Linux $KVER from kernel.org (sha256 pinned), patches/ applied in order.
-# Config: config/00-base-libkrunfw-aarch64.config + 10-frame-userspace.config +
-#         20-steamac.config, olddefconfig, every =m promoted to =y, then
-#         check-config.sh must pass. The resulting full config is copied to
-#         guest/kernel/config-steamac.
+# Config: config/00-base-libkrunfw-aarch64.config + 20-steamac.config, olddefconfig,
+#         then check-config.sh must pass (CONFIG_MODULES is off). The resulting full config
+#         is copied to guest/kernel/config-steamac.
 # The build runs natively in an arm64 OrbStack/Docker container inside a docker volume
 # (the repo lives on a case-insensitive APFS volume, unusable for a kernel tree).
 # Verify a built Image under QEMU with guest/kernel/smoke-test.sh.
@@ -46,13 +45,6 @@
 #   Not taken from libkrunfw: 0018 fence passing (claims feature bit 5 = BLOB_ALIGNMENT),
 #   0003-0012 vsock dgram/TSI (we use virtio-net), 0019 compat input (muvm-specific),
 #   0023 hard-coded 64K placement (superseded by 0001).
-#
-# Regenerating config/10-frame-userspace.config (only when the Frame config or KVER
-# changes; needs the extracted tree in the build volume and work/frame/frame-kernel.config):
-#   docker run --rm -v steamac-kernel-build:/build:ro -v "$PWD/guest/kernel/tools":/tools:ro \
-#     -v "$PWD/work/frame":/frame:ro steamac-kernel-builder:trixie python3 \
-#     /tools/gen-frame-fragment.py /build/linux-$KVER /frame/frame-kernel.config \
-#     > guest/kernel/config/10-frame-userspace.config
 set -eu
 
 KVER=7.2.9
