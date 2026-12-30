@@ -154,7 +154,8 @@ ln -sf ../steamac-share.service /etc/systemd/system/multi-user.target.wants/stea
 # --- clean up
 rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/*.deb
 : > /etc/machine-id
-rm -f /etc/resolv.conf
+# Static resolver: systemd-resolved is not installed. (/etc/resolv.conf may be a bind
+# mount in the builder container, so overwrite it rather than unlinking it.)
 printf 'nameserver 1.1.1.1\nnameserver 8.8.8.8\n' > /etc/resolv.conf
 
 # --- ext4 partition images (no loop device needed) and a GPT disk:
