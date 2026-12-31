@@ -553,6 +553,14 @@ private struct GeneralTab: View {
                            detail: String(localized: "Freezes the focused game (Steam, downloads and updates keep running). Online games may disconnect while paused."),
                            now: true)
                 }
+                Picker(selection: $settings.backgroundFrameLimit) {
+                    Text("Off").tag(0)
+                    ForEach(GameFrameCap.backgroundChoices.filter { $0 > 0 }, id: \.self) { Text("\($0) fps").tag($0) }
+                } label: {
+                    Label2(title: "Lower the game's frame rate",
+                           detail: String(localized: "DXMT games draw at most this many frames while another app is active, and \(GameFrameCap.hiddenFPS) fps while the window is covered or minimized. The game keeps running (online sessions stay connected)."),
+                           now: true)
+                }
             } header: {
                 Text("When FX Steam Launcher is in the background")
             }
@@ -648,6 +656,24 @@ private struct DisplayTab: View {
                     }
                 } label: {
                     Label2(title: "Refresh rate", now: false, key: .refreshRate)
+                }
+                Picker(selection: $settings.renderScale) {
+                    Text("100% (native)").tag(1.0)
+                    Text("75%").tag(0.75)
+                    Text("50% (MetalFX 2×)").tag(0.5)
+                    Text("25%").tag(0.25)
+                } label: {
+                    Label2(title: "Render scale",
+                           detail: String(localized: "Guest pixels per window pixel. Below 100% the guest draws fewer pixels and the picture is upscaled (best with MetalFX super resolution on). Next start."),
+                           now: false, key: .renderScale)
+                }
+                Picker(selection: $settings.gameFrameLimit) {
+                    Text("Off").tag(0)
+                    ForEach(GameFrameCap.gameChoices.filter { $0 > 0 }, id: \.self) { Text("\($0) fps").tag($0) }
+                } label: {
+                    Label2(title: "Game frame rate limit",
+                           detail: String(localized: "DXMT games draw at most this many frames per second, on top of any limit in the game. Fewer frames use less GPU power and heat. Not applied on the Vulkan path."),
+                           now: true)
                 }
             }
             Section {
@@ -1563,6 +1589,11 @@ private struct AdvancedTab: View {
                 }
             }
             Section {
+                Toggle(isOn: $settings.experimentalGameSupport) {
+                    Label2(title: "Experimental game support (EAC / FEX-EAC)",
+                           detail: String(localized: "Prepares the patched FEX runtime for Easy Anti-Cheat games in the guest (the build needs clang, cmake, ninja, lld and git in the guest; install Proton Experimental, Proton EasyAntiCheat Runtime and enable SSH first). Next start."),
+                           now: false, key: .experimentalGameSupport, experimental: true)
+                }
                 Toggle(isOn: Binding(get: { settings.gptk }, set: { enabled in
                     if enabled && !GPTK.validFramework(settings.gptkFramework) {
                         chooseGPTK()

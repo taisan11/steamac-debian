@@ -40,6 +40,19 @@ private struct GameProfileRow: View {
     private func change(_ body: (inout GameProfile) -> Void) {
         var value = profile; body(&value); settings.setProfile(value, for: appid)
     }
+    private var envWords: [String] { profile.env.split(separator: " ").map(String.init) }
+    private func setEnv(_ prefix: String, _ word: String?) {
+        var words = envWords.filter { !$0.hasPrefix(prefix) }
+        if let word { words.append(word) }
+        let value = words.sorted().joined(separator: " ")
+        guard GameProfile.validEnv(value) else { return }
+        change { $0.env = value }
+        env = value
+    }
+    private var gpuVendor: String {
+        envWords.first(where: { $0.hasPrefix("STEAMAC_GPU_VENDOR=") })?.split(separator: "=", maxSplits: 1).last.map(String.init) ?? ""
+    }
+    private var microphoneDisabled: Bool { envWords.contains("STEAMAC_DISABLE_MIC=1") }
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
@@ -53,6 +66,21 @@ private struct GameProfileRow: View {
                 }
                 .labelsHidden()
                 .fixedSize()
+            }
+            HStack {
+                Picker("GPU identity", selection: Binding(get: { gpuVendor }, set: { value in
+                    setEnv("STEAMAC_GPU_VENDOR=", value.isEmpty ? nil : "STEAMAC_GPU_VENDOR=" + value)
+                })) {
+                    Text("Automatic").tag("")
+                    Text("AMD Radeon RX 6800 XT").tag("amd")
+                    Text("NVIDIA GeForce RTX 3070").tag("nvidia")
+                }
+                .labelsHidden()
+                .fixedSize()
+                Toggle("Microphone", isOn: Binding(get: { !microphoneDisabled }, set: { allowed in
+                    setEnv("STEAMAC_DISABLE_MIC=", allowed ? nil : "STEAMAC_DISABLE_MIC=1")
+                }))
+                .toggleStyle(.checkbox)
             }
             TextField("Launch options", text: $env)
                 .textFieldStyle(.roundedBorder)

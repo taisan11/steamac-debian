@@ -240,7 +240,7 @@ enum SettingsSelfTest {
             + GuestAssets.selfCheck()
             + sharedLibrarySelfCheck() + notchSelfCheck() + gptkSelfCheck()
             + GameSessionTracker.selfCheck()
-            + MemoryReclaim.selfCheck()
+            + MemoryReclaim.selfCheck() + GameFrameCap.selfCheck()
         var lowDPI = Options()
         lowDPI.dpi = 50
         lowDPI.displayWidth = 8192

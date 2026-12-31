@@ -1,0 +1,57 @@
+#!/bin/bash
+set -euo pipefail
+[[ ${1:-} == 438100 && $# -gt 1 ]] || { echo 'usage: eac-launch 438100 COMMAND [ARGS...]' >&2; exit 64; }
+app=$1
+shift
+enabled=0
+cmdline=$(cat "${STEAMAC_CMDLINE:-/proc/cmdline}")
+read -ra args <<< "$cmdline"
+for arg in "${args[@]}"; do
+    case "$arg" in steamac.fex_eac=*) enabled=${arg#*=} ;; esac
+done
+find_eac_runtime() {
+    local def="$HOME/.local/share/Steam/steamapps/common/Proton EasyAntiCheat Runtime"
+    if [[ -d $def ]]; then
+        printf '%s\n' "$def"
+        return 0
+    fi
+    local libs="$HOME/.local/share/Steam/steamapps/libraryfolders.vdf"
+    [[ -f $libs ]] || return 1
+    local found
+    found=$(python3 -c '
+import sys
+from pathlib import Path
+sys.path.insert(0, "/usr/lib/steamac")
+try:
+    from steam_vdf import vdf_entries
+    values, _, _ = vdf_entries(Path(sys.argv[1]).read_text(encoding="utf-8", errors="replace"))
+    for p, (val, _, _, _) in values.items():
+        if len(p) == 3 and p[0] == "libraryfolders" and p[2] == "path":
+            cand = Path(val) / "steamapps/common/Proton EasyAntiCheat Runtime"
+            if cand.is_dir():
+                print(cand)
+                break
+except Exception:
+    pass
+' "$libs" 2>/dev/null || true)
+    [[ -n $found ]] && printf '%s\n' "$found"
+}
+if [[ $enabled == 1 ]]; then
+    runtime=$(find_eac_runtime || true)
+    [[ -n $runtime && -d $runtime ]] || { echo 'Install Proton EasyAntiCheat Runtime in Steam first.' >&2; exit 1; }
+    compat_root=${STEAM_COMPAT_DATA_PATH:-$HOME/.local/share/Steam/steamapps/compatdata/$app}
+    export EAC_LAUNCHERDIR="${EAC_LAUNCHERDIR:-$compat_root/pfx/drive_c/users/steamuser/AppData/Roaming/EasyAntiCheat}"
+    export PROTON_EAC_RUNTIME="${PROTON_EAC_RUNTIME:-$runtime}"
+    export PROTON_USE_XALIA="${PROTON_USE_XALIA:-0}"
+    cpus=$(getconf _NPROCESSORS_ONLN)
+    if [[ -z ${WINE_CPU_TOPOLOGY:-} ]]; then
+        topology=16:
+        for ((i=0; i<16; i++)); do topology+="$((i % cpus)),"; done
+        export WINE_CPU_TOPOLOGY=${topology%,}
+    fi
+    if [[ ${DXMT_CONFIG:-} != *d3d11.compilerThreads* ]]; then
+        # Leave one P-core head-room for VRChat's main/render/audio threads during shader compile bursts.
+        export DXMT_CONFIG="d3d11.compilerThreads = $((cpus > 2 ? cpus - 1 : 2))${DXMT_CONFIG:+;$DXMT_CONFIG}"
+    fi
+fi
+exec "$@"

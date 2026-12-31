@@ -837,7 +837,8 @@ final class WindowController: NSObject, NSWindowDelegate {
                 done(drawable, composite)
             }
         }
-        view.redraw()
+        // A frame deferred behind a DXMT game layer must be drawn first so the capture is current.
+        if !(view.scanoutCatchUp?(true) ?? false) { view.redraw() }
     }
 
     /// The window as the window server composites it, Metal HUD included (the HUD is not part of

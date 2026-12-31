@@ -1,0 +1,79 @@
+#!/usr/bin/python3
+"""Download and install the latest GE-Proton release into Steam's compatibilitytools.d.
+
+Run inside the SteamOS/Debian guest as user steam:
+    steamac-ge-proton [--list]
+"""
+import json
+import os
+import shutil
+import sys
+import tarfile
+import tempfile
+import urllib.request
+from pathlib import Path
+
+API = "https://api.github.com/repos/GloriousEggroll/proton-ge-custom/releases/latest"
+
+
+def log(msg):
+    print("steamac-ge-proton: " + msg, file=sys.stderr, flush=True)
+
+
+def main():
+    steam = Path(os.environ.get("STEAMAC_STEAM_ROOT") or Path.home() / ".local/share/Steam")
+    dest = steam / "compatibilitytools.d"
+    req = urllib.request.Request(API, headers={"User-Agent": "steamac-debian-ge-proton"})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        rel = json.load(r)
+    tag = str(rel.get("tag_name") or "")
+    assets = [a for a in rel.get("assets", []) if str(a.get("name", "")).endswith((".tar.gz", ".tar.xz", ".tgz"))]
+    if not assets:
+        log("no release tarball found for " + (tag or "unknown"))
+        return 1
+    # Prefer an aarch64 asset when a release provides one, otherwise the usual x86_64 Proton tarball.
+    asset = next((a for a in assets if "aarch64" in a["name"].lower() or "arm64" in a["name"].lower()), assets[0])
+    name, url = asset["name"], asset["browser_download_url"]
+    log("latest %s: %s" % (tag, name))
+    if "--list" in sys.argv[1:]:
+        for a in assets:
+            print(a["name"], a["browser_download_url"])
+        return 0
+    dest.mkdir(parents=True, exist_ok=True)
+    existing = [p for p in dest.iterdir() if p.is_dir() and p.name.startswith("GE-Proton")]
+    if any(tag and tag in p.name for p in existing):
+        log("%s is already installed in %s" % (tag, dest))
+        return 0
+    with tempfile.TemporaryDirectory(prefix="ge-proton.", dir=str(dest)) as tmp:
+        archive = Path(tmp) / name
+        log("downloading " + url)
+        with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "steamac-debian-ge-proton"}), timeout=180) as r, archive.open("wb") as f:
+            shutil.copyfileobj(r, f, 1 << 20)
+        log("extracting")
+        with tarfile.open(archive) as tf:
+            for member in tf.getmembers():
+                target = (Path(tmp) / member.name).resolve()
+                if not str(target).startswith(str(Path(tmp).resolve()) + os.sep) and target != Path(tmp).resolve():
+                    raise ValueError("unsafe path in archive: " + member.name)
+            tf.extractall(tmp, filter="data")
+        dirs = [p for p in Path(tmp).iterdir() if p.is_dir() and p.name.lower().startswith("ge-proton")]
+        if not dirs:
+            log("archive did not contain a GE-Proton directory")
+            return 1
+        out = dest / dirs[0].name
+        if out.exists():
+            shutil.rmtree(out)
+        dirs[0].rename(out)
+        log("installed " + str(out))
+        for p in out.rglob("proton"):
+            if p.is_file():
+                p.chmod(p.stat().st_mode | 0o111)
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except Exception as exc:
+        log(str(exc))
+        sys.exit(1)

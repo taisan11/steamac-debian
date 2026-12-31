@@ -21,7 +21,11 @@ enum MouseMode: String {
 struct Options {
     var kernel: String = ""
     var initrd: String?
-    var cmdline = "console=hvc0 loglevel=4 root=PARTLABEL=rootfs rw rootwait"
+    /// virtio_snd.msg_timeout_ms: the CoreAudio backend starts a capture stream synchronously on
+    /// the control queue; opening the Mac microphone can take longer than the guest driver's 1 s
+    /// default, the guest then abandons PCM_START, PipeWire is killed by systemd and games freeze.
+    /// idle_poll_us/audit/zswap keep the guest's idle CPU, audit and zswap overhead down.
+    var cmdline = "console=hvc0 loglevel=4 root=PARTLABEL=rootfs rw rootwait virtio_snd.msg_timeout_ms=10000 idle_poll_us=200 audit=0 zswap.enabled=0"
     var disks: [DiskSpec] = []
     /// --share DIR / Settings > Advanced "Shared folder": a Mac folder exposed to the guest as the
     /// virtio-fs device tagged `Options.shareTag` (VM.init). nil = no share.
@@ -94,9 +98,12 @@ struct Options {
     /// Guest pixels per window point: the target screen's backing scale with Settings > Display >
     /// Retina resolution, else 1 (fixed for the boot, like the EDID DPI).
     var pixelScale = 1.0
-    /// Guest display size at boot: the window size times `pixelScale` (WindowController.guestSize).
+    /// Settings > Display "Render scale": guest pixels per window pixel (0.25...1.0). Below 1 the
+    /// guest renders fewer pixels and the scanout is upscaled (MetalFX super resolution or sampling).
+    var renderScale = 1.0
+    /// Guest display size at boot: the window size times `pixelScale` and `renderScale`.
     var guestSize: (Int, Int) {
-        WindowController.guestSize(points: CGSize(width: displayWidth, height: displayHeight), scale: pixelScale)
+        WindowController.guestSize(points: CGSize(width: displayWidth, height: displayHeight), scale: pixelScale * renderScale)
     }
     var refreshRate = 60
     var dpi: Int?
@@ -128,6 +135,9 @@ struct Options {
     /// Experimental wmtr context type: its executor library (STEAMAC_WMTR_LIB, set by VM.start
     /// with STEAMAC_WMTR=1); nil = off.
     var wmtrLibrary: String?
+    /// Settings > Advanced "Experimental game support": EAC/FEX-EAC runtime (kernel cmdline
+    /// `steamac.fex_eac=1|0`; the guest helper prepares the patched FEX compat tool).
+    var experimentalGameSupport = false
     var gptk: GPTK?
     var shmMiB = 8192
     var gpuFlags: UInt32? = nil
@@ -196,7 +206,8 @@ struct Options {
                       [--krun-log-level 0-5] [--perf-stats]
                       [--steam-client frame|deck|deckbeta]
                       [--lan-remote-play | --no-lan-remote-play]
-                      [--wmtr-lib PATH | --no-wmtr] [--gptk PATH | --no-gptk] [--no-free-page-replace]
+                      [--wmtr-lib PATH | --no-wmtr] [--gptk PATH | --no-gptk] [--experimental-game-support | --no-experimental-game-support]
+                      [--no-free-page-replace]
                       [--no-memory-reclaim]
            steamac-vm --selftest-display [--headless] [--selftest-out DIR] [--display WxH]
            steamac-vm --selftest-overlay [--selftest-out DIR] [--display WxH]
@@ -220,8 +231,9 @@ struct Options {
 
       --kernel PATH        raw arm64 Image (KRUN_KERNEL_FORMAT_RAW)
       --initrd PATH        initramfs
-      --cmdline STR        kernel command line (default: "console=hvc0 loglevel=4 root=PARTLABEL=rootfs rw rootwait";
-                           fsck.repair=yes, steamac.ssh/steam_client/tz are added unless STR sets them)
+      --cmdline STR        kernel command line (default: "console=hvc0 loglevel=4 root=PARTLABEL=rootfs rw rootwait
+                           virtio_snd.msg_timeout_ms=10000 idle_poll_us=200 audit=0 zswap.enabled=0";
+                           fsck.repair=yes, steamac.ssh/steam_client/tz/fex_eac are added unless STR sets them)
       --disk PATH[:ro]     raw virtio-blk disk; repeatable, order = vda, vdb, ...
       --share DIR          expose the Mac folder DIR to SteamOS as the virtio-fs device tagged "macshare"
                            (default: Settings > Advanced "Shared folder", none unless chosen). virtio-fs does
@@ -243,6 +255,8 @@ struct Options {
                            the window: content size in points = guest pixels, x the screen's backing
                            scale with Settings > Display > Retina resolution (even, min 800x500, max
                            8192), applied when a resize / fullscreen switch ends
+      --render-scale S     guest render scale 0.25..1.0 of the window pixel size (default 1 = off;
+                           below 1 renders fewer guest pixels and upscales the scanout)
       --refresh HZ         EDID refresh rate (default 60)
       --dpi N              EDID pixel density instead of the default physical size (below)
       --display-mm WxH     EDID physical size in millimetres at the initial size (overrides --dpi)
@@ -303,6 +317,8 @@ struct Options {
       --gptk PATH          enable SteamMac D3DMetal for this boot using Apple's D3DMetal.framework at PATH
                            (experimental, needs Rosetta and Proton 11 ARM64; default: Settings > Advanced, off)
       --no-gptk            disable GPTK for this boot even if enabled in Settings
+      --experimental-game-support    prepare the EAC/FEX-EAC runtime (kernel cmdline steamac.fex_eac=1)
+      --no-experimental-game-support disable it for this boot even if enabled in Settings
       --no-free-page-replace  keep the RAM that SteamOS frees charged to this Mac (libkrun's default
                            madvise()); by default it is replaced with fresh memory and given back
       --no-memory-reclaim  SteamOS keeps its page cache; by default, while macOS is under memory pressure
@@ -412,6 +428,10 @@ struct Options {
                 let parts = v.lowercased().split(separator: "x").compactMap { Int($0) }
                 guard parts.count == 2, parts[0] > 0, parts[1] > 0 else { throw OptionError("--display: expected WxH, got \(v)") }
                 o.displayWidth = parts[0]; o.displayHeight = parts[1]
+            case "--render-scale":
+                let v = try value(a)
+                guard let d = Double(v), (0.25...1.0).contains(d) else { throw OptionError("--render-scale must be 0.25..1.0") }
+                o.renderScale = d
             case "--refresh": o.refreshRate = try int(a)
             case "--dpi":
                 let d = try int(a)
@@ -451,6 +471,8 @@ struct Options {
                 guard !path.isEmpty else { throw OptionError("--gptk needs a D3DMetal.framework path") }
                 o.gptk = GPTK(framework: URL(fileURLWithPath: path).path, overrides: ProcessInfo.processInfo.environment)
             case "--no-gptk": o.gptk = nil
+            case "--experimental-game-support": o.experimentalGameSupport = true
+            case "--no-experimental-game-support": o.experimentalGameSupport = false
             case "--no-free-page-replace": o.freePageReplace = false
             case "--no-memory-reclaim": o.memoryReclaim = false
             case "--shm-mib": o.shmMiB = try int(a)
@@ -565,6 +587,7 @@ struct Options {
             if o.gptk != nil { add("steamac.gptk", "1") }
             add("steamac.gpu_mib", String(VMSizing.gpuBudgetMiB(memMiB: o.memMiB)))
             add("steamac.swap_mib", o.swapMiB > 0 ? String(o.swapMiB) : nil)
+            add("steamac.fex_eac", o.experimentalGameSupport ? "1" : "0")
             add("steamac.share", o.share == nil ? nil : o.shareMount)
             add("steamac.share_library", o.share != nil && o.shareLibrary ? "1" : nil)
             if o.macTime {
@@ -603,6 +626,16 @@ struct Options {
         } else {
             memMiB = VMSizing.autoMemMiB(.current)
             memSource = .auto
+        }
+        if given("--render-scale") {
+            ov[.renderScale] = "--render-scale \(renderScale)"
+        } else {
+            renderScale = min(1.0, max(0.25, s.renderScale))
+        }
+        if given("--experimental-game-support") || given("--no-experimental-game-support") {
+            ov[.experimentalGameSupport] = experimentalGameSupport ? "--experimental-game-support" : "--no-experimental-game-support"
+        } else {
+            experimentalGameSupport = s.experimentalGameSupport
         }
         swapMiB = min(32768, max(0, s.swapMiB))
         if swapMiB > 0 && swapMiB < 128 { swapMiB = 128 }
@@ -705,6 +738,7 @@ struct Options {
         guard !kernel.isEmpty else { throw OptionError("--kernel is required") }
         guard (1...255).contains(cpus) else { throw OptionError("--cpus must be 1..255") }
         guard memMiB >= 256 else { throw OptionError("--mem must be >= 256") }
+        guard (0.25...1.0).contains(renderScale) else { throw OptionError("--render-scale must be 0.25..1.0") }
         let gpuWords = cmdline.split(separator: " ").filter { $0.hasPrefix("steamac.gpu_mib=") }
         if !gpuWords.isEmpty {
             guard gpuWords.count == 1, let value = Int(gpuWords[0].dropFirst("steamac.gpu_mib=".count)),

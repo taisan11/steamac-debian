@@ -52,6 +52,7 @@ account_remembered() {
 # Hooks the SteamOS steam.service runs before starting Steam (without a SteamOS service here).
 "/usr/lib/steamac/steam-profiles-wait" || true
 "/usr/lib/steamac/steam-share-library" || true
+"/usr/lib/steamac/steam-fex-eac" || true
 "/usr/lib/steamac/steam-gfx-path" >/dev/null 2>&1 || true
 "/usr/lib/steamac/stage-d3dmetal-tool.py" --boot || true
 "/usr/lib/steamac/steam-shader-defaults" || true

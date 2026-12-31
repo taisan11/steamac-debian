@@ -21,10 +21,10 @@ final class LauncherSettings: ObservableObject {
     enum Key: String, CaseIterable {
         // General
         case showOverlay, showStallIndicator, showShaderCompiles, openFullscreen, perfStats, muteInBackground, pauseInBackground,
-             closeAction, followMacTime, shareClipboard, shareConcealedClipboard
+             backgroundFrameLimit, closeAction, followMacTime, shareClipboard, shareConcealedClipboard
         // Display
         case dpiSource, fixedDPI, fixedWidthMM, fixedHeightMM, refreshRate, followWindowSize, windowWidth, windowHeight,
-             windowSizePreset, retinaResolution, metalHUD, superResolution, frameGeneration, fullscreenBehindNotch
+             windowSizePreset, retinaResolution, renderScale, gameFrameLimit, metalHUD, superResolution, frameGeneration, fullscreenBehindNotch
         // Mouse
         case autoCaptureGames, cursorSize, gameNames
         // Controller
@@ -35,7 +35,7 @@ final class LauncherSettings: ObservableObject {
         case streamingHost
         // Advanced
         case cpus, memMiB, swapMiB, sshEnabled, sshPort, network, lanRemotePlay, diskImage, sharedFolder, sharedMount, sharedLibrary,
-             steamClient, vulkanDriver, wmtr, wmtrLibrary, gptk, gptkFramework
+             steamClient, vulkanDriver, wmtr, wmtrLibrary, gptk, gptkFramework, experimentalGameSupport
         // Shaders
         case shaderCacheGiB, asyncShaderCompile, shaderCompilesBackground
 
@@ -45,7 +45,7 @@ final class LauncherSettings: ObservableObject {
                  .windowWidth, .windowHeight, .windowSizePreset, .retinaResolution, .metalHUD, .soundEnabled, .cpus, .memMiB, .swapMiB, .sshEnabled,
                  .sshPort, .network, .lanRemotePlay,
                  .diskImage, .sharedFolder, .sharedMount, .sharedLibrary, .steamClient, .followMacTime, .vulkanDriver, .wmtr, .wmtrLibrary,
-                 .gptk, .gptkFramework, .asyncShaderCompile, .cursorSize:
+                 .gptk, .gptkFramework, .renderScale, .experimentalGameSupport, .asyncShaderCompile, .cursorSize:
                 return true
             default:
                 return false
@@ -316,6 +316,8 @@ final class LauncherSettings: ObservableObject {
     /// While the app is not active: mute the guest's sound / freeze the focused game.
     @Published var muteInBackground = true { didSet { save(.muteInBackground, muteInBackground) } }
     @Published var pauseInBackground = false { didSet { save(.pauseInBackground, pauseInBackground) } }
+    /// Frame cap for DXMT games while another app is active (GameFrameCap; 0 = off).
+    @Published var backgroundFrameLimit = 30 { didSet { save(.backgroundFrameLimit, backgroundFrameLimit) } }
     /// The Mac's clipboard ↔ SteamOS's (ClipboardSync); concealed (password manager) items only
     /// with the second switch. Both apply now.
     @Published var shareClipboard = true { didSet { save(.shareClipboard, shareClipboard) } }
@@ -338,12 +340,17 @@ final class LauncherSettings: ObservableObject {
     /// The guest display gets the screen's pixel density (backing scale guest pixels per window
     /// point, Options.pixelScale) instead of one pixel per point; next start.
     @Published var retinaResolution = false { didSet { save(.retinaResolution, retinaResolution) } }
+    /// Guest pixels per window pixel (0.25...1.0); below 1 the guest renders fewer pixels and the
+    /// scanout is upscaled by MetalFX (super resolution) or plain sampling. Next start.
+    @Published var renderScale = 1.0 { didSet { save(.renderScale, renderScale) } }
     /// Apple's Metal HUD: enabling loads libMTLHud on the next boot; off hides it now, unloads next boot.
     @Published var metalHUD = false { didSet { save(.metalHUD, metalHUD) } }
     /// MetalFX spatial upscaling of the guest picture to the window's pixel size (Renderer); applies now.
     @Published var superResolution = false { didSet { save(.superResolution, superResolution) } }
     /// Host-only default for the focused game; a game profile may override it.
     @Published var frameGeneration = false { didSet { save(.frameGeneration, frameGeneration) } }
+    /// Native game frame cap for DXMT layers (0 = off, 30 or 60 fps); applies now.
+    @Published var gameFrameLimit = 0 { didSet { save(.gameFrameLimit, gameFrameLimit) } }
     /// Full screen covers the strip beside and behind the camera housing (VMWindow); read each
     /// time the window enters full screen.
     @Published var fullscreenBehindNotch = false { didSet { save(.fullscreenBehindNotch, fullscreenBehindNotch) } }
@@ -406,6 +413,8 @@ final class LauncherSettings: ObservableObject {
     @Published var wmtrLibrary = "" { didSet { save(.wmtrLibrary, wmtrLibrary) } }
     @Published var gptk = false { didSet { save(.gptk, gptk) } }
     @Published var gptkFramework = "" { didSet { save(.gptkFramework, gptkFramework) } }
+    /// Experimental game support (EAC-capable FEX runtime prepared in the guest; steamac.fex_eac=1). Next start.
+    @Published var experimentalGameSupport = false { didSet { save(.experimentalGameSupport, experimentalGameSupport) } }
     /// The shader store's budget (ShaderStore, Settings > Shaders); applies now.
     @Published var shaderCacheGiB = ShaderStore.defaultBudgetGiB { didSet { save(.shaderCacheGiB, shaderCacheGiB) } }
     /// KosmicKrisp leaves a draw or dispatch out of its frame while its program compiles instead
@@ -447,6 +456,8 @@ final class LauncherSettings: ObservableObject {
         bool(.perfStats, &perfStats)
         bool(.muteInBackground, &muteInBackground)
         bool(.pauseInBackground, &pauseInBackground)
+        int(.backgroundFrameLimit, &backgroundFrameLimit)
+        if !GameFrameCap.backgroundChoices.contains(backgroundFrameLimit) { backgroundFrameLimit = 30 }
         bool(.shareClipboard, &shareClipboard)
         bool(.shareConcealedClipboard, &shareConcealedClipboard)
         if let s = d.string(forKey: Key.closeAction.rawValue).flatMap(CloseAction.init(rawValue:)) { closeAction = s }
@@ -467,6 +478,9 @@ final class LauncherSettings: ObservableObject {
             windowSizePreset = LauncherSettings.sizePresets.contains { $0.id == id } ? id : LauncherSettings.customPreset
         }
         bool(.retinaResolution, &retinaResolution)
+        if let v = d.object(forKey: Key.renderScale.rawValue) as? Double, (0.25...1.0).contains(v) { renderScale = v }
+        int(.gameFrameLimit, &gameFrameLimit)
+        if !GameFrameCap.gameChoices.contains(gameFrameLimit) { gameFrameLimit = 0 }
         bool(.metalHUD, &metalHUD)
         bool(.superResolution, &superResolution)
         bool(.frameGeneration, &frameGeneration)
@@ -506,6 +520,7 @@ final class LauncherSettings: ObservableObject {
         string(.wmtrLibrary, &wmtrLibrary)
         bool(.gptk, &gptk)
         string(.gptkFramework, &gptkFramework)
+        bool(.experimentalGameSupport, &experimentalGameSupport)
         reloadGames()
     }
 
@@ -537,6 +552,7 @@ final class LauncherSettings: ObservableObject {
         case .perfStats: guard let b else { return false }; perfStats = b
         case .muteInBackground: guard let b else { return false }; muteInBackground = b
         case .pauseInBackground: guard let b else { return false }; pauseInBackground = b
+        case .backgroundFrameLimit: guard let i, GameFrameCap.backgroundChoices.contains(i) else { return false }; backgroundFrameLimit = i
         case .shareClipboard: guard let b else { return false }; shareClipboard = b
         case .shareConcealedClipboard: guard let b else { return false }; shareConcealedClipboard = b
         case .closeAction: guard let v = CloseAction(rawValue: text) else { return false }; closeAction = v
@@ -554,6 +570,8 @@ final class LauncherSettings: ObservableObject {
                 || LauncherSettings.sizePresets.contains(where: { $0.id == text }) else { return false }
             windowSizePreset = text
         case .retinaResolution: guard let b else { return false }; retinaResolution = b
+        case .renderScale: guard let d, (0.25...1.0).contains(d) else { return false }; renderScale = d
+        case .gameFrameLimit: guard let i, GameFrameCap.gameChoices.contains(i) else { return false }; gameFrameLimit = i
         case .metalHUD: guard let b else { return false }; metalHUD = b
         case .superResolution: guard let b else { return false }; superResolution = b
         case .frameGeneration: guard let b else { return false }; frameGeneration = b
@@ -596,6 +614,7 @@ final class LauncherSettings: ObservableObject {
         case .wmtrLibrary: wmtrLibrary = text == "default" ? "" : text
         case .gptk: guard let b else { return false }; gptk = b
         case .gptkFramework: gptkFramework = text
+        case .experimentalGameSupport: guard let b else { return false }; experimentalGameSupport = b
         }
         return true
     }
@@ -613,13 +632,15 @@ final class LauncherSettings: ObservableObject {
         shaderCompilesBackground = fresh.shaderCompilesBackground
         openFullscreen = fresh.openFullscreen; perfStats = fresh.perfStats
         muteInBackground = fresh.muteInBackground; pauseInBackground = fresh.pauseInBackground
+        backgroundFrameLimit = fresh.backgroundFrameLimit
         shareClipboard = fresh.shareClipboard; shareConcealedClipboard = fresh.shareConcealedClipboard
         closeAction = fresh.closeAction
         followMacTime = fresh.followMacTime
         dpiSource = fresh.dpiSource; fixedDPI = fresh.fixedDPI; fixedWidthMM = fresh.fixedWidthMM
         fixedHeightMM = fresh.fixedHeightMM; refreshRate = fresh.refreshRate; followWindowSize = fresh.followWindowSize
         windowWidth = fresh.windowWidth; windowHeight = fresh.windowHeight; windowSizePreset = fresh.windowSizePreset
-        retinaResolution = fresh.retinaResolution
+        retinaResolution = fresh.retinaResolution; renderScale = fresh.renderScale
+        gameFrameLimit = fresh.gameFrameLimit
         metalHUD = fresh.metalHUD; superResolution = fresh.superResolution; frameGeneration = fresh.frameGeneration
         fullscreenBehindNotch = fresh.fullscreenBehindNotch
         autoCaptureGames = fresh.autoCaptureGames
@@ -636,7 +657,7 @@ final class LauncherSettings: ObservableObject {
         diskImage = fresh.diskImage; sharedFolder = fresh.sharedFolder; sharedMount = fresh.sharedMount
         sharedLibrary = fresh.sharedLibrary; steamClient = fresh.steamClient
         vulkanDriver = fresh.vulkanDriver; wmtr = fresh.wmtr; wmtrLibrary = fresh.wmtrLibrary
-        gptk = fresh.gptk; gptkFramework = fresh.gptkFramework
+        gptk = fresh.gptk; gptkFramework = fresh.gptkFramework; experimentalGameSupport = fresh.experimentalGameSupport
         loading = false
         reloadGames()
         log("settings: reset to defaults")
@@ -666,7 +687,7 @@ final class LauncherSettings: ObservableObject {
             .fixedDPI: dpiSource == .dpi ? fixedDPI : 0,
             .fixedWidthMM: dpiSource == .mm ? fixedWidthMM : 0, .fixedHeightMM: dpiSource == .mm ? fixedHeightMM : 0,
             .refreshRate: refreshRate, .windowWidth: windowWidth, .windowHeight: windowHeight,
-            .windowSizePreset: windowSizePreset, .retinaResolution: retinaResolution, .metalHUD: metalHUD,
+            .windowSizePreset: windowSizePreset, .retinaResolution: retinaResolution, .renderScale: renderScale, .metalHUD: metalHUD,
             .cursorSize: cursorSize.rawValue,
             .soundEnabled: soundEnabled, .cpus: cpus, .memMiB: memMiB, .swapMiB: swapMiB, .sshEnabled: sshEnabled, .sshPort: sshPort,
             .network: network, .lanRemotePlay: lanRemotePlay,
@@ -674,6 +695,7 @@ final class LauncherSettings: ObservableObject {
             .steamClient: steamClient.rawValue, .followMacTime: followMacTime,
             .vulkanDriver: vulkanDriver.rawValue, .wmtr: wmtr, .wmtrLibrary: wmtrLibrary,
             .gptk: gptk, .gptkFramework: gptk ? gptkFramework : "",
+            .experimentalGameSupport: experimentalGameSupport,
             .asyncShaderCompile: asyncShaderCompile,
         ]
         var s: [Key: String] = [:]

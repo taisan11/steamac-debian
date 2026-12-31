@@ -18,6 +18,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <malloc/malloc.h>
+#include <dlfcn.h>
 
 #define WINEMETAL_API
 #include "winemetal_thunks.h"
@@ -515,6 +516,32 @@ layer_policy_due(CALayer *layer) {
   if (c > 60) return 0;
   objc_setAssociatedObject(layer, &policy_frames_key, @(c), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
   return c == 1 || c == 10 || c == 60;
+}
+
+/* Minimum seconds between a game layer's presents that the embedding launcher asks for (0 = none),
+ * read on each present from its exported `steamac_game_present_interval` (a plain atomic load
+ * there). A launcher without that symbol (wmtr-server, tests, older launchers) gets no cap. */
+static double
+present_floor(void) {
+  static double (*_Atomic fn)(void);
+  static atomic_int resolved;
+  if (!atomic_load_explicit(&resolved, memory_order_acquire)) {
+    atomic_store(&fn, (double (*)(void))dlsym(RTLD_DEFAULT, "steamac_game_present_interval"));
+    atomic_store_explicit(&resolved, 1, memory_order_release);
+  }
+  double (*f)(void) = atomic_load(&fn);
+  double v = f ? f() : 0;
+  return v > 0 && v <= 1 ? v : 0;
+}
+
+/* Presents `drawable` after at least the launcher's cap when that is longer than the game's own
+ * `duration`; returns the duration used, 0 = not paced (the caller presents as the game asked). */
+static double
+present_paced(id<MTLCommandBuffer> cb, id drawable, double duration, int vr) {
+  double floor = vr || !drawable ? 0 : present_floor();
+  if (floor <= duration) return 0;
+  [cb presentDrawable:(id<MTLDrawable>)drawable afterMinimumDuration:floor];
+  return floor;
 }
 
 static void
@@ -1131,7 +1158,12 @@ host_call(struct wmtr_host *h, uint16_t call, uint8_t *params, const struct wmtr
         [fx_framegen_for_drawable(drawable) submitDrawable:drawable buffer:cb duration:duration
           bypass:atomic_load_explicit(&stream_capture_active, memory_order_relaxed) || atomic_load(&h->vr) != NULL])
       return STATUS_SUCCESS;
-    fx_framegen_trace(drawable, duration, NO);
+    double paced = present_paced(cb, drawable, duration, atomic_load(&h->vr) != NULL);
+    fx_framegen_trace(drawable, paced > 0 ? paced : duration, NO);
+    if (paced > 0) {
+      keep_autoreleased(h, r->h.slot, call, params);
+      return STATUS_SUCCESS;
+    }
   }
   if (call == 67) {
     struct unixcall_generic_obj_obj_ret *p = (void *)params;

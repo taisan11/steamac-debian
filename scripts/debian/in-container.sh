@@ -121,11 +121,13 @@ fi
 # --- guest layer (Phase 4): steamac helper scripts, progress agent, systemd units, udev rules
 LAYER="$REPO/guest/layer/usr"
 mkdir -p /usr/lib/steamac /usr/lib/udev/rules.d
-for f in audio-layout compact-disk coredump-report mac-clock-format reclaim-memory stage-d3dmetal-tool.py \
-         steam_vdf.py steam-compat-default steam-dxmt-tool steam-gfx-path steam-idle-screensaver \
-         steam-profiles-wait steam-shader-defaults steam-share-library steam-title-defaults; do
+for f in audio-layout compact-disk coredump-report doom-eternal eac-launch mac-clock-format reclaim-memory \
+         stage-d3dmetal-tool.py steam_vdf.py steam-compat-default steam-dxmt-tool steam-fex-eac \
+         steam-gfx-path steam-idle-screensaver steam-profiles-wait steam-shader-defaults \
+         steam-share-library steam-title-defaults; do
     install -m 0755 "$LAYER/lib/steamac/$f" /usr/lib/steamac/$f
 done
+cp -a "$LAYER/lib/steamac/fex-eac" /usr/lib/steamac/fex-eac
 install -m 0755 /work/cache/progress-agent/fx-progress-agent /usr/lib/steamac/fx-progress-agent
 install -m 0644 "$LAYER/lib/udev/rules.d/70-fx-clipboard.rules" "$LAYER/lib/udev/rules.d/70-fx-progress.rules" /usr/lib/udev/rules.d/
 for d in coredump.conf.d logind.conf.d sleep.conf.d system.conf.d user.conf.d; do
@@ -143,7 +145,7 @@ for f in fx-clock-sync.service fx-compact-disk.path fx-compact-disk.service fx-m
          fx-pad.service fx-pad@.service fx-reclaim-memory.path fx-reclaim-memory.service; do
     install -m 0644 "$LAYER/lib/systemd/system/$f" /usr/lib/systemd/system/$f
 done
-for f in fx-clipboard-agent.service fx-progress-agent.service; do
+for f in fx-clipboard-agent.service fx-progress-agent.service steamac-fex-build.service; do
     install -m 0644 "$LAYER/lib/systemd/user/$f" /usr/lib/systemd/user/$f
 done
 ln -sf /usr/lib/systemd/system/fx-compact-disk.path /etc/systemd/system/multi-user.target.wants/fx-compact-disk.path

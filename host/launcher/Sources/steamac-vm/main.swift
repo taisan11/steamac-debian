@@ -488,7 +488,7 @@ do {
     let renderer = Renderer()
     let presenter = Presenter(display: display, renderer: renderer)
     let wc = WindowController(title: windowTitle, width: options.displayWidth, height: options.displayHeight,
-                              pixelScale: options.pixelScale, renderer: renderer, inputs: inputs, mouseMode: options.mouseMode)
+                              pixelScale: options.pixelScale * options.renderScale, renderer: renderer, inputs: inputs, mouseMode: options.mouseMode)
     if let f = Supervisor.windowFrame, !f.isEmpty { wc.window.setFrame(NSRectFromString(f), display: false) }
     presenter.view = wc.view
     wc.view.guestRefreshRate = options.refreshRate
@@ -529,6 +529,8 @@ do {
     // Settings > General "Pause the game" in the background; no GPU-idle card while frozen.
     let gamePause = GamePause(settings: settings, progress: progress) { progressPort.send($0) }
     gamePause.onChange = { stall.paused = $0; compiles.gamePaused = $0 }
+    // Settings > Display "Game frame rate limit" and General "Lower the game's frame rate".
+    let frameCap = GameFrameCap(settings: settings, window: wc.window)
     // Game statistics (Settings > Games): one report per game run, frames counted while it has focus.
     let gameStats = GameSessionTracker(options: options, progress: progress)
     gamePause.onConfirmedChange = { [weak wc] in wc?.gamePaused($0); gameStats.gamePaused($0) }
@@ -700,7 +702,7 @@ do {
     vm.start()
     let mainWatchdog = MainThreadWatchdog()
     mainWatchdog.start()
-    withExtendedLifetime((presenter, gamepad, progressPort, supervisorWatch, perfSubscription, gamePause, suspender, clipboard,
+    withExtendedLifetime((presenter, gamepad, progressPort, supervisorWatch, perfSubscription, gamePause, frameCap, suspender, clipboard,
                           gameStats, hostDisk, mainWatchdog, streamCapture, streamInput, streamHost, streamPrompt, streamSubscription, streamStatusSubscription)) {
         app.run()
     }
