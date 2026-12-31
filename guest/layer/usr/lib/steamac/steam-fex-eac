@@ -10,6 +10,7 @@ import shlex
 import shutil
 import subprocess
 import sys
+import tarfile
 import tempfile
 import time
 
@@ -20,6 +21,7 @@ WORK = Path(os.environ.get("WORK", HOME / "fex-eac-work"))
 STAGE = WORK / "stage"
 TOOL = STEAM / "steamapps/common/FEX-Emu"
 PAYLOAD = Path(os.environ.get("STEAMAC_FEX_DIR", "/usr/lib/steamac/fex-eac"))
+PREBUILT = PAYLOAD / "prebuilt.tar.gz"
 STATE = Path(os.environ.get("XDG_STATE_HOME", HOME / ".local/state")) / "steamac/fex-eac"
 FILES = [Path("usr/bin") / name for name in
          ("FEX", "FEXBash", "FEXGetConfig", "FEXOfflineCompiler", "FEXServer", "FEXServerManager", "FEXpidof")]
@@ -61,6 +63,40 @@ def source():
 
 def complete(root):
     return all((root / name).is_file() and (root / name).stat().st_size for name in FILES)
+
+
+def unpack_prebuilt():
+    """Extract the CI-built FEX payload into STAGE after checking its receipt."""
+    WORK.mkdir(parents=True, exist_ok=True)
+    tmp = Path(tempfile.mkdtemp(prefix="stage.", dir=WORK))
+    try:
+        with tarfile.open(PREBUILT, "r:gz") as tar:
+            for member in tar.getmembers():
+                name = Path(member.name)
+                if name.is_absolute() or ".." in name.parts:
+                    raise ValueError(f"unsafe path in prebuilt payload: {member.name}")
+                target = tmp / name
+                if member.isdir():
+                    target.mkdir(parents=True, exist_ok=True)
+                elif member.isfile():
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    source_file = tar.extractfile(member)
+                    if source_file is None:
+                        raise ValueError(f"cannot read {member.name} in prebuilt payload")
+                    with target.open("wb") as out:
+                        shutil.copyfileobj(source_file, out)
+                    os.chmod(target, member.mode & 0o777)
+                else:
+                    raise ValueError(f"unsupported entry in prebuilt payload: {member.name}")
+        receipt = tmp / ".steamac-fex-source"
+        if not complete(tmp) or not receipt.is_file() or receipt.read_text(encoding="utf-8").strip() != source():
+            raise ValueError("prebuilt payload does not match the pinned FEX release")
+        if STAGE.exists():
+            shutil.rmtree(STAGE)
+        tmp.rename(STAGE)
+    finally:
+        if tmp.exists():
+            shutil.rmtree(tmp, ignore_errors=True)
 
 
 def fingerprint(root):
@@ -334,7 +370,15 @@ def main():
                 return
             configure_vrchat()
             receipt = STAGE / ".steamac-fex-source"
-            if not complete(STAGE) or not receipt.is_file() or receipt.read_text(encoding="utf-8").strip() != source():
+            staged = complete(STAGE) and receipt.is_file() and receipt.read_text(encoding="utf-8").strip() == source()
+            if not staged and PREBUILT.is_file():
+                try:
+                    unpack_prebuilt()
+                    staged = True
+                    print("steam-fex-eac: Using the prebuilt Linux game runtime.")
+                except (OSError, ValueError, tarfile.TarError) as error:
+                    print(f"steam-fex-eac: cannot use prebuilt runtime: {error}", file=sys.stderr)
+            if not staged:
                 report("Preparing the Linux game runtime. Restart Steam when setup finishes.")
                 need_build_service = True
             elif not complete(TOOL):

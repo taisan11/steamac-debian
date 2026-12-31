@@ -27,6 +27,7 @@ jobs:
       dxmt: ${{ steps.filter.outputs.dxmt }}
       kernel: ${{ steps.filter.outputs.kernel }}
       debian: ${{ steps.filter.outputs.debian }}
+      fex: ${{ steps.filter.outputs.fex }}
       tag_push: ${{ steps.meta.outputs.tag_push }}
     steps:
       - uses: actions/checkout@v4
@@ -51,6 +52,10 @@ jobs:
               - 'guest/debian/**'
               - 'guest/layer/**'
               - 'guest/progress-agent/**'
+              - '.github/workflows/release.yml'
+            fex:
+              - 'guest/layer/usr/lib/steamac/fex-eac/**'
+              - '.github/workflows/fex.yml'
               - '.github/workflows/release.yml'
       - id: meta
         run: echo "tag_push=${{ github.event_name == 'push' }}" >> "$GITHUB_OUTPUT"
@@ -167,14 +172,19 @@ jobs:
           path: work/out/Image
           if-no-files-found: warn
 
+  fex:
+    uses: ./.github/workflows/fex.yml
+
   debian-image:
-    needs: [changes, mesa, dxmt-payload]
+    needs: [changes, mesa, dxmt-payload, fex]
     if: |
       always() && !cancelled() &&
       (needs.changes.outputs.debian == 'true' || needs.changes.outputs.mesa == 'true' ||
-       needs.changes.outputs.dxmt == 'true' || needs.changes.outputs.tag_push == 'true' || inputs.force) &&
+       needs.changes.outputs.dxmt == 'true' || needs.changes.outputs.fex == 'true' ||
+       needs.changes.outputs.tag_push == 'true' || inputs.force) &&
       (needs.mesa.result == 'success' || needs.mesa.result == 'skipped') &&
-      (needs.dxmt-payload.result == 'success' || needs.dxmt-payload.result == 'skipped')
+      (needs.dxmt-payload.result == 'success' || needs.dxmt-payload.result == 'skipped') &&
+      (needs.fex.result == 'success' || needs.fex.result == 'skipped')
     runs-on: ubuntu-24.04-arm
     steps:
       - uses: actions/checkout@v4
@@ -198,6 +208,11 @@ jobs:
         with:
           name: dxmt-payload
           path: work/out/dxmt
+      - name: Fetch FEX-EAC payload artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: fex-eac
+          path: work/out/fex-eac
       - name: Reuse DXMT payload / Mesa from recent runs when jobs were skipped
         if: needs.dxmt-payload.result == 'skipped' || needs.mesa.result == 'skipped'
         env:
@@ -219,7 +234,7 @@ jobs:
             work/out/debian.img.tar.gz
             work/out/debian.img.partuuids
             work/out/debian-rootfs.img
-          key: debian-disk-v4-${{ hashFiles('scripts/debian/**', 'guest/debian/overlay/**', 'guest/layer/**', 'guest/progress-agent/Cargo.toml', 'guest/progress-agent/src/**', 'guest/mesa/versions.env', 'host/dxmt/pin.env') }}
+          key: debian-disk-v4-${{ hashFiles('scripts/debian/**', 'guest/debian/overlay/**', 'guest/layer/**', 'guest/progress-agent/Cargo.toml', 'guest/progress-agent/src/**', 'guest/mesa/versions.env', 'host/dxmt/pin.env', '.github/workflows/fex.yml') }}
       - name: Install Rust (fx-progress-agent cross build)
         if: steps.diskcache.outputs.cache-hit != 'true'
         run: |
@@ -247,7 +262,7 @@ jobs:
           if-no-files-found: error
 
   release:
-    needs: [debian-image, kernel]
+    needs: [debian-image, kernel, fex]
     if: always() && !cancelled() && needs.debian-image.result == 'success'
     runs-on: ubuntu-24.04
     outputs:
@@ -270,6 +285,7 @@ jobs:
           reuse mesa-debian artifacts
           reuse dxmt-payload artifacts
           reuse guest-kernel artifacts
+          reuse fex-eac artifacts
       - uses: actions/cache@v4
         with:
           path: work/out/Image
@@ -307,6 +323,7 @@ jobs:
           [ -f artifacts/debian-disk/debian-rootfs.img ] && gzip -c artifacts/debian-disk/debian-rootfs.img > dist/debian-rootfs.img.gz
           [ -d artifacts/mesa-debian ] && tar -C artifacts/mesa-debian -czf dist/mesa-debian.tar.gz .
           [ -d artifacts/dxmt-payload ] && tar -C artifacts/dxmt-payload -czf dist/dxmt-payload.tar.gz .
+          [ -f artifacts/fex-eac/fex-eac-linux-arm64.tar.gz ] && cp artifacts/fex-eac/fex-eac-linux-arm64.tar.gz dist/fex-eac-linux-arm64.tar.gz
           [ -f artifacts/guest-kernel/Image ] && gzip -c artifacts/guest-kernel/Image > dist/Image.gz
           if [ ! -f artifacts/guest-kernel/Image ] && [ -f work/out/Image ]; then gzip -c work/out/Image > dist/Image.gz; fi
           (cd dist && sha256sum * > SHA256SUMS)
@@ -316,7 +333,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "$TAG" dist/* --repo "${{ github.repository }}" \
-            --title "steamac-debian $TAG" --notes "Automated build (changed parts only, cached tools): Debian minimal guest, Mesa Venus+zink, DXMT x86_64+ARM64EC payload, GPT disk. Host app DMG is built and attached by the host workflow." \
+            --title "steamac-debian $TAG" --notes "Automated build (changed parts only, cached tools): Debian minimal guest, Mesa Venus+zink, DXMT x86_64+ARM64EC payload, patched FEX arm64 payload, GPT disk. Host app DMG is built and attached by the host workflow." \
             --prerelease || gh release upload "$TAG" dist/* --clobber --repo "${{ github.repository }}"
 
   host:

@@ -141,6 +141,10 @@ for f in audio-layout compact-disk coredump-report doom-eternal eac-launch mac-c
     install -m 0755 "$LAYER/lib/steamac/$f" /usr/lib/steamac/$f
 done
 cp -a "$LAYER/lib/steamac/fex-eac" /usr/lib/steamac/fex-eac
+if [ -f /work/out/fex-eac/fex-eac-linux-arm64.tar.gz ]; then
+    install -m 0644 /work/out/fex-eac/fex-eac-linux-arm64.tar.gz /usr/lib/steamac/fex-eac/prebuilt.tar.gz
+    echo "[debian-rootfs] FEX-EAC prebuilt payload installed"
+fi
 install -m 0755 /work/cache/progress-agent/fx-progress-agent /usr/lib/steamac/fx-progress-agent
 install -m 0644 "$LAYER/lib/udev/rules.d/70-fx-clipboard.rules" "$LAYER/lib/udev/rules.d/70-fx-progress.rules" /usr/lib/udev/rules.d/
 for d in coredump.conf.d logind.conf.d sleep.conf.d system.conf.d user.conf.d; do

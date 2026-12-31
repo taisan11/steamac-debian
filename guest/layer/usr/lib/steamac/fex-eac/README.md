@@ -4,6 +4,8 @@ Prepare a Linux Easy Anti-Cheat runtime on a steamac Mac by replacing FEX inside
 (Steam app 3127680) with the patched FEX from [StonkGuy/FEX](https://github.com/StonkGuy/FEX/tree/eac-2611): branch `eac-2611` = FEX-2611.1 plus the EAC fidelity patches, pinned here to tag
 [`eac-2611.8`](https://github.com/StonkGuy/FEX/releases/tag/eac-2611.8).
 
+The patched Runtime payload is built by GitHub Actions (`.github/workflows/fex.yml`) on an arm64 Linux runner and published with each release as `fex-eac-linux-arm64.tar.gz`. The Debian rootfs also carries it at `/usr/lib/steamac/fex-eac/prebuilt.tar.gz`, so enabling **Settings > Advanced > Experimental game support (EAC / FEX-EAC)** lets `steam-fex-eac` unpack and install it on the next Steam start without compiling in the guest. `build-fex.sh` remains available as the manual source-build fallback.
+
 EAC's Linux module runs the game under the x86-64 Proton that itself runs inside Steam's FEX tool. The module drives the
 game through `ptrace` and depends on exact Linux signal semantics; Valve's FEX-2607 build fails that under emulation, so
 the session never authenticates. The patched FEX passes the `ptrace` and signal-fidelity tests in the research repo below.
@@ -60,6 +62,8 @@ env FEX_NEEDSSECCOMP=1 %command%
 | the guest's own `clang`, `cmake`, `ninja`, `lld`, `git`, `python3` | shipped in the Debian rootfs, so FEX builds natively inside the guest |
 
 ## Steps
+
+With the prebuilt payload in the rootfs, install the prerequisites below, turn on **Settings > Advanced > Experimental game support (EAC / FEX-EAC)**, and restart SteamOS. `steam-fex-eac` prepares VRChat and installs the patched FEX automatically on the next Steam start. The manual build/install steps below remain useful for rebuilding FEX from source or troubleshooting.
 
 ### 1. Steam setup
 
