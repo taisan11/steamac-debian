@@ -42,13 +42,13 @@ export QT_IM_MODULE=xim
 export GTK_IM_MODULE=xim
 
 # Settings > Mouse passes one of these reference heights on the kernel command line.
-cursor_preset=720
+cursor_preset=0
 for arg in $(cat /proc/cmdline); do
     case "$arg" in
         steamac.cursor_scale_height=0|steamac.cursor_scale_height=30|steamac.cursor_scale_height=240|steamac.cursor_scale_height=360|steamac.cursor_scale_height=720)
             cursor_preset=${arg#*=} ;;
         steamac.cursor_scale_height=*)
-            cursor_preset=720 ;;
+            cursor_preset=0 ;;
     esac
 done
 

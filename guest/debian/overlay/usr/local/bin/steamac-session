@@ -38,7 +38,7 @@ if [ "$session" = sway ]; then
     # draw the cursor into the scene (software cursor) with a known cursor theme.
     export WLR_NO_HARDWARE_CURSORS=1
     export XCURSOR_THEME=Adwaita
-    cursor_preset=720
+    cursor_preset=0
     for word in $(cat /proc/cmdline); do
         case "$word" in steamac.cursor_scale_height=*) cursor_preset=${word#*=} ;; esac
     done
@@ -47,7 +47,8 @@ if [ "$session" = sway ]; then
         30) XCURSOR_SIZE=48 ;;
         240) XCURSOR_SIZE=108 ;;
         360) XCURSOR_SIZE=72 ;;
-        *) XCURSOR_SIZE=36 ;;
+        720) XCURSOR_SIZE=36 ;;
+        *) XCURSOR_SIZE=24 ;;
     esac
     export XCURSOR_SIZE
     systemctl --user start fx-progress-agent.service fx-clipboard-agent.service 2>/dev/null || true

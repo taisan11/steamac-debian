@@ -58,13 +58,13 @@ class GamescopeSessionTests(unittest.TestCase):
 
     def test_default_session_arguments(self):
         xcursor, args, _ = self.run_session("rootwait")
-        self.assertEqual(xcursor, "<unset>")
+        self.assertEqual(xcursor, "24")
         self.assertEqual(self.arg(args, "--backend"), "drm")
         self.assertEqual(self.arg(args, "--xwayland-count"), "2")
         self.assertEqual(self.arg(args, "--max-scale"), "2")
-        self.assertEqual(self.arg(args, "--cursor"), "./share/cursor.png")
-        self.assertEqual(self.arg(args, "--cursor-hotspot"), "5,3")
-        self.assertEqual(self.arg(args, "--cursor-scale-height"), "720")
+        self.assertEqual(self.arg(args, "--cursor"), "./share/cursor-24.png")
+        self.assertEqual(self.arg(args, "--cursor-hotspot"), "4,2")
+        self.assertEqual(self.arg(args, "--cursor-scale-height"), "0")
         self.assertIn("--steam", args)
         self.assertIn("--keep-alive", args)
         self.assertNotIn("--mangoapp", args)
@@ -72,12 +72,13 @@ class GamescopeSessionTests(unittest.TestCase):
 
     def test_cursor_presets(self):
         cases = [
+            ("rootwait", "24", "./share/cursor-24.png", "4,2", "0"),
             ("steamac.cursor_scale_height=0", "24", "./share/cursor-24.png", "4,2", "0"),
             ("steamac.cursor_scale_height=30", "48", "./share/cursor-48.png", "8,5", "0"),
             ("steamac.cursor_scale_height=240", "<unset>", "./share/cursor.png", "5,3", "240"),
             ("steamac.cursor_scale_height=360", "<unset>", "./share/cursor.png", "5,3", "360"),
             ("steamac.cursor_scale_height=720", "<unset>", "./share/cursor.png", "5,3", "720"),
-            ("steamac.cursor_scale_height=720 steamac.cursor_scale_height=48", "<unset>", "./share/cursor.png", "5,3", "720"),
+            ("steamac.cursor_scale_height=720 steamac.cursor_scale_height=48", "24", "./share/cursor-24.png", "4,2", "0"),
         ]
         for cmdline, xcursor, cursor, hotspot, scale in cases:
             with self.subTest(cmdline=cmdline):

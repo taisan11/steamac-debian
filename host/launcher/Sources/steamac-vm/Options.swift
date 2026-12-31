@@ -153,8 +153,8 @@ struct Options {
     }
     var cursorSize: LauncherSettings.CursorSize {
         guard let value = cursorScaleOverride?.dropFirst(Self.cursorScalePrefix.count),
-              let height = Int(value), value == String(height) else { return .standard }
-        return LauncherSettings.CursorSize(rawValue: height) ?? .standard
+              let height = Int(value), value == String(height) else { return .small }
+        return LauncherSettings.CursorSize(rawValue: height) ?? .small
     }
     var controlFifo: String?
     var autoCapture: Bool?

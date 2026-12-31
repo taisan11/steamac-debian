@@ -139,7 +139,7 @@ final class VMView: NSView {
     /// Transparent image layer above remoted game layers (DXMT), carrying only the X cursor.
     /// Hidden on the Vulkan path and while the game hides its cursor.
     private let cursorLayer = CALayer()
-    var cursorSize = LauncherSettings.CursorSize.standard
+    var cursorSize = LauncherSettings.CursorSize.small
     var onStreamChange: (() -> Void)?
     private var streamLayerPolicies: [CAMetalLayer: Bool] = [:]
     @objc dynamic var streamCaptureActive = false {

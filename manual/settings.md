@@ -39,7 +39,7 @@ Command-line flags override saved values for one launch.
 ## Mouse
 
 - Capture the mouse in games; per-game auto-capture override and game list (rename/remove).
-- **Cursor size**: Small, Medium, Standard/Default, Large, Extra large. Maps to `steamac.cursor_scale_height`
+- **Cursor size**: Small, Medium, Standard/Default, Large, Extra large; Small is the default. Maps to `steamac.cursor_scale_height`
   gamescope uses the matching `--cursor-scale-height` / cursor PNG; the legacy sway fallback maps
   it to `XCURSOR_SIZE` (`WLR_NO_HARDWARE_CURSORS=1`).
 

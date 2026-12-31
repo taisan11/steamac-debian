@@ -67,7 +67,7 @@ enum GameLayerSelfTest {
         for args in ["rootwait"] + ["", "030", "+30", "-0", "720px", "48"].map({ "\(key)360 \(key)\($0)" }) {
             var options = Options()
             options.cmdline = args
-            check(options.cursorSize == .standard, "missing or invalid cursor preset falls back to default: \(args)")
+            check(options.cursorSize == .small, "missing or invalid cursor preset falls back to default: \(args)")
         }
         check(frame(window: hd, image: CGSize(width: 256, height: 256), shown: letterbox)
                 == CGRect(x: 600, y: 428, width: 23, height: 23), "256px theme cursor / letterbox")
