@@ -37,8 +37,8 @@ SteamOS 内的浏览器请求（http/https 链接的 `xdg-open` / `steamac-open-
 - `steamac-ge-proton` — 从 GitHub 获取最新的 GE-Proton 发行版并解压到
   `~/.local/share/Steam/compatibilitytools.d`。
 - `/usr/lib/steamac/steam-fex-eac status` — 显示 EAC/FEX-EAC 运行时状态；开启**实验性游戏支持**后，
-  启动器使用 `/usr/lib/steamac/fex-eac` 中的 `fex-eac/` 脚本准备打过补丁的 FEX 运行时
-  （包含客户机构建工具 `clang`、`cmake`、`ninja-build`、`lld`、`git`）。
+  启动器会解包并安装随 rootfs 提供的预构建已修补 FEX 负载
+  `/usr/lib/steamac/fex-eac/prebuilt.tar.gz`。
   启用前请在 Steam 中安装 Proton Experimental 和 Proton EasyAntiCheat Runtime。
 - `steam-title-defaults` 打印/处理游戏启动选项（`Dragon's Dogma 2`、`PRAGMATA`、
   `DOOM Eternal`）以及按游戏的 GPU 身份/麦克风辅助设置。

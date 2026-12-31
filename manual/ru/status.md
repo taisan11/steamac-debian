@@ -10,7 +10,7 @@
 
 - Форк собирает и публикует минимальный гость Debian trixie: минимизированное ядро Linux 7.2.9 `Image`
   (`CONFIG_MODULES=n`), `debian-rootfs.img` (ext4 rootfs с Mesa Venus/zink, нагрузкой DXMT, гостевыми
-  утилитами и инструментами сборки) и разреженный GPT-диск (`p1 rootfs` + `p2 home`).
+  утилитами) и разреженный GPT-диск (`p1 rootfs` + `p2 home`).
 - Проверка конфигурации гостевого ядра проходит (234 проверки); ядро теперь включает бэкенд/умолчание
   zram LZ4, генерацию LRU и более ранние патчи virtio/Tso/ALSA/VRR/активного ожидания в простое.
 - macOS-приложение хоста собирается с KosmicKrisp (MoltenVK удалён), libkrun, virglrenderer, DXMT/wmtr и
@@ -31,10 +31,10 @@
   `block-record-stream` (тесты скриптов проходят; сквозной звук гостя требует запуска ВМ).
 - **Идентичность GPU для игры** и утилиты DOOM Eternal: патчи Mesa 0009/0010 включены, но должны быть
   собраны в Mesa Debian и проверены в игре.
-- **EAC / FEX-EAC**: `steam-fex-eac`, `eac-launch`, скрипты сборки/установки `fex-eac/` и юнит
-  `steamac-fex-build.service` адаптированы из StonkGuy/steamac. Сборка пропатченного FEX внутри гостя и
-  запуск игры с защитой EAC (например, VRChat) в этом форке не проверялись. Путь EAC/FEX также требует
-  установленных в Steam Proton Experimental и Proton EasyAntiCheat Runtime.
+- **EAC / FEX-EAC**: `steam-fex-eac`, `eac-launch` и скрипты установки `fex-eac/` адаптированы
+  из StonkGuy/steamac. Пропатченный пакет FEX собирается в GitHub Actions и поставляется в
+  корневой файловой системе Debian; запуск игры с защитой EAC (например, VRChat) в этом форке
+  не проверялся. Путь EAC/FEX также требует установленных в Steam Proton Experimental и Proton EasyAntiCheat Runtime.
 - **Утилита GE-Proton** (`steamac-ge-proton`): синтаксис Python проверен; процесс скачивания/установки не
   проверялся сквозным образом с текущими ресурсами релизов GitHub.
 - **zram LZ4 + настройка sysctl/THP**: конфигурация ядра и установка скриптов проверены; поведение

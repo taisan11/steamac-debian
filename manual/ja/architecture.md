@@ -21,7 +21,7 @@ Vulkan ドライバーとして KosmicKrisp (Metal 4) のみを使用します�
 | `host/vrhost/` | `include/vrlink.h` (インターフェースヘッダー) のみ。VR ホストの実装はまだこのフォークに含まれていません。 |
 | `guest/kernel/` | Linux 7.2.9、すべて組み込み (`CONFIG_MODULES=n`)、4K ページ、FEX 用の Apple TSO、uinput/hidraw/hid-playstation、virtio-snd 修正、適応的アイドルポーリング。設定は `config/` と生成された `config-steamac` |
 | `guest/debian/` | Debian trixie 最小オーバーレイ: `gamescope` DRM セッション (`gamescope-session`、`gamescope-onready`、`gamescope-cleanup`、カーソルアセット)、自動ログイン、`steamac-session`、`steamac-steam`、`steamac-steam-bootstrap`、`steamac-prepare-home`、`steamac-mount-share`、`steamac-swap`、`steamac-open-url`/`xdg-open` によるブラウザーリンク転送、networkd/SSH/swap/share ユニット、PipeWire マイクルール、sysctl/THP チューニング、`steamac-ge-proton` |
-| `guest/layer/` | Debian rootfs に焼き込まれるゲストヘルパースクリプトとユニット: `steam-*` フック、`steam-title-defaults`、`steam-fex-eac`、`eac-launch`、`fex-eac/`、`doom-eternal`、`audio-layout`、`mac-clock-format`、`steam.service` / `gamescope-session` ユーザーユニット、progress agent ユニット |
+| `guest/layer/` | Debian rootfs に焼き込まれるゲストヘルパースクリプトとユニット: `steam-*` フック、`steam-title-defaults`、`steam-fex-eac`、`eac-launch`、`fex-eac/` (ビルド済みランタイムのインストールスクリプト)、`doom-eternal`、`audio-layout`、`mac-clock-format`、`steam.service` / `gamescope-session` ユーザーユニット、progress agent ユニット |
 | `guest/mesa/` | aarch64 と x86_64/i386 向けの Venus/zink Mesa ICD。`patches/` にローカル Venus/zink パッチ (0003–0010) |
 | `guest/progress-agent/` | Rust の `fx-progress-agent`: `fx.progress` 進捗/セッションプロトコル、クリップボード、ゲームパッド HID、スリープ/ウェイク、時計同期、メモリ回収 |
 | `guest/vr/` | `include/steamac_vr_guest.h` (インターフェースヘッダー) のみ。VR ランタイムはまだ含まれていません。 |
@@ -114,9 +114,11 @@ Mac のタイムゾーンと 12/24 時間形式は常に `steamac.tz=` と `stea
   DOOM Eternal) とプロファイル指定の環境変数語を管理し、Steam 内でのユーザー編集を保持しつつ、ドライバーが
   必要な機能をサポートしなくなった場合は以前の値を復元します。
 - **EAC / FEX-EAC**: `steam-fex-eac` (実験的サポートが有効な場合は `steamac-steam` からも実行)、
-  `eac-launch`、`fex-eac/` スクリプトが、StonkGuy/FEX の `eac-2611` を準備・ビルドして Steam の FEX
-  互換ツールにインストールします。`steamac-fex-build.service` でビルドをユーザーユニットとして実行できます。
-  これは実験的であり、Steam の FEX ツールと EAC Runtime に依存します。
+  `eac-launch`、`fex-eac/` スクリプトが、ビルド済みの StonkGuy/FEX `eac-2611` ペイロードを展開して
+  Steam の FEX 互換ツールにインストールします。ペイロードは GitHub Actions (`.github/workflows/fex.yml`)
+  でビルドされ、リリース rootfs (`/usr/lib/steamac/fex-eac/prebuilt.tar.gz`) に同梱されるとともに、
+  リリースアセット `fex-eac-linux-arm64.tar.gz` としても公開されます。ゲストには FEX をビルドするための
+  ツールチェーンはありません。これは実験的であり、Steam の FEX ツールと EAC Runtime に依存します。
 - **GE-Proton**: `/usr/local/bin/steamac-ge-proton` が GitHub から最新の GE-Proton リリースを
   `~/.local/share/Steam/compatibilitytools.d` にダウンロードします。
 - **zram / チューニング**: `steamac-swap` がカーネルの LZ4 バックエンドで zram を設定し、

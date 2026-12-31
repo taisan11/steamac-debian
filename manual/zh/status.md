@@ -10,7 +10,7 @@
 
 - 本分支构建并发布 Debian trixie 最小客户机：最小化的 Linux 7.2.9 `Image`
   （`CONFIG_MODULES=n`）、`debian-rootfs.img`（含 Mesa Venus/zink、DXMT 负载、
-  客户机辅助工具与构建工具的 ext4 rootfs）以及稀疏 GPT 磁盘（`p1 rootfs` + `p2 home`）。
+  客户机辅助工具的 ext4 rootfs）以及稀疏 GPT 磁盘（`p1 rootfs` + `p2 home`）。
 - 客户机内核配置检查通过（234 项检查）；内核现在包含 zram LZ4
   后端及默认压缩、LRU generation 以及先前的 virtio/Tso/ALSA/VRR/空闲轮询补丁。
 - macOS 宿主应用使用 KosmicKrisp（已移除 MoltenVK）、libkrun、virglrenderer、
@@ -32,9 +32,9 @@
   （脚本测试通过；端到端客户机音频需要运行虚拟机）。
 - **按游戏 GPU 身份** 与 DOOM Eternal 辅助工具：已包含 Mesa 补丁 0009/0010，但
   必须构建进 Debian Mesa 并在游戏内验证。
-- **EAC / FEX-EAC**：`steam-fex-eac`、`eac-launch`、`fex-eac/` 构建/安装脚本和
-  `steamac-fex-build.service` 单元改编自 StonkGuy/steamac。在客户机内构建打过补丁的 FEX
-  并启动受 EAC 保护的游戏（例如 VRChat）尚未在本分支中验证。EAC/FEX 路径还需要在 Steam 中
+- **EAC / FEX-EAC**：`steam-fex-eac`、`eac-launch` 和 `fex-eac/` 安装脚本改编自
+  StonkGuy/steamac。已修补的 FEX 负载由 GitHub Actions 构建并随 Debian rootfs 提供；
+  在本分支中启动受 EAC 保护的游戏（例如 VRChat）尚未验证。EAC/FEX 路径还需要在 Steam 中
   安装 Proton Experimental 和 Proton EasyAntiCheat Runtime。
 - **GE-Proton 辅助工具**（`steamac-ge-proton`）：已检查 Python 语法；下载/安装流程
   尚未针对当前 GitHub 发行版资源进行端到端验证。

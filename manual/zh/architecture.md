@@ -20,7 +20,7 @@ SteamOS 才会启动。宿主需要 macOS 27 或更新版本，并使用 KosmicK
 | `host/vrhost/` | 仅 `include/vrlink.h`（接口头文件）。VR 宿主实现尚未包含在此分支中。 |
 | `guest/kernel/` | Linux 7.2.9，全部内置（`CONFIG_MODULES=n`）、4K 页、用于 FEX 的 Apple TSO、uinput/hidraw/hid-playstation、virtio-snd 修复、自适应空闲轮询；配置在 `config/` 与生成的 `config-steamac` |
 | `guest/debian/` | Debian trixie 最小覆盖层：`gamescope` DRM 会话（`gamescope-session`、`gamescope-onready`、`gamescope-cleanup`、光标资源）、自动登录、`steamac-session`、`steamac-steam`、`steamac-steam-bootstrap`、`steamac-prepare-home`、`steamac-mount-share`、`steamac-swap`、`steamac-open-url`/`xdg-open` 浏览器转发、networkd/SSH/swap/share 单元、PipeWire 麦克风规则、sysctl/THP 调优、`steamac-ge-proton` |
-| `guest/layer/` | 烘焙进 Debian rootfs 的客户机辅助脚本与单元：`steam-*` 钩子、`steam-title-defaults`、`steam-fex-eac`、`eac-launch`、`fex-eac/`、`doom-eternal`、`audio-layout`、`mac-clock-format`、`steam.service` / `gamescope-session` 用户单元、progress agent 单元 |
+| `guest/layer/` | 烘焙进 Debian rootfs 的客户机辅助脚本与单元：`steam-*` 钩子、`steam-title-defaults`、`steam-fex-eac`、`eac-launch`、`fex-eac/`（预构建运行时安装脚本）、`doom-eternal`、`audio-layout`、`mac-clock-format`、`steam.service` / `gamescope-session` 用户单元、progress agent 单元 |
 | `guest/mesa/` | 用于 aarch64 与 x86_64/i386 的 Venus/zink Mesa ICD；`patches/` 中的本地 Venus/zink 补丁（0003–0010） |
 | `guest/progress-agent/` | Rust `fx-progress-agent`：`fx.progress` 进度/会话协议、剪贴板、手柄 HID、睡眠/唤醒、时钟同步、内存回收 |
 | `guest/vr/` | 仅 `include/steamac_vr_guest.h`（接口头文件）；尚未包含 VR 运行时。 |
@@ -107,8 +107,9 @@ Mac 的时区和 12/24 小时制时钟格式始终通过 `steamac.tz=` 和 `stea
 - **标题默认值**：`steam-title-defaults` 维护内置启动选项条目（龙之信条 2、PRAGMATA、DOOM Eternal）
   与配置提供的环境变量词，保留用户在 Steam 中的修改，并在驱动不再支持所需功能时恢复先前值。
 - **EAC / FEX-EAC**：`steam-fex-eac`（在启用实验性支持时也由 `steamac-steam` 运行）、`eac-launch`
-  与 `fex-eac/` 脚本准备、构建并安装 StonkGuy/FEX 的 `eac-2611` 到 Steam 的 FEX 兼容工具中；
-  `steamac-fex-build.service` 可以作为用户单元运行构建。这是实验性的，依赖 Steam 的 FEX 工具与 EAC Runtime。
+  与 `fex-eac/` 脚本解包并安装预构建的 StonkGuy/FEX `eac-2611` 负载到 Steam 的 FEX 兼容工具中。
+  该负载由 GitHub Actions（`.github/workflows/fex.yml`）构建并随发行版 rootfs 提供；客户机中没有 FEX 构建工具链。
+  这是实验性的，依赖 Steam 的 FEX 工具与 EAC Runtime。
 - **GE-Proton**：`/usr/local/bin/steamac-ge-proton` 从 GitHub 下载最新的 GE-Proton 发行版到
   `~/.local/share/Steam/compatibilitytools.d`。
 - **zram / 调优**：`steamac-swap` 使用内核的 LZ4 后端配置 zram；

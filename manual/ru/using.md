@@ -37,9 +37,8 @@
 - `steamac-ge-proton` — скачать последний релиз GE-Proton с GitHub и распаковать его в
   `~/.local/share/Steam/compatibilitytools.d`.
 - `/usr/lib/steamac/steam-fex-eac status` — показать состояние среды EAC/FEX-EAC; при включённой **Experimental game
-  support** лаунчер подготавливает пропатченную среду FEX с помощью скриптов `fex-eac/` в
-  `/usr/lib/steamac/fex-eac` (инструменты сборки гостя `clang`, `cmake`, `ninja-build`, `lld`, `git`
-  включены). Установите Proton Experimental и Proton EasyAntiCheat Runtime в Steam перед включением.
+  support** лаунчер распаковывает и устанавливает предсобранный пропатченный пакет FEX, поставляемый в rootfs по пути
+  `/usr/lib/steamac/fex-eac/prebuilt.tar.gz`. Установите Proton Experimental и Proton EasyAntiCheat Runtime в Steam перед включением.
 - `steam-title-defaults` выводит/обрабатывает параметры запуска игр (`Dragon's Dogma 2`, `PRAGMATA`,
   `DOOM Eternal`) и вспомогательные настройки идентичности GPU/микрофона для игры.
 

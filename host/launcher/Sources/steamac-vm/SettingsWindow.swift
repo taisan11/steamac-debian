@@ -1384,7 +1384,7 @@ private struct AdvancedTab: View {
             Section {
                 Toggle(isOn: $settings.experimentalGameSupport) {
                     Label2(title: "Experimental game support (EAC / FEX-EAC)",
-                           detail: String(localized: "Prepares the patched FEX runtime for Easy Anti-Cheat games in the guest (the build needs clang, cmake, ninja, lld and git in the guest; install Proton Experimental, Proton EasyAntiCheat Runtime and enable SSH first). Next start."),
+                           detail: String(localized: "Installs the prebuilt patched FEX runtime for Easy Anti-Cheat games in the guest (install Proton Experimental and Proton EasyAntiCheat Runtime first). Next start."),
                            now: false, key: .experimentalGameSupport, experimental: true)
                 }
             }

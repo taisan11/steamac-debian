@@ -105,8 +105,8 @@ Steam アプリ ID ごとに保存されます:
 - Steam クライアント: Deck stable / Deck beta / Frame。[ランチャーの使い方](using.md#steam-クライアント)を参照。
 - **Allow DXMT**: ホストの wmtr/DXMT グラフィックス経路 (既定オン)。オフでは Vulkan/DXVK を使用。
 - WMTR エグゼキューターライブラリ、**Experimental game support (EAC / FEX-EAC)** は `steamac.fex_eac=1`
-  を渡し、同梱の `steam-fex-eac` ヘルパーを実行します (ゲストのビルドツール同梱。先に Proton Experimental と
-  Proton EasyAntiCheat Runtime をインストールしてください)。
+  を渡し、インストール済みの `steam-fex-eac` ヘルパーを実行してパッチ済み FEX のビルド済みペイロードをインストールします
+  (先に Proton Experimental と Proton EasyAntiCheat Runtime をインストールしてください)。
 - VM RAM/GPU: KosmicKrisp は GPU 予算を Venus の device-local ヒープとして通知し、Steam/Proton の VRAM
   報告は `steamac.gpu_mib=` に従います。Free page reporting は解放されたゲストページを macOS に返し、
   メモリプレッシャー時の回収はゲームが動いていない間にキャッシュを落とします
@@ -117,6 +117,6 @@ Steam アプリ ID ごとに保存されます:
 - `steamac-ge-proton` — 最新の GE-Proton リリースを `~/.local/share/Steam/compatibilitytools.d` に
   ダウンロード。
 - `/usr/lib/steamac/steam-fex-eac status` — EAC/FEX-EAC ランタイムの状態を確認。`/usr/lib/steamac/steam-fex-eac` は
-  `fex-eac/build-fex.sh` と `install-fex-tool.sh` を使って準備/復元します。
+  `fex-eac/prebuilt.tar.gz` と `install-fex-tool.sh` を使ってビルド済みペイロードをインストール/復元します。
 - `steam-title-defaults`、`steam-compat-default`、`steam-gfx-path`、`steam-idle-screensaver` は
   Steam 起動前に `steamac-steam` から毎回自動実行されます。

@@ -33,7 +33,7 @@ Host GPU: KosmicKrisp (Metal 4) only.
   - per-game GPU identity (`STEAMAC_GPU_VENDOR=amd|nvidia`, Mesa Venus patch) and per-game microphone disable;
   - DOOM Eternal launcher wrapper and `steam-title-defaults` hooks;
   - zram swap setting (default 0), using LZ4 in the kernel, plus sysctl/THP tuning;
-  - EAC/FEX-EAC helper (`steam-fex-eac`, `eac-launch`, `fex-eac/` build scripts) and Experimental game support;
+  - EAC/FEX-EAC prebuilt runtime helper (`steam-fex-eac`, `eac-launch`, `fex-eac/` install scripts) and Experimental game support;
   - GE-Proton installer helper `steamac-ge-proton` in the guest.
 - **Guest components from GitHub**: `Image`, `debian-rootfs.img` and `gvproxy` are not bundled in the app/DMG.
   The app downloads them from this fork's GitHub Releases (SHA-256 verified) into
@@ -49,9 +49,8 @@ Host GPU: KosmicKrisp (Metal 4) only.
 ## Helper commands (inside the Debian guest)
 
 - `steamac-ge-proton` — download and install the latest GE-Proton into Steam's `compatibilitytools.d`.
-- `/usr/lib/steamac/steam-fex-eac status` / `/usr/lib/steamac/steam-fex-eac` — prepare or inspect the EAC/FEX-EAC runtime when **Settings → Advanced
-  → Experimental game support** is enabled. Building FEX requires `clang`, `cmake`, `ninja-build`, `lld` and `git`
-  in the guest (included in the rootfs).
+- `/usr/lib/steamac/steam-fex-eac status` / `/usr/lib/steamac/steam-fex-eac` — install the prebuilt patched FEX runtime or inspect its state when **Settings → Advanced
+  → Experimental game support** is enabled. The payload is built by GitHub Actions and shipped in the rootfs; no guest build tools are installed.
 - `steam-title-defaults`, `steam-dxmt-tool`, `steam-compat-default`, `steam-gfx-path`, `steam-profiles-wait` are run
   automatically before Steam starts.
 

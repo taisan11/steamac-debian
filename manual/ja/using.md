@@ -38,8 +38,8 @@ Mac へ転送され、Mac の既定ブラウザで開きます。
 - `steamac-ge-proton` — 最新の GE-Proton リリースを GitHub から取得し
   `~/.local/share/Steam/compatibilitytools.d` に展開します。
 - `/usr/lib/steamac/steam-fex-eac status` — EAC/FEX-EAC ランタイムの状態を表示します。**Experimental game support** が
-  有効な場合、ランチャーは `/usr/lib/steamac/fex-eac` の `fex-eac/` スクリプトを使ってパッチ済み FEX
-  ランタイムを準備します (ゲストのビルドツール `clang`、`cmake`、`ninja-build`、`lld`、`git` を同梱)。
+  有効な場合、ランチャーは rootfs に同梱された `/usr/lib/steamac/fex-eac/prebuilt.tar.gz` の
+  パッチ済み FEX のビルド済みペイロードを展開してインストールします。
   有効にする前に Steam で Proton Experimental と Proton EasyAntiCheat Runtime をインストールしてください。
 - `steam-title-defaults` はタイトル別の起動オプション (`Dragon's Dogma 2`、`PRAGMATA`、
   `DOOM Eternal`) と、ゲーム別の GPU identity/マイク用ヘルパーを表示/処理します。

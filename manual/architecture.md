@@ -21,7 +21,7 @@ uses KosmicKrisp (Metal 4) as its only host Vulkan driver. DXMT is the default W
 | `host/vrhost/` | Only `include/vrlink.h` (interface header). The VR host implementation is not part of this fork yet. |
 | `guest/kernel/` | Linux 7.2.9, everything built in (`CONFIG_MODULES=n`), 4K pages, Apple TSO for FEX, uinput/hidraw/hid-playstation, virtio-snd fixes, adaptive idle polling; config in `config/` and generated `config-steamac` |
 | `guest/debian/` | Debian trixie minimal overlay: `gamescope` DRM session (`gamescope-session`, `gamescope-onready`, `gamescope-cleanup`, cursor assets), autologin, `steamac-session`, `steamac-steam`, `steamac-steam-bootstrap`, `steamac-prepare-home`, `steamac-mount-share`, `steamac-swap`, `steamac-open-url`/`xdg-open` browser forwarding, networkd/SSH/swap/share units, PipeWire microphone rule, sysctl/THP tuning, `steamac-ge-proton` |
-| `guest/layer/` | Guest helper scripts and units baked into the Debian rootfs: `steam-*` hooks, `steam-title-defaults`, `steam-fex-eac`, `eac-launch`, `fex-eac/`, `doom-eternal`, `audio-layout`, `mac-clock-format`, `steam.service` / `gamescope-session` user units, progress agent units |
+| `guest/layer/` | Guest helper scripts and units baked into the Debian rootfs: `steam-*` hooks, `steam-title-defaults`, `steam-fex-eac`, `eac-launch`, `fex-eac/` (prebuilt runtime install scripts), `doom-eternal`, `audio-layout`, `mac-clock-format`, `steam.service` / `gamescope-session` user units, progress agent units |
 | `guest/mesa/` | Venus/zink Mesa ICDs for aarch64 and x86_64/i386; local Venus/zink patches in `patches/` (0003–0010) |
 | `guest/progress-agent/` | Rust `fx-progress-agent`: `fx.progress` progress/session protocol, clipboard, gamepad HID, sleep/wake, clock sync, memory reclaim |
 | `guest/vr/` | Only `include/steamac_vr_guest.h` (interface header); no VR runtime is included yet. |
@@ -115,9 +115,10 @@ The Mac time zone and 12/24-hour clock format are always passed as `steamac.tz=`
   Dogma 2, PRAGMATA, DOOM Eternal) and profile-provided environment words, preserving user edits
   in Steam and restoring previous values when a driver no longer supports a required feature.
 - **EAC / FEX-EAC**: `steam-fex-eac` (also run from `steamac-steam` when experimental support is
-  enabled), `eac-launch`, and the `fex-eac/` scripts prepare, build and install StonkGuy/FEX
-  `eac-2611` into Steam's FEX compatibility tool; `steamac-fex-build.service` can run the build
-  as a user unit. This is experimental and depends on Steam's FEX tool and EAC Runtime.
+  enabled), `eac-launch`, and the `fex-eac/` scripts unpack and install the prebuilt StonkGuy/FEX
+  `eac-2611` payload into Steam's FEX compatibility tool. The payload is built by GitHub Actions
+  (`.github/workflows/fex.yml`) and shipped in the release rootfs; the guest has no FEX build
+  toolchain. This is experimental and depends on Steam's FEX tool and EAC Runtime.
 - **GE-Proton**: `/usr/local/bin/steamac-ge-proton` downloads the latest GE-Proton release from
   GitHub into `~/.local/share/Steam/compatibilitytools.d`.
 - **zram / tuning**: `steamac-swap` configures zram with the kernel's LZ4 backend;

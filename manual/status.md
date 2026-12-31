@@ -32,9 +32,9 @@
   `block-record-stream` (script tests pass; end-to-end guest audio needs a VM run).
 - **Per-game GPU identity** and DOOM Eternal helpers: Mesa patches 0009/0010 are included but
   must be built into the Debian Mesa and verified in-game.
-- **EAC / FEX-EAC**: `steam-fex-eac`, `eac-launch`, `fex-eac/` build/install scripts and the
-  `steamac-fex-build.service` unit are adapted from StonkGuy/steamac. Building patched FEX inside
-  the guest and launching an EAC-protected game (for example VRChat) have not been verified in
+- **EAC / FEX-EAC**: `steam-fex-eac`, `eac-launch` and the `fex-eac/` install scripts are adapted
+  from StonkGuy/steamac. The patched FEX payload is built by GitHub Actions and shipped in the
+  Debian rootfs; launching an EAC-protected game (for example VRChat) has not been verified in
   this fork. The EAC/FEX path also requires Proton Experimental and Proton EasyAntiCheat Runtime
   installed in Steam.
 - **GE-Proton helper** (`steamac-ge-proton`): Python syntax is checked; the download/install flow

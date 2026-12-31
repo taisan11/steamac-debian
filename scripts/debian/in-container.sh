@@ -163,7 +163,7 @@ for f in fx-clock-sync.service fx-compact-disk.path fx-compact-disk.service fx-m
     install -m 0644 "$LAYER/lib/systemd/system/$f" /usr/lib/systemd/system/$f
 done
 for f in fx-clipboard-agent.service fx-progress-agent.service steam.service \
-         gamescope-session.service gamescope-session.target steamac-fex-build.service; do
+         gamescope-session.service gamescope-session.target; do
     install -m 0644 "$LAYER/lib/systemd/user/$f" /usr/lib/systemd/user/$f
 done
 ln -sf /usr/lib/systemd/system/fx-compact-disk.path /etc/systemd/system/multi-user.target.wants/fx-compact-disk.path

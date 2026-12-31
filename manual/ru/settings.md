@@ -108,8 +108,8 @@ Steam.
 - **Allow DXMT**: хостовый графический путь wmtr/DXMT (включено по умолчанию); выключение использует
   Vulkan/DXVK.
 - Библиотека исполнителя WMTR; **Experimental game support (EAC / FEX-EAC)** передаёт `steamac.fex_eac=1`
-  и запускает встроенную утилиту `steam-fex-eac` (включаются инструменты сборки гостя; сначала установите
-  Proton Experimental + Proton EasyAntiCheat Runtime).
+  и запускает установленную утилиту `steam-fex-eac`, которая ставит предсобранный пропатченный FEX
+  (сначала установите Proton Experimental + Proton EasyAntiCheat Runtime).
 - RAM/GPU ВМ: KosmicKrisp объявляет бюджет GPU как device-local heap Venus; отчёты Steam/Proton о VRAM
   следуют `steamac.gpu_mib=`. Free page reporting возвращает освобождённые страницы гостя в macOS;
   освобождение памяти при давлении сбрасывает кэши, пока не запущена ни одна игра
@@ -118,7 +118,7 @@ Steam.
 ### Вспомогательные команды внутри гостя
 
 - `steamac-ge-proton` — скачать последний релиз GE-Proton в `~/.local/share/Steam/compatibilitytools.d`.
-- `/usr/lib/steamac/steam-fex-eac status` — посмотреть состояние среды EAC/FEX-EAC; `/usr/lib/steamac/steam-fex-eac` подготавливает/восстанавливает
-  её с помощью `fex-eac/build-fex.sh` и `install-fex-tool.sh`.
+- `/usr/lib/steamac/steam-fex-eac status` — посмотреть состояние среды EAC/FEX-EAC; `/usr/lib/steamac/steam-fex-eac` устанавливает/восстанавливает
+  предсобранный пакет с помощью `fex-eac/prebuilt.tar.gz` и `install-fex-tool.sh`.
 - `steam-title-defaults`, `steam-compat-default`, `steam-gfx-path`, `steam-idle-screensaver` запускаются
   автоматически из `steamac-steam` перед каждым запуском Steam.

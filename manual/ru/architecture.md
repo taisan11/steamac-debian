@@ -22,7 +22,7 @@ Steam от Valve напрямую в Steam Big Picture под DRM-сеансом
 | `host/vrhost/` | Только `include/vrlink.h` (заголовок интерфейса). Реализация VR-хоста пока не входит в этот форк. |
 | `guest/kernel/` | Linux 7.2.9, всё встроено (`CONFIG_MODULES=n`), 4K-страницы, Apple TSO для FEX, uinput/hidraw/hid-playstation, исправления virtio-snd, адаптивное активное ожидание в простое; конфигурация в `config/` и сгенерированный `config-steamac` |
 | `guest/debian/` | Минимальный оверлей Debian trixie: DRM-сеанс `gamescope` (`gamescope-session`, `gamescope-onready`, `gamescope-cleanup`, PNG-курсоры и ресурсы в `/usr/share/steamac`), автологин, `steamac-session`, `steamac-steam`, `steamac-steam-bootstrap`, `steamac-prepare-home`, `steamac-mount-share`, `steamac-swap`, `steamac-open-url`/`xdg-open` (перенаправление ссылок в браузер), юниты networkd/SSH/swap/share, правило PipeWire для микрофона, настройка sysctl/THP, `steamac-ge-proton` |
-| `guest/layer/` | Гостевые вспомогательные скрипты и юниты, вшитые в корневую файловую систему Debian: хуки `steam-*`, `steam-title-defaults`, `steam-fex-eac`, `eac-launch`, `fex-eac/`, `doom-eternal`, `audio-layout`, `mac-clock-format`, пользовательские юниты `steam.service` / `gamescope-session`, юниты агента прогресса |
+| `guest/layer/` | Гостевые вспомогательные скрипты и юниты, вшитые в корневую файловую систему Debian: хуки `steam-*`, `steam-title-defaults`, `steam-fex-eac`, `eac-launch`, `fex-eac/` (скрипты установки предсобранной среды), `doom-eternal`, `audio-layout`, `mac-clock-format`, пользовательские юниты `steam.service` / `gamescope-session`, юниты агента прогресса |
 | `guest/mesa/` | ICD Mesa Venus/zink для aarch64 и x86_64/i386; локальные патчи Venus/zink в `patches/` (0003–0010) |
 | `guest/progress-agent/` | Rust `fx-progress-agent`: протокол прогресса/сеанса `fx.progress`, буфер обмена, HID геймпада, сон/пробуждение, синхронизация часов, освобождение памяти |
 | `guest/vr/` | Только `include/steamac_vr_guest.h` (заголовок интерфейса); среда выполнения VR пока не включена. |
@@ -116,10 +116,12 @@ Steam от Valve напрямую в Steam Big Picture под DRM-сеансом
   (Dragon's Dogma 2, PRAGMATA, DOOM Eternal) и слова окружения из профиля, сохраняя правки пользователя
   в Steam и восстанавливая прежние значения, когда драйвер больше не поддерживает нужную функцию.
 - **EAC / FEX-EAC**: `steam-fex-eac` (также запускается из `steamac-steam` при включённой
-  экспериментальной поддержке), `eac-launch` и скрипты `fex-eac/` подготавливают, собирают и
-  устанавливают StonkGuy/FEX `eac-2611` в инструмент совместимости FEX для Steam;
-  `steamac-fex-build.service` может запускать сборку как пользовательский юнит. Это экспериментально и
-  зависит от инструмента FEX и EAC Runtime в Steam.
+  экспериментальной поддержке), `eac-launch` и скрипты `fex-eac/` распаковывают и устанавливают
+  предсобранный пакет StonkGuy/FEX `eac-2611` в инструмент совместимости FEX для Steam. Пакет
+  собирается в GitHub Actions (`.github/workflows/fex.yml`), поставляется в rootfs релиза
+  (`/usr/lib/steamac/fex-eac/prebuilt.tar.gz`) и публикуется как релизный актив
+  `fex-eac-linux-arm64.tar.gz`; в госте нет средств сборки FEX. Это экспериментально и зависит от
+  инструмента FEX и EAC Runtime в Steam.
 - **GE-Proton**: `/usr/local/bin/steamac-ge-proton` скачивает последний релиз GE-Proton с GitHub в
   `~/.local/share/Steam/compatibilitytools.d`.
 - **zram / настройка**: `steamac-swap` настраивает zram с ядровым бэкендом LZ4;

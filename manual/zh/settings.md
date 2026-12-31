@@ -91,7 +91,7 @@
 - Steam 客户端：Deck 稳定版 / Deck 测试版 / Frame；见[使用启动器](using.md#steam-客户端)。
 - **允许 DXMT**：宿主 wmtr/DXMT 图形路径（默认开）；关闭则使用 Vulkan/DXVK。
 - WMTR 执行器库；**实验性游戏支持（EAC / FEX-EAC）** 传递 `steamac.fex_eac=1` 并运行内置的
-  `steam-fex-eac` 辅助工具（包含客户机构建工具；请先安装 Proton Experimental + Proton EasyAntiCheat
+  `steam-fex-eac` 辅助工具以安装预构建的已修补 FEX（请先安装 Proton Experimental + Proton EasyAntiCheat
   Runtime）。
 - 虚拟机 RAM/GPU：KosmicKrisp 将 GPU 预算通告为 Venus 的 device-local 堆；Steam/Proton 的显存
   报告跟随 `steamac.gpu_mib=`。Free page reporting 将空闲的客户机页面归还给 macOS；内存压力回收
@@ -101,6 +101,6 @@
 
 - `steamac-ge-proton` — 将最新的 GE-Proton 发行版下载到 `~/.local/share/Steam/compatibilitytools.d`。
 - `/usr/lib/steamac/steam-fex-eac status` — 检查 EAC/FEX-EAC 运行时；`/usr/lib/steamac/steam-fex-eac` 使用
-  `fex-eac/build-fex.sh` 和 `install-fex-tool.sh` 准备/恢复它。
+  `fex-eac/prebuilt.tar.gz` 和 `install-fex-tool.sh` 安装/恢复预构建负载。
 - `steam-title-defaults`、`steam-compat-default`、`steam-gfx-path`、`steam-idle-screensaver`
   在每次启动 Steam 前由 `steamac-steam` 自动运行。

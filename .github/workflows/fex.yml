@@ -25,23 +25,68 @@ jobs:
         id: cache
         with:
           path: work/out/fex-eac/fex-eac-linux-arm64.tar.gz
-          key: fex-eac-${{ hashFiles('guest/layer/usr/lib/steamac/fex-eac/build-fex.sh') }}
+          key: fex-eac-${{ hashFiles('.github/workflows/fex.yml') }}
       - name: Build patched FEX in Debian trixie (arm64)
         if: steps.cache.outputs.cache-hit != 'true'
         run: |
           mkdir -p work/out/fex-eac
-          docker run --rm \
-            -v "$PWD:/src:ro" \
+          docker run --rm -i \
             -v "$PWD/work:/work" \
-            -e DEBIAN_FRONTEND=noninteractive \
-            debian:trixie-slim bash -c '
-              set -eux
-              apt-get update
-              apt-get install -y --no-install-recommends \
-                build-essential ca-certificates clang cmake git lld ninja-build python3
-              WORK=/work/out/fex-eac-work sh /src/guest/layer/usr/lib/steamac/fex-eac/build-fex.sh
-              tar -C /work/out/fex-eac-work/stage -czf /work/out/fex-eac/fex-eac-linux-arm64.tar.gz .
-            '
+            debian:trixie-slim bash -euxs <<'EOF'
+          export DEBIAN_FRONTEND=noninteractive
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            build-essential ca-certificates clang cmake git lld ninja-build python3
+          work=/work/out/fex-eac-work
+          src=$work/FEX
+          stage=$work/stage
+          rm -rf "$work"
+          mkdir -p "$work"
+          git clone --depth 1 --branch eac-2611.8 https://github.com/StonkGuy/FEX.git "$src"
+          cd "$src"
+          test "$(git rev-parse HEAD)" = "0f4058c64076c1f3dc972a12567602b2edebb7ac"
+          if grep -q 'path = External/fmt' .gitmodules 2>/dev/null; then
+            git submodule update --init --recursive --depth 1 -- \
+              Source/Common/cpp-optparse External/fmt External/drm-headers External/xxhash \
+              External/jemalloc_glibc External/range-v3 External/unordered_dense External/rpmalloc
+          else
+            git submodule update --init --recursive --depth 1
+          fi
+          set -- \
+            -S . -B build-steam -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_C_COMPILER=clang \
+            -DCMAKE_CXX_COMPILER=clang++ \
+            -DBUILD_STEAM_SUPPORT=ON \
+            -DBUILD_TESTING=OFF \
+            -DBUILD_THUNKS=OFF \
+            -DBUILD_FEXCONFIG=OFF \
+            -DUSE_LINKER=lld \
+            -DENABLE_ASSERTIONS=OFF \
+            -DTUNE_CPU=apple-m1 \
+            -DCMAKE_CXX_SCAN_FOR_MODULES=OFF \
+            -DCMAKE_INSTALL_PREFIX=/usr
+          if command -v llvm-ar >/dev/null 2>&1 && command -v llvm-ranlib >/dev/null 2>&1; then
+            set -- "$@" -DENABLE_LTO=ON
+          elif command -v ar >/dev/null 2>&1 && command -v ranlib >/dev/null 2>&1 &&
+               [ -e /usr/lib/bfd-plugins/LLVMgold.so ]; then
+            AR_BIN=$(command -v ar)
+            RANLIB_BIN=$(command -v ranlib)
+            set -- "$@" -DENABLE_LTO=ON \
+              "-DCMAKE_C_COMPILER_AR=$AR_BIN" "-DCMAKE_CXX_COMPILER_AR=$AR_BIN" \
+              "-DCMAKE_ASM_COMPILER_AR=$AR_BIN" "-DCMAKE_C_COMPILER_RANLIB=$RANLIB_BIN" \
+              "-DCMAKE_CXX_COMPILER_RANLIB=$RANLIB_BIN" "-DCMAKE_ASM_COMPILER_RANLIB=$RANLIB_BIN"
+          else
+            set -- "$@" -DENABLE_LTO=OFF
+          fi
+          cmake "$@"
+          cmake --build build-steam \
+            --target FEX FEXBash FEXGetConfig FEXOfflineCompiler FEXServer FEXServerManager FEXpidof FEXCompatTool \
+            -j"${JOBS:-$(nproc)}"
+          DESTDIR="$stage" cmake --install build-steam --component Runtime --strip
+          printf '%s\n' "0f4058c64076c1f3dc972a12567602b2edebb7ac" > "$stage/.steamac-fex-source"
+          tar -C "$stage" -czf /work/out/fex-eac/fex-eac-linux-arm64.tar.gz .
+          EOF
       - uses: actions/upload-artifact@v4
         with:
           name: fex-eac

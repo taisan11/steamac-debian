@@ -4437,6 +4437,28 @@
         }
       }
     },
+    "Installs the prebuilt patched FEX runtime for Easy Anti-Cheat games in the guest (install Proton Experimental and Proton EasyAntiCheat Runtime first). Next start." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ゲスト内で Easy Anti-Cheat 対応ゲーム用のビルド済みパッチ済み FEX ランタイムをインストールします（先に Proton Experimental と Proton EasyAntiCheat Runtime をインストールしてください）。次回起動時に適用されます。"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Устанавливает готовую пропатченную среду выполнения FEX для игр с Easy Anti-Cheat в гостевой системе (сначала установите Proton Experimental и Proton EasyAntiCheat Runtime). Со следующего запуска."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "为客户机中的 Easy Anti-Cheat 游戏安装预构建的已修补 FEX 运行时（请先安装 Proton Experimental 和 Proton EasyAntiCheat Runtime）。下次启动生效。"
+          }
+        }
+      }
+    },
     "It compiles them again when it needs them." : {
       "localizations" : {
         "ja" : {
@@ -6005,28 +6027,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已关机"
-          }
-        }
-      }
-    },
-    "Prepares the patched FEX runtime for Easy Anti-Cheat games in the guest (the build needs clang, cmake, ninja, lld and git in the guest; install Proton Experimental, Proton EasyAntiCheat Runtime and enable SSH first). Next start." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ゲスト内で Easy Anti-Cheat 対応ゲーム用のパッチ済み FEX ランタイムを準備します（ビルドにはゲスト内の clang、cmake、ninja、lld、git が必要です。先に Proton Experimental、Proton EasyAntiCheat Runtime をインストールし、SSH を有効にしてください）。次回起動時に適用されます。"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Подготавливает пропатченную среду выполнения FEX для игр с Easy Anti-Cheat в гостевой системе (для сборки нужны clang, cmake, ninja, lld и git в гостевой системе; сначала установите Proton Experimental и Proton EasyAntiCheat Runtime, а также включите SSH). Со следующего запуска."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "为客户机中的 Easy Anti-Cheat 游戏准备打过补丁的 FEX 运行时（构建需要客户机中安装 clang、cmake、ninja、lld 和 git；请先安装 Proton Experimental、Proton EasyAntiCheat Runtime 并启用 SSH）。下次启动生效。"
           }
         }
       }

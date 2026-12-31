@@ -9,8 +9,8 @@
 **動作済み / このフォークのビルドとテストで検証済み**
 
 - このフォークは Debian trixie minimal ゲストをビルドして公開します: 最小化された Linux 7.2.9 `Image`
-  (`CONFIG_MODULES=n`)、`debian-rootfs.img` (Mesa Venus/zink、DXMT ペイロード、ゲストヘルパー、ビルド
-  ツールを含む ext4 rootfs)、およびスパース GPT ディスク (`p1 rootfs` + `p2 home`)。
+  (`CONFIG_MODULES=n`)、`debian-rootfs.img` (Mesa Venus/zink、DXMT ペイロード、ゲストヘルパーを含む
+  ext4 rootfs)、およびスパース GPT ディスク (`p1 rootfs` + `p2 home`)。
 - ゲストカーネル設定チェックに合格します (234 チェック)。カーネルには zram LZ4 バックエンド/既定、
   LRU generation、以前の virtio/Tso/ALSA/VRR/アイドルポーリングのパッチが含まれます。
 - macOS ホストアプリは KosmicKrisp (MoltenVK は削除)、libkrun、virglrenderer、DXMT/wmtr、Swift
@@ -32,9 +32,9 @@
   無効化 (スクリプトテストは合格。ゲスト音声のエンドツーエンド確認には VM 実行が必要)。
 - **ゲーム別 GPU identity** と DOOM Eternal ヘルパー: Mesa パッチ 0009/0010 は含まれていますが、
   Debian Mesa にビルドしてゲーム内で検証する必要があります。
-- **EAC / FEX-EAC**: `steam-fex-eac`、`eac-launch`、`fex-eac/` のビルド/インストールスクリプト、
-  `steamac-fex-build.service` ユニットは StonkGuy/steamac から適応したものです。ゲスト内でのパッチ済み
-  FEX のビルドと、EAC 保護ゲーム (例: VRChat) の起動はこのフォークで検証されていません。
+- **EAC / FEX-EAC**: `steam-fex-eac`、`eac-launch`、`fex-eac/` のインストールスクリプトは
+  StonkGuy/steamac から適応したものです。パッチ済み FEX ペイロードは GitHub Actions でビルドされ
+  Debian rootfs に同梱されます。EAC 保護ゲーム (例: VRChat) の起動はこのフォークで検証されていません。
   EAC/FEX 経路には Steam に Proton Experimental と Proton EasyAntiCheat Runtime がインストールされて
   いる必要があります。
 - **GE-Proton ヘルパー** (`steamac-ge-proton`): Python 構文はチェック済みですが、ダウンロード/インストール

@@ -3,7 +3,7 @@
 #   install-fex-tool.sh          install   (backs up the Valve files once, keyed by Valve's own VERSIONS.txt)
 #   install-fex-tool.sh restore  put the Valve files back
 #   install-fex-tool.sh status   print which build is installed
-# STAGE=  stage dir from build-fex.sh    BACKUP=  where Valve's files are kept
+# STAGE=  staged patched FEX directory   BACKUP=  where Valve's files are kept
 set -eu
 V=$HOME/.local/share/Steam/steamapps/common/FEX-Emu
 N=${STAGE:-${WORK:-$HOME/fex-eac-work}/stage}

@@ -93,7 +93,7 @@ the guest persists them in `~/.config/steamac/game-profiles.json` and asks for a
 - Steam client: Deck stable / Deck beta / Frame; see [Using the launcher](using.md#steam-client).
 - **Allow DXMT**: host wmtr/DXMT graphics path (on by default); off uses Vulkan/DXVK.
 - WMTR executor library; **Experimental game support (EAC / FEX-EAC)** passes `steamac.fex_eac=1` and runs the installed
-  `steam-fex-eac` helper (guest build tools included; install Proton Experimental + Proton EasyAntiCheat
+  `steam-fex-eac` helper to install the prebuilt patched FEX (install Proton Experimental + Proton EasyAntiCheat
   Runtime first).
 - VM RAM/GPU: KosmicKrisp advertises the GPU budget as the Venus device-local heap; Steam/Proton VRAM reports
   follow `steamac.gpu_mib=`. Free page reporting returns freed guest pages to macOS; memory-pressure reclaim
@@ -102,7 +102,7 @@ the guest persists them in `~/.config/steamac/game-profiles.json` and asks for a
 ### Helper commands inside the guest
 
 - `steamac-ge-proton` — download the latest GE-Proton release into `~/.local/share/Steam/compatibilitytools.d`.
-- `/usr/lib/steamac/steam-fex-eac status` — inspect the EAC/FEX-EAC runtime; `/usr/lib/steamac/steam-fex-eac` prepares/restores it using
-  `fex-eac/build-fex.sh` and `install-fex-tool.sh`.
+- `/usr/lib/steamac/steam-fex-eac status` — inspect the EAC/FEX-EAC runtime; `/usr/lib/steamac/steam-fex-eac` installs/restores the prebuilt payload using
+  `fex-eac/prebuilt.tar.gz` and `install-fex-tool.sh`.
 - `steam-title-defaults`, `steam-compat-default`, `steam-gfx-path`, `steam-idle-screensaver` run automatically
   from `steamac-steam` before each Steam start.

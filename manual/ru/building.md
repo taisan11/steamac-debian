@@ -90,8 +90,7 @@ scripts/debian/build-mesa.sh    # Mesa Venus + zink (needs Docker; also used by 
 (Docker или Apple `container`; `STEAMAC_RUNNER=container|docker`). Он устанавливает список пакетов из
 `scripts/debian/config.env` (минимальный: systemd, gamescope из contrib `trixie-backports` с закреплённой
 версией `GAMESCOPE_VERSION=3.16.22+ds-1~bpo13+1`, Xwayland, пакеты `x11-xserver-utils` и `xkb-data`,
-PipeWire/WirePlumber, SSH, библиотеки Steam runtime и инструменты сборки
-`clang cmake ninja-build lld git pkg-config` для FEX), применяет
+PipeWire/WirePlumber, SSH, библиотеки Steam runtime), применяет
 `guest/debian/overlay`, устанавливает вспомогательные скрипты/юниты из `guest/layer/usr`, добавляет
 дерево Mesa Venus и нагрузку DXMT, если она доступна, затем записывает:
 
@@ -174,8 +173,8 @@ work/out/steamac-vm --selftest-remote-play
 
 - Реализации VR-хоста/гостя пока нет; существуют только заголовки интерфейсов, поэтому шага сборки VR
   нет.
-- Сборки EAC/FEX-EAC выполняются внутри гостя во время работы (`steam-fex-eac build` использует
-  гостевые `clang`/`cmake`/`ninja`/`lld`/`git` из списка пакетов); сборка пропатченного FEX не входит
-  в хостовую сборку.
+- Пропатченный пакет FEX для EAC/FEX-EAC собирается в GitHub Actions (`.github/workflows/fex.yml`) на
+  arm64 Linux-раннере и встраивается в корневую файловую систему гостя; в госте Debian нет средств
+  сборки FEX.
 - Изменение или правка гостевых входных данных делает квитанции сборки недействительными; повторно
   запустите затронутый шаг артефакта.

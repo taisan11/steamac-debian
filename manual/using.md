@@ -38,9 +38,9 @@ over `fx.url` to the Mac and open in its default browser.
 - `steamac-ge-proton` — fetch the latest GE-Proton release from GitHub and extract it into
   `~/.local/share/Steam/compatibilitytools.d`.
 - `/usr/lib/steamac/steam-fex-eac status` — show the EAC/FEX-EAC runtime state; with **Experimental game support** enabled
-  the launcher prepares the patched FEX runtime using the `fex-eac/` scripts in
-  `/usr/lib/steamac/fex-eac` (guest build tools `clang`, `cmake`, `ninja-build`, `lld`, `git` are included).
-  Install Proton Experimental and Proton EasyAntiCheat Runtime in Steam before enabling it.
+  the launcher unpacks and installs the prebuilt patched FEX payload shipped in the rootfs at
+  `/usr/lib/steamac/fex-eac/prebuilt.tar.gz`. Install Proton Experimental and Proton EasyAntiCheat
+  Runtime in Steam before enabling it.
 - `steam-title-defaults` prints/handles title launch options (`Dragon's Dogma 2`, `PRAGMATA`,
   `DOOM Eternal`) and per-game GPU identity/microphone helpers.
 

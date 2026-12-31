@@ -31,7 +31,7 @@
   - 按游戏设置 GPU 身份（`STEAMAC_GPU_VENDOR=amd|nvidia`，Mesa Venus 补丁）以及按游戏禁用麦克风；
   - DOOM Eternal 启动包装器与 `steam-title-defaults` 钩子；
   - zram 交换空间设置（默认 0），在内核中使用 LZ4，以及 sysctl/THP 调优；
-  - EAC/FEX-EAC 辅助（`steam-fex-eac`、`eac-launch`、`fex-eac/` 构建脚本）与实验性游戏支持；
+  - EAC/FEX-EAC 预构建运行时辅助（`steam-fex-eac`、`eac-launch`、`fex-eac/` 安装脚本）与实验性游戏支持；
   - 客户机内的 GE-Proton 安装器 `steamac-ge-proton`。
 - **客户机组件从 GitHub 下载**：`Image`、`debian-rootfs.img` 和 `gvproxy` 不打包进应用/DMG。
   应用从本分支的 GitHub Releases 下载并校验 SHA-256，存放于
@@ -48,8 +48,7 @@
 
 - `steamac-ge-proton` — 下载最新 GE-Proton 并安装到 Steam 的 `compatibilitytools.d`。
 - `/usr/lib/steamac/steam-fex-eac status` / `/usr/lib/steamac/steam-fex-eac` — 在启用 **设置 → 高级
-  → 实验性游戏支持** 时准备或检查 EAC/FEX-EAC 运行时。构建 FEX 需要客户机中的 `clang`、`cmake`、`ninja-build`、
-  `lld` 和 `git`（已包含在 rootfs 中）。
+  → 实验性游戏支持** 时安装预构建的已修补 FEX 运行时或检查其状态。该负载由 GitHub Actions 构建并随 rootfs 提供；客户机中不安装构建工具。
 - `steam-title-defaults`、`steam-dxmt-tool`、`steam-compat-default`、`steam-gfx-path`、`steam-profiles-wait`
   会在 Steam 启动前自动运行。
 

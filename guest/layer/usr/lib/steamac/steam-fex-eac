@@ -26,6 +26,7 @@ STATE = Path(os.environ.get("XDG_STATE_HOME", HOME / ".local/state")) / "steamac
 FILES = [Path("usr/bin") / name for name in
          ("FEX", "FEXBash", "FEXGetConfig", "FEXOfflineCompiler", "FEXServer", "FEXServerManager", "FEXpidof")]
 FILES += [Path(name) for name in ("FEXCompatTool", "VERSIONS.txt", "ConfigTemplate.json")]
+FEX_EAC_SHA = "0f4058c64076c1f3dc972a12567602b2edebb7ac"
 EAC_PREFIX = "/usr/lib/steamac/eac-launch 438100"
 OPTIONS = EAC_PREFIX + " %command%"
 SHELL_OPS = ("`", "$(")
@@ -57,8 +58,7 @@ def enabled():
 
 
 def source():
-    return next(line.split("=", 1)[1] for line in (PAYLOAD / "build-fex.sh").read_text(encoding="utf-8").splitlines()
-                if line.startswith("FEX_EAC_SHA="))
+    return FEX_EAC_SHA
 
 
 def complete(root):
@@ -323,8 +323,8 @@ def _load_marker(marker):
 
 def main():
     action = sys.argv[1] if len(sys.argv) == 2 else "prepare" if len(sys.argv) == 1 else "invalid"
-    if action not in ("prepare", "build", "status"):
-        raise ValueError("usage: steam-fex-eac [prepare|build|status]")
+    if action not in ("prepare", "status"):
+        raise ValueError("usage: steam-fex-eac [prepare|status]")
     marker = STATE / "installed.json"
     if action == "status":
         installed = _load_marker(marker)
@@ -338,20 +338,11 @@ def main():
     if not active and not marker.exists() and not (STATE / "vrchat-compat-tool").exists():
         return
     STATE.mkdir(parents=True, exist_ok=True)
-    need_build_service = False
     with (STATE / "lock").open("w") as lock:
-        wait = 5.0 if action == "build" else 0.0
-        if not _acquire_lock(lock, wait_seconds=wait):
+        if not _acquire_lock(lock):
             print("steam-fex-eac: Preparing the runtime. Restart Steam when setup finishes.")
             return
         try:
-            if action == "build":
-                if not active:
-                    return
-                report("Preparing the Linux game runtime. See steamac-fex-build.service in the user journal for progress.")
-                subprocess.run(["sh", str(PAYLOAD / "build-fex.sh")], env=dict(os.environ, WORK=str(WORK)), check=True)
-                report("Runtime built. Restart Steam to finish setup. Game support is not verified.")
-                return
             if subprocess.run(["pgrep", "-x", "steam"], stdout=subprocess.DEVNULL, check=False).returncode == 0:
                 raise ValueError("Close Steam before preparing or restoring its runtime.")
             if not active:
@@ -371,18 +362,19 @@ def main():
             configure_vrchat()
             receipt = STAGE / ".steamac-fex-source"
             staged = complete(STAGE) and receipt.is_file() and receipt.read_text(encoding="utf-8").strip() == source()
-            if not staged and PREBUILT.is_file():
+            if not staged:
+                if not PREBUILT.is_file():
+                    raise ValueError("the image has no prebuilt FEX runtime (prebuilt.tar.gz)")
                 try:
                     unpack_prebuilt()
-                    staged = True
-                    print("steam-fex-eac: Using the prebuilt Linux game runtime.")
                 except (OSError, ValueError, tarfile.TarError) as error:
-                    print(f"steam-fex-eac: cannot use prebuilt runtime: {error}", file=sys.stderr)
+                    raise ValueError(f"cannot use the prebuilt FEX runtime: {error}") from error
+                staged = True
+                print("steam-fex-eac: Using the prebuilt Linux game runtime.")
             if not staged:
-                report("Preparing the Linux game runtime. Restart Steam when setup finishes.")
-                need_build_service = True
-            elif not complete(TOOL):
-                report("Runtime built. Install Steam's FEX-Emu tool, then restart Steam. Game support is not verified.")
+                raise ValueError("the prebuilt FEX runtime is not ready")
+            if not complete(TOOL):
+                report("Runtime ready. Install Steam's FEX-Emu tool, then restart Steam. Game support is not verified.")
                 return
             else:
                 previous = _load_marker(marker) or {}
@@ -406,8 +398,6 @@ def main():
                 fcntl.flock(lock, fcntl.LOCK_UN)
             except OSError:
                 pass
-    if need_build_service:
-        subprocess.run(["systemctl", "--user", "start", "--no-block", "steamac-fex-build.service"], check=True)
 
 
 if __name__ == "__main__":

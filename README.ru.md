@@ -34,7 +34,7 @@
   - GPU identity для игры (`STEAMAC_GPU_VENDOR=amd|nvidia`, патч Mesa Venus) и отключение микрофона для игры;
   - лаунчер DOOM Eternal и хуки `steam-title-defaults`;
   - настройка zram swap (по умолчанию 0) с LZ4 в ядре, плюс sysctl/THP-тюнинг;
-  - помощник EAC/FEX-EAC (`steam-fex-eac`, `eac-launch`, скрипты сборки `fex-eac/`) и Experimental game support;
+  - помощник EAC/FEX-EAC с предсобранной средой (`steam-fex-eac`, `eac-launch`, скрипты установки `fex-eac/`) и Experimental game support;
   - установщик GE-Proton `steamac-ge-proton` в госте.
 - **Гостевые компоненты скачиваются с GitHub**: `Image`, `debian-rootfs.img` и `gvproxy` не входят в приложение/DMG.
   Приложение загружает их из GitHub Releases этого форка (с проверкой SHA-256) в
@@ -50,9 +50,8 @@
 ## Вспомогательные команды (внутри гостя Debian)
 
 - `steamac-ge-proton` — скачать и установить последний GE-Proton в `compatibilitytools.d` Steam.
-- `/usr/lib/steamac/steam-fex-eac status` / `/usr/lib/steamac/steam-fex-eac` — подготовить или проверить среду EAC/FEX-EAC
-  при включённой **Settings → Advanced → Experimental game support**. Для сборки FEX в госте нужны `clang`, `cmake`, `ninja-build`, `lld` и `git`
-  (включены в rootfs).
+- `/usr/lib/steamac/steam-fex-eac status` / `/usr/lib/steamac/steam-fex-eac` — установить предсобранную пропатченную среду FEX или проверить её состояние
+  при включённой **Settings → Advanced → Experimental game support**. Пакет собирается в GitHub Actions и поставляется в rootfs; в госте нет средств сборки FEX.
 - `steam-title-defaults`, `steam-dxmt-tool`, `steam-compat-default`, `steam-gfx-path`, `steam-profiles-wait` запускаются
   автоматически перед запуском Steam.
 

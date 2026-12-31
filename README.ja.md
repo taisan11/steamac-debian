@@ -33,7 +33,7 @@ DRM セッションの下で Steam Big Picture として直接起動します。
   - ゲーム別 GPU identity (`STEAMAC_GPU_VENDOR=amd|nvidia`、Mesa Venus パッチ) とゲーム別マイク無効化;
   - DOOM Eternal ランチャーラッパーと `steam-title-defaults` フック;
   - zram swap 設定 (既定 0、カーネルは LZ4)、sysctl/THP チューニング;
-  - EAC/FEX-EAC ヘルパー (`steam-fex-eac`、`eac-launch`、`fex-eac/` ビルドスクリプト) と Experimental game support;
+  - EAC/FEX-EAC ビルド済みランタイムヘルパー (`steam-fex-eac`、`eac-launch`、`fex-eac/` インストールスクリプト) と Experimental game support;
   - ゲスト内 GE-Proton インストーラー `steamac-ge-proton`。
 - **ゲストコンポーネントを GitHub から取得**: `Image`、`debian-rootfs.img`、`gvproxy` はアプリ/DMG に同梱せず、
   フォークの GitHub Release から SHA-256 検証付きで
@@ -50,8 +50,8 @@ DRM セッションの下で Steam Big Picture として直接起動します。
 
 - `steamac-ge-proton` — 最新の GE-Proton をダウンロードし、Steam の `compatibilitytools.d` に展開します。
 - `/usr/lib/steamac/steam-fex-eac status` / `/usr/lib/steamac/steam-fex-eac` — **Settings → Advanced → Experimental game support** を有効にしたときの
-  EAC/FEX-EAC ランタイムを準備・確認します。FEX のビルドにはゲスト内の `clang`、`cmake`、`ninja-build`、`lld`、`git`
-  が必要です (rootfs に同梱)。
+  パッチ済み FEX のビルド済みランタイムをインストール、またはその状態を確認します。ペイロードは GitHub Actions でビルドされ
+  rootfs に同梱されています。ゲストに FEX をビルドするためのツールチェーンは含まれません。
 - `steam-title-defaults`、`steam-dxmt-tool`、`steam-compat-default`、`steam-gfx-path`、`steam-profiles-wait` は
   Steam 起動前に自動実行されます。
 

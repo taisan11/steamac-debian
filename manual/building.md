@@ -87,8 +87,7 @@ scripts/debian/build-mesa.sh    # Mesa Venus + zink (needs Docker; also used by 
 `scripts/debian/build.sh` runs `scripts/debian/in-container.sh` in an arm64 Debian trixie
 container (Docker or Apple `container`; `STEAMAC_RUNNER=container|docker`). It installs the
 package list from `scripts/debian/config.env` (kept minimal: systemd, gamescope from
-`trixie-backports` contrib, Xwayland, PipeWire/WirePlumber, SSH, Steam runtime libs, and build
-tools `clang cmake ninja-build lld git pkg-config` for FEX),
+`trixie-backports` contrib, Xwayland, PipeWire/WirePlumber, SSH, Steam runtime libs),
 applies `guest/debian/overlay`, installs the helper scripts/units from
 `guest/layer/usr`, adds the Venus Mesa tree and DXMT payload when available, then writes:
 
@@ -170,7 +169,7 @@ built locally with `./build.sh`.
 
 - VR host/guest implementation is not present yet; only interface headers exist, so there is no
   VR build step.
-- EAC/FEX-EAC builds happen inside the guest at runtime (`steam-fex-eac build` uses the guest's
-  `clang`/`cmake`/`ninja`/`lld`/`git` from the package list); building patched FEX is not part of
-  the host build.
+- EAC/FEX-EAC's patched FEX payload is built by GitHub Actions (`.github/workflows/fex.yml`) on
+  an arm64 Linux runner and embedded in the guest rootfs; the Debian guest contains no build
+  toolchain for FEX.
 - Rotating or editing guest inputs invalidates build receipts; rerun the affected artifact step.

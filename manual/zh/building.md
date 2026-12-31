@@ -86,8 +86,7 @@ scripts/debian/build-mesa.sh    # Mesa Venus + zink (needs Docker; also used by 
 `scripts/debian/build.sh` 在 arm64 Debian trixie 容器中运行 `scripts/debian/in-container.sh`
 （Docker 或 Apple `container`；`STEAMAC_RUNNER=container|docker`）。它安装
 `scripts/debian/config.env` 中的软件包列表（保持最小：systemd、来自 `trixie-backports` contrib 的
-gamescope、Xwayland、PipeWire/WirePlumber、SSH、Steam 运行时库，以及用于 FEX 的构建工具
-`clang cmake ninja-build lld git pkg-config`），应用 `guest/debian/overlay`，安装 `guest/layer/usr` 中的辅助脚本/单元，
+gamescope、Xwayland、PipeWire/WirePlumber、SSH、Steam 运行时库），应用 `guest/debian/overlay`，安装 `guest/layer/usr` 中的辅助脚本/单元，
 在可用时加入 Venus Mesa 树与 DXMT 负载，然后写入：
 
 - `work/out/debian-rootfs.img` — p1 的 ext4 rootfs（3 GiB），用于创建/重建磁盘；
@@ -162,6 +161,6 @@ GitHub Actions 工作流：
 ## 备注
 
 - VR 宿主/客户机实现尚不存在；只有接口头文件，因此没有 VR 构建步骤。
-- EAC/FEX-EAC 构建在运行时于客户机内进行（`steam-fex-eac build` 使用软件包列表中的客户机
-  `clang`/`cmake`/`ninja`/`lld`/`git`）；构建打过补丁的 FEX 不属于宿主构建。
+- EAC/FEX-EAC 的已修补 FEX 负载由 GitHub Actions（`.github/workflows/fex.yml`）在 arm64 Linux
+  运行器上构建并嵌入客户机 rootfs；Debian 客户机不包含用于 FEX 的构建工具链。
 - 轮换或编辑客户机输入会使构建回执失效；请重新运行受影响的构件步骤。

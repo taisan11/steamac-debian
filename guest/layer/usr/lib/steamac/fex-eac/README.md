@@ -4,7 +4,7 @@ Prepare a Linux Easy Anti-Cheat runtime on a steamac Mac by replacing FEX inside
 (Steam app 3127680) with the patched FEX from [StonkGuy/FEX](https://github.com/StonkGuy/FEX/tree/eac-2611): branch `eac-2611` = FEX-2611.1 plus the EAC fidelity patches, pinned here to tag
 [`eac-2611.8`](https://github.com/StonkGuy/FEX/releases/tag/eac-2611.8).
 
-The patched Runtime payload is built by GitHub Actions (`.github/workflows/fex.yml`) on an arm64 Linux runner and published with each release as `fex-eac-linux-arm64.tar.gz`. The Debian rootfs also carries it at `/usr/lib/steamac/fex-eac/prebuilt.tar.gz`, so enabling **Settings > Advanced > Experimental game support (EAC / FEX-EAC)** lets `steam-fex-eac` unpack and install it on the next Steam start without compiling in the guest. `build-fex.sh` remains available as the manual source-build fallback.
+The patched Runtime payload is built by GitHub Actions (`.github/workflows/fex.yml`) on an arm64 Linux runner and published with each release as `fex-eac-linux-arm64.tar.gz`. The Debian rootfs carries it at `/usr/lib/steamac/fex-eac/prebuilt.tar.gz`, so enabling **Settings > Advanced > Experimental game support (EAC / FEX-EAC)** lets `steam-fex-eac` unpack and install it on the next Steam start. The Debian guest ships no FEX build toolchain and never compiles FEX locally.
 
 EAC's Linux module runs the game under the x86-64 Proton that itself runs inside Steam's FEX tool. The module drives the
 game through `ptrace` and depends on exact Linux signal semantics; Valve's FEX-2607 build fails that under emulation, so
@@ -23,9 +23,9 @@ the session never authenticates. The patched FEX passes the `ptrace` and signal-
 | 0003, 0005, 0006, 0009, 0024 | accounting and profiling only |
 
 Required for VRChat: 0001, 0002 and 0007/0008. 0004 is performance; 0003, 0005, 0006, 0009 and 0024 are accounting and profiling only.
-`build-fex.sh` clones StonkGuy/FEX at tag `eac-2611.8` and checks its commit (`0f4058c6`); the tag holds patches
-0001–0020, 0022–0026, 0033, 0035–0039, 0041–0056, 0060, 0065 and 0070–0073, one commit each on FEX-2611.1 (`4f9c1f1e`;
-0059, 0061, 0064, 0066 and 0067 are in FEX-2611 itself), with the commit list in its
+The GitHub Actions workflow clones StonkGuy/FEX at tag `eac-2611.8` and checks its commit (`0f4058c6`); the tag
+holds patches 0001–0020, 0022–0026, 0033, 0035–0039, 0041–0056, 0060, 0065 and 0070–0073, one commit each on
+FEX-2611.1 (`4f9c1f1e`; 0059, 0061, 0064, 0066 and 0067 are in FEX-2611 itself), with the commit list in its
 [EAC-README.md](https://github.com/StonkGuy/FEX/blob/eac-2611/EAC-README.md) and the regression tests in
 [eac-tests/](https://github.com/StonkGuy/FEX/tree/eac-2611/eac-tests). Patch 0021 (`pop r/m`) was withdrawn — it broke
 the normal path and hung the EAC launcher.
@@ -59,11 +59,11 @@ env FEX_NEEDSSECCOMP=1 %command%
 |---|---|
 | an Apple silicon Mac running this fork (macOS 27+) | original measurements were on an M2 MacBook Air, 16 GB, macOS 27.0; this fork's Debian guest is not yet verified end-to-end |
 | VRChat installed in the Debian guest, and Proton Experimental available as a compat tool | ARM64 Steam otherwise installs the Android build, which no FEX change can fix |
-| the guest's own `clang`, `cmake`, `ninja`, `lld`, `git`, `python3` | shipped in the Debian rootfs, so FEX builds natively inside the guest |
+| the prebuilt payload in the Debian image | built by GitHub Actions from the pinned `eac-2611.8` commit and included at `/usr/lib/steamac/fex-eac/prebuilt.tar.gz` |
 
 ## Steps
 
-With the prebuilt payload in the rootfs, install the prerequisites below, turn on **Settings > Advanced > Experimental game support (EAC / FEX-EAC)**, and restart SteamOS. `steam-fex-eac` prepares VRChat and installs the patched FEX automatically on the next Steam start. The manual build/install steps below remain useful for rebuilding FEX from source or troubleshooting.
+With the prebuilt payload in the rootfs, install the prerequisites below, turn on **Settings > Advanced > Experimental game support (EAC / FEX-EAC)**, and restart SteamOS. `steam-fex-eac` prepares VRChat and installs the patched FEX automatically on the next Steam start.
 
 ### 1. Steam setup
 
@@ -71,15 +71,13 @@ With the prebuilt payload in the rootfs, install the prerequisites below, turn o
   which no FEX change can fix.
 * Install **Proton EasyAntiCheat Runtime** (a Steam tool) for the compatdata prefix EAC uses.
 
-### 2. Build and install the patched FEX
+### 2. Install the patched FEX
 
-Enable SSH in the guest (Settings > Advanced > Enable SSH), copy `fex-eac/` over, then:
+The Debian rootfs includes the prebuilt runtime and `steam-fex-eac` installs it automatically. After preparation, the helper's own commands remain available for inspection or manual restore:
 
 ```sh
-sh build-fex.sh            # clones StonkGuy/FEX at eac-2611.8, builds, stages into ~/fex-eac-work/stage
-sh install-fex-tool.sh     # swaps the stage into the compat tool; backs up Valve's files first
-sh install-fex-tool.sh status    # which build is installed
-sh install-fex-tool.sh restore   # put Valve's build back
+sh /usr/lib/steamac/fex-eac/install-fex-tool.sh status    # which build is installed
+sh /usr/lib/steamac/fex-eac/install-fex-tool.sh restore   # put Valve's build back
 ```
 
 The optional `guest-tune.sh` writes `STEAMAC_GAMESCOPE_MANGOAPP=0` to `/etc/steamac/gamescope-session.conf`,
@@ -99,16 +97,9 @@ repeated `0,1,2,3` above.
 
 ### 4. After a Steam update
 
-A Steam update of the FEX tool overwrites it with Valve's build. Re-run `sh install-fex-tool.sh`.
+A Steam update of the FEX tool overwrites it with Valve's build. On the next Steam start `steam-fex-eac` detects the changed tool fingerprint and reinstalls the prebuilt payload automatically.
 
-### Updating from an older `fex-eac/`
-
-Earlier versions of `build-fex.sh` applied patch files to an upstream FEX-2610 clone in `~/fex-eac-work/FEX`. The
-current script refuses that tree and prints the command to remove it; remove it and run `sh build-fex.sh` and
-`sh install-fex-tool.sh` again.
-
-If the EAC launcher reports `210 'Unexpected error. (#1)'` about 3 s after `Starting Wine module mapping`, the
-installed FEX predates 0033: re-run `sh build-fex.sh` and `sh install-fex-tool.sh`.
+If the EAC launcher reports `210 'Unexpected error. (#1)'` about 3 s after `Starting Wine module mapping`, the installed FEX predates 0033 or was replaced by an older build. Use a current image and restart Steam to reinstall the prebuilt payload.
 
 ## Results
 

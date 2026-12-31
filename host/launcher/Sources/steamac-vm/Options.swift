@@ -133,7 +133,7 @@ struct Options {
     /// with STEAMAC_WMTR=1); nil = off.
     var wmtrLibrary: String?
     /// Settings > Advanced "Experimental game support": EAC/FEX-EAC runtime (kernel cmdline
-    /// `steamac.fex_eac=1|0`; the guest helper prepares the patched FEX compat tool).
+    /// `steamac.fex_eac=1|0`; the guest helper installs the prebuilt patched FEX compat tool).
     var experimentalGameSupport = false
     var shmMiB = 8192
     var gpuFlags: UInt32? = nil
@@ -306,7 +306,7 @@ struct Options {
                            winemetal calls run on this Mac's Metal by the executor library PATH
                            (default: Settings > Advanced "Allow DXMT", on unless turned off)
       --no-wmtr            the guest gets no wmtr context type for this run
-      --experimental-game-support    prepare the EAC/FEX-EAC runtime (kernel cmdline steamac.fex_eac=1)
+      --experimental-game-support    install the prebuilt EAC/FEX-EAC runtime (kernel cmdline steamac.fex_eac=1)
       --no-experimental-game-support disable it for this boot even if enabled in Settings
       --no-free-page-replace  keep the RAM that SteamOS frees charged to this Mac (libkrun's default
                            madvise()); by default it is replaced with fresh memory and given back

@@ -87,8 +87,7 @@ scripts/debian/build-mesa.sh    # Mesa Venus + zink (needs Docker; also used by 
 `scripts/debian/build.sh` は arm64 の Debian trixie コンテナー (Docker または Apple `container`、
 `STEAMAC_RUNNER=container|docker`) 内で `scripts/debian/in-container.sh` を実行します。
 `scripts/debian/config.env` のパッケージ一覧 (最小限: systemd、`trixie-backports` contrib の gamescope、
-Xwayland、PipeWire/WirePlumber、SSH、Steam ランタイムライブラリ、
-FEX 用ビルドツール `clang cmake ninja-build lld git pkg-config`) を
+Xwayland、PipeWire/WirePlumber、SSH、Steam ランタイムライブラリ) を
 インストールし、`guest/debian/overlay` を適用し、`guest/layer/usr` のヘルパースクリプト/ユニットを
 インストールし、利用可能なら Venus Mesa ツリーと DXMT ペイロードを追加して、次を書き出します:
 
@@ -170,7 +169,7 @@ GitHub Actions ワークフロー:
 
 - VR のホスト/ゲスト実装はまだ存在せず、インターフェースヘッダーのみがあるため、VR のビルド手順は
   ありません。
-- EAC/FEX-EAC のビルドは実行時にゲスト内で行われます (`steam-fex-eac build` はパッケージ一覧の
-  ゲスト側 `clang`/`cmake`/`ninja`/`lld`/`git` を使用)。パッチ済み FEX のビルドはホストのビルドには
-  含まれません。
+- EAC/FEX-EAC のパッチ済み FEX ペイロードは GitHub Actions (`.github/workflows/fex.yml`) により
+  arm64 Linux ランナー上でビルドされ、ゲスト rootfs に埋め込まれます。Debian ゲストには FEX を
+  ビルドするためのツールチェーンは含まれません。
 - ゲスト入力のローテーションや編集はビルドレシートを無効化します。影響する成果物の手順を再実行してください。
