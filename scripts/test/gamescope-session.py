@@ -110,6 +110,14 @@ class GamescopeSessionTests(unittest.TestCase):
         self.assertEqual(run.returncode, 0, run.stderr)
 
 
+class GamescopePackagingTests(unittest.TestCase):
+    def test_helpers_are_linked_into_local_bin(self):
+        script = (ROOT / "scripts/debian/in-container.sh").read_text()
+        self.assertIn('for helper in /usr/games/gamescope*; do\n'
+                      '    ln -sfn "$helper" "/usr/local/bin/${helper##*/}"\n'
+                      'done', script)
+
+
 class GamescopeOnreadyTests(unittest.TestCase):
     def test_publishes_environment_and_notifies(self):
         with tempfile.TemporaryDirectory() as directory:

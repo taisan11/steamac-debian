@@ -25,7 +25,11 @@ apt-get update
 # shellcheck disable=SC2086
 apt-get install -y --no-install-recommends $DEBIAN_PACKAGES
 apt-get install -y --no-install-recommends -t trixie-backports "gamescope=$GAMESCOPE_VERSION"
-ln -sfn /usr/games/gamescope /usr/local/bin/gamescope
+# gamescope launches its helpers (gamescopereaper, gamescopectl, ...) by name from PATH;
+# the user manager's PATH has /usr/local/bin but not /usr/games.
+for helper in /usr/games/gamescope*; do
+    ln -sfn "$helper" "/usr/local/bin/${helper##*/}"
+done
 rm -f /usr/sbin/policy-rc.d
 
 # The guest boots straight to Steam: drop package timers, maintenance scrubbers, the
