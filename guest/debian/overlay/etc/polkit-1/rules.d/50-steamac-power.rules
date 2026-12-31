@@ -1,0 +1,15 @@
+// steamac-debian: the only guest user is 'steam' (autologin on tty1). Allow the
+// Steam Power menu's shut down / restart / suspend actions via logind even when
+// polkit cannot classify the caller as an active local session (for example
+// when the client was started from a user service or a detached session).
+polkit.addRule(function(action, subject) {
+    if (subject.user == "steam" &&
+        (action.id == "org.freedesktop.login1.power-off" ||
+         action.id == "org.freedesktop.login1.power-off-multiple-sessions" ||
+         action.id == "org.freedesktop.login1.reboot" ||
+         action.id == "org.freedesktop.login1.reboot-multiple-sessions" ||
+         action.id == "org.freedesktop.login1.suspend" ||
+         action.id == "org.freedesktop.login1.suspend-multiple-sessions")) {
+        return polkit.Result.YES;
+    }
+});

@@ -287,6 +287,9 @@ enum Supervisor {
                 log("guest rebooted (VM exit status \(status)): starting boot #\(boot)")
                 continue
             }
+            if status == 0 {
+                log("guest powered off (VM exit status 0): launcher exiting")
+            }
             // Unexpected exit (crash, error): offer Report a Problem before cleaning up (the
             // report reads this session's logs from the run dir).
             if VMLifecycle.unexpectedExit(status: status, runDir: dir), CrashOffer.wanted(o) {
