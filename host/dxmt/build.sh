@@ -105,6 +105,12 @@ die() { echo "host/dxmt/build.sh: $*" >&2; exit 1; }
 # Receipts (scripts/guest-artifacts.py): each step refuses parts built from other sources or patches.
 artifacts() { python3 "$root/scripts/guest-artifacts.py" "$@"; }
 
+ensure_brew_deps() {
+    for dep in $BREW_DEPS; do
+        brew list --versions "$dep" >/dev/null 2>&1 || brew install "$dep"
+    done
+}
+
 fetch_file() { # url sha256 dest
     [ -f "$3" ] || { mkdir -p "$(dirname "$3")"; curl -fsSL --retry 3 -o "$3.part" "$1" && mv "$3.part" "$3"; }
     echo "$2  $3" | shasum -a 256 -c - >/dev/null || die "checksum mismatch: $3 (delete it to re-download)"
@@ -122,6 +128,7 @@ metal_opts() {
 }
 
 step_fetch() {
+    if artifacts fresh dxmt-source "$src/.git"; then log "DXMT source: up to date"; return; fi
     log "fetch DXMT ${DXMT_COMMIT:0:12} + $(ls "$here"/patches/*.patch | wc -l | tr -d ' ') patches"
     fetch_file "$DXMT_URL" "$DXMT_SHA256" "$cache/dxmt-$DXMT_COMMIT.tar.gz"
     fetch_file "$DXHEADERS_URL" "$DXHEADERS_SHA256" "$cache/mingw-directx-headers-$DXHEADERS_COMMIT.tar.gz"
@@ -141,6 +148,7 @@ step_fetch() {
 
 step_llvm() {
     if [ "$(cat "$llvm/.pin" 2>/dev/null)" = "$LLVM_SHA256" ]; then log "llvm $LLVM_VERSION: installed"; return; fi
+    ensure_brew_deps
     log "llvm $LLVM_VERSION (log: $root/work/build/llvm15/build.log)"
     local tarball=$cache/llvm-project-$LLVM_VERSION.src.tar.xz b=$root/work/build/llvm15
     fetch_file "$LLVM_URL" "$LLVM_SHA256" "$tarball"
@@ -163,8 +171,12 @@ step_llvm() {
 }
 
 step_native() {
-    log "DXMT native (airconv)"
     artifacts check dxmt-source
+    if artifacts fresh dxmt-native "$native/src/airconv/darwin/libairconv.a" "$native/libs/DXBCParser/libDXBCParserNative.a"; then
+        log "DXMT native: up to date"; return
+    fi
+    ensure_brew_deps
+    log "DXMT native (airconv)"
     [ "$(cat "$llvm/.pin" 2>/dev/null)" = "$LLVM_SHA256" ] || die "no LLVM $LLVM_VERSION: run the llvm step"
     inputs=$(artifacts begin dxmt-native)
     # shellcheck disable=SC2046
@@ -174,6 +186,8 @@ step_native() {
 }
 
 step_host() {
+    if artifacts fresh wmtr-host "$root/work/out/host/lib/libwmtr_host.dylib"; then log "wmtr host: up to date"; return; fi
+    ensure_brew_deps
     log "wmtr host library"
     artifacts check dxmt-source
     artifacts check dxmt-native
@@ -187,6 +201,10 @@ step_host() {
 }
 
 step_pe() {
+    if artifacts fresh dxmt-pe "$pe/d3d11.dll" "$pe/dxgi.dll" "$pe/d3d10core.dll" "$pe/winemetal.dll"; then
+        log "DXMT PE: up to date"; return
+    fi
+    ensure_brew_deps
     log "DXMT PE dlls (llvm-mingw, Wine builtins)"
     artifacts check dxmt-source
     inputs=$(artifacts begin dxmt-pe)
@@ -216,6 +234,9 @@ step_pe() {
 }
 
 step_client() {
+    if artifacts fresh dxmt-client "$root/wmtr/build/x86_64-linux/winemetal.so"; then
+        log "guest winemetal.so (x86_64): up to date"; return
+    fi
     log "guest winemetal.so (linux/amd64 container)"
     command -v docker >/dev/null || die "the client step needs Docker (OrbStack)"
     artifacts check dxmt-source
@@ -229,6 +250,10 @@ step_client() {
 }
 
 step_payload() {
+    if artifacts fresh dxmt "$root/work/out/dxmt/x86_64-windows/d3d11.dll" \
+        "$root/work/out/dxmt/x86_64-unix/winemetal.so"; then
+        log "payload (x86_64): up to date"; return
+    fi
     log "payload -> work/out/dxmt"
     artifacts check dxmt-pe
     artifacts check dxmt-client
@@ -240,9 +265,14 @@ step_payload() {
 }
 
 step_pe_arm64ec() {
-    log "DXMT ARM64EC/ARM64X PE dlls (native Proton 11 Wine)"
     local wine=$toolchains/wine-arm64ec b=$root/work/build/dxmt-arm64ec
     local dest=$root/work/out/dxmt-arm64ec
+    if artifacts fresh dxmt-pe-arm64ec "$dest/aarch64-windows/d3d11.dll" "$dest/aarch64-windows/dxgi.dll" \
+        "$dest/aarch64-windows/d3d10core.dll" "$dest/aarch64-windows/winemetal.dll"; then
+        log "DXMT ARM64EC PE: up to date"; return
+    fi
+    ensure_brew_deps
+    log "DXMT ARM64EC/ARM64X PE dlls (native Proton 11 Wine)"
     artifacts check dxmt-source
     inputs=$(artifacts begin dxmt-pe-arm64ec)
     fetch_file "$WINE_ARM64EC_URL" "$WINE_ARM64EC_SHA256" "$cache/wine-11.2-arm64ec.tar.gz"
@@ -272,6 +302,9 @@ step_pe_arm64ec() {
 }
 
 step_client_arm64() {
+    if artifacts fresh dxmt-client-arm64 "$root/wmtr/build/aarch64-linux/winemetal.so"; then
+        log "native guest winemetal.so (aarch64): up to date"; return
+    fi
     log "native guest winemetal.so (linux/arm64 container)"
     command -v docker >/dev/null || die "the client-arm64 step needs Docker (OrbStack)"
     artifacts check dxmt-source
@@ -285,6 +318,10 @@ step_client_arm64() {
 }
 
 step_payload_arm64ec() {
+    if artifacts fresh dxmt-arm64ec "$root/work/out/dxmt/aarch64-windows/d3d11.dll" \
+        "$root/work/out/dxmt/aarch64-unix/winemetal.so"; then
+        log "payload (aarch64): up to date"; return
+    fi
     artifacts check dxmt-pe-arm64ec
     artifacts check dxmt-client-arm64
     inputs=$(artifacts begin dxmt-arm64ec)
@@ -299,12 +336,8 @@ if [ "${1:-}" = clean ]; then
 fi
 steps=("$@")
 [ ${#steps[@]} -gt 0 ] || steps=(fetch llvm native host pe client payload)
-# fetch, client and payload also run on a Linux host (the guest half of a build split over two machines)
-case " ${steps[*]} " in *" llvm "*|*" native "*|*" host "*|*" pe "*|*" pe-arm64ec "*)
-    for dep in $BREW_DEPS; do
-        brew list --versions "$dep" >/dev/null 2>&1 || brew install "$dep"
-    done ;;
-esac
+# fetch, client and payload also run on a Linux host (the guest half of a build split over two machines);
+# Homebrew dependencies are installed lazily by the macOS steps after their up-to-date checks.
 for s in "${steps[@]}"; do
     case $s in
         fetch|llvm|native|host|pe|client|payload) "step_$s" ;;

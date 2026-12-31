@@ -26,6 +26,14 @@ jobs:
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            work/cache
+            work/src/dxmt
+            wmtr/build/${{ matrix.arch }}-linux
+          key: dxmt-client-${{ matrix.arch }}-${{ hashFiles('host/dxmt/pin.env', 'host/dxmt/patches/*', 'host/dxmt/build.sh', 'wmtr/**') }}
+          restore-keys: dxmt-client-${{ matrix.arch }}-
       - name: Build wmtr guest client (linux/${{ matrix.arch }})
         run: |
           sudo apt-get update -qq
@@ -41,8 +49,27 @@ jobs:
   payload:
     needs: client
     runs-on: macos-latest
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+      HOMEBREW_NO_INSTALL_CLEANUP: "1"
+      HOMEBREW_NO_ANALYTICS: "1"
+      HOMEBREW_NO_ENV_HINTS: "1"
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            work/cache
+            work/src/dxmt
+            work/build/dxmt-native
+            work/build/dxmt-arm64ec
+            work/out/host/llvm15
+            work/out/dxmt
+            work/out/dxmt-arm64ec
+            work/out/dxmt-pe
+            work/out/receipts
+          key: dxmt-macos-${{ hashFiles('host/dxmt/pin.env', 'host/dxmt/patches/*', 'host/dxmt/build.sh', 'scripts/guest-artifacts.py', 'wmtr/**') }}
+          restore-keys: dxmt-macos-
       - name: Toolchain
         run: |
           brew install meson ninja pkgconf

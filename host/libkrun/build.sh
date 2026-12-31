@@ -43,6 +43,12 @@ if [ "${1:-}" = clean ]; then
 	exit 0
 fi
 inputs=$(python3 "$root/scripts/guest-artifacts.py" begin libkrun)
+if python3 "$root/scripts/guest-artifacts.py" fresh libkrun \
+	"$out/lib/libkrun.2.dylib" "$out/include/libkrun.h" "$out/include/libkrun_steamac_gpu.h" \
+	"$out/lib/pkgconfig/libkrun.pc"; then
+	echo ">> $out/lib/libkrun.2.dylib (up to date)"
+	exit 0
+fi
 
 for dep in $BREW_DEPS; do
 	brew list --versions "$dep" > /dev/null 2>&1 || brew install "$dep"

@@ -89,6 +89,11 @@ case ${1:-} in
 	*) echo "usage: $0 [clean]" >&2; exit 64 ;;
 esac
 inputs=$(python3 "$root/scripts/guest-artifacts.py" begin virglrenderer)
+if python3 "$root/scripts/guest-artifacts.py" fresh virglrenderer \
+	"$out/lib/libvirglrenderer.1.dylib" "$out/lib/pkgconfig/virglrenderer.pc"; then
+	echo ">> $out/lib/libvirglrenderer.1.dylib (up to date)"
+	exit 0
+fi
 
 for dep in $BREW_DEPS; do
 	brew list --versions "$dep" > /dev/null 2>&1 || brew install "$dep"

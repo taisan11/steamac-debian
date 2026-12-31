@@ -26,7 +26,9 @@ jobs:
           path: |
             work/cache
             work/build
-            work/out/host/llvm15
+            work/src/dxmt
+            work/out/host
+            work/out/receipts
           key: wmtr-macos-latest-${{ hashFiles('host/dxmt/pin.env', 'host/dxmt/patches/*', 'wmtr/**') }}
           restore-keys: wmtr-macos-latest-
       - name: wmtr host executor tests

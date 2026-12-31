@@ -33,6 +33,11 @@ if [ "${1:-}" = clean ]; then
 	exit 0
 fi
 inputs=$(python3 "$root/scripts/guest-artifacts.py" begin libepoxy)
+if python3 "$root/scripts/guest-artifacts.py" fresh libepoxy \
+	"$out/lib/libepoxy.0.dylib" "$out/lib/pkgconfig/epoxy.pc"; then
+	echo ">> $out/lib/libepoxy.0.dylib (up to date)"
+	exit 0
+fi
 
 for dep in $BREW_DEPS; do
 	brew list --versions "$dep" > /dev/null 2>&1 || brew install "$dep"

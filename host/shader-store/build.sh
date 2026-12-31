@@ -29,6 +29,11 @@ if [ "${1:-}" = clean ]; then
 	exit 0
 fi
 inputs=$(python3 "$root/scripts/guest-artifacts.py" begin shader-store)
+if python3 "$root/scripts/guest-artifacts.py" fresh shader-store \
+	"$out/lib/libsteamac_shader_store.dylib" "$out/include/steamac_shader_store.h"; then
+	echo "built $out/lib/libsteamac_shader_store.dylib (up to date)"
+	exit 0
+fi
 
 rustup toolchain list | grep -q "^$RUST_TOOLCHAIN-" ||
 	rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal

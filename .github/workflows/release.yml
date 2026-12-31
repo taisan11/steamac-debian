@@ -127,6 +127,8 @@ jobs:
             work/out/host/llvm15
             work/out/dxmt
             work/out/dxmt-arm64ec
+            work/out/dxmt-pe
+            work/out/receipts
           key: dxmt-macos-${{ hashFiles('host/dxmt/pin.env', 'host/dxmt/patches/*', 'host/dxmt/build.sh', 'wmtr/src/*') }}
       - run: |
           brew install meson ninja pkgconf

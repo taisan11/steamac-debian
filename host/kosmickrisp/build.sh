@@ -48,6 +48,11 @@ if [ "${1:-}" = clean ]; then
 fi
 
 inputs=$(python3 "$root/scripts/guest-artifacts.py" begin kosmickrisp)
+if python3 "$root/scripts/guest-artifacts.py" fresh kosmickrisp \
+    "$out/lib/libvulkan_kosmickrisp.dylib" "$out/KOSMICKRISP.txt"; then
+	echo ">> $out/lib/libvulkan_kosmickrisp.dylib (up to date)"
+	exit 0
+fi
 [ "$(uname -m)" = arm64 ] || { echo "KosmicKrisp needs Apple silicon" >&2; exit 1; }
 macos=$(sw_vers -productVersion | cut -d. -f1)
 [ "$macos" -ge 26 ] || { echo "KosmicKrisp needs macOS 26 or newer (Metal 4); this is macOS $macos" >&2; exit 1; }
