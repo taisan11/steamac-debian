@@ -1,0 +1,134 @@
+From: steamac <steamac@local>
+Subject: [PATCH] kosmickrisp: make encoder and counter diagnostics opt-in
+
+The per-boot encoder shape and counter-resolve traces were always active on
+Apple9+ (0078/0082) or logged the first 64 calls per thread (0083). Steam's
+startup alone produced ~2800 diagnostic stderr lines per boot, most of the
+VM's serial console log and its VM-exit traffic. Keep the diagnostics behind
+MESA_KK_DEBUG=shapes (new shapes once per thread, any GPU) and
+MESA_KK_DEBUG=cbs (every copy/render/resolve call). Invalid counter operands
+are still always reported. No rendering behavior changes.
+---
+diff --git a/src/kosmickrisp/bridge/mtl_command_buffer.m b/src/kosmickrisp/bridge/mtl_command_buffer.m
+index e89509c..c59705c 100644
+--- a/src/kosmickrisp/bridge/mtl_command_buffer.m
++++ b/src/kosmickrisp/bridge/mtl_command_buffer.m
+@@ -75,13 +75,12 @@
+       };
+       /* STEAMAC-7R: AGX dereferences NULL while resolving on macOS 26.0 beta.
+        * Neither the heap/range nor the destination reached that crash report.
+-       * Keep a bounded sample in release builds, full call/return pairs with
+-       * cbs, and always report invalid operands without hiding the error. */
+-      static _Thread_local unsigned logged;
++       * cbs logs full call/return pairs; invalid operands are always reported,
++       * and valid calls are silent by default. */
+       const uint64_t capacity = h.count;
+       const bool invalid = !cmd_buf || !h || !dst_addr || !count ||
+          first_index > capacity || count > capacity - first_index;
+-      const bool log = log_every_resolve || invalid || logged < 64;
++      const bool log = log_every_resolve || invalid;
+       uint64_t thread = 0;
+       if (log) {
+          pthread_threadid_np(NULL, &thread);
+@@ -100,9 +99,6 @@
+       if (log) {
+          fprintf(stderr, "kk: counter resolve ready thread=%" PRIu64 "\n",
+                  thread);
+-         if (!log_every_resolve && !invalid && ++logged == 64)
+-            fprintf(stderr, "kk: counter resolve: 64 logged on thread %"
+-                    PRIu64 ", use MESA_KK_DEBUG=cbs for every call\n", thread);
+       }
+    }
+ }
+diff --git a/src/kosmickrisp/bridge/mtl_encoder.h b/src/kosmickrisp/bridge/mtl_encoder.h
+index e8bd97f..6fc60d6 100644
+--- a/src/kosmickrisp/bridge/mtl_encoder.h
++++ b/src/kosmickrisp/bridge/mtl_encoder.h
+@@ -12,9 +12,9 @@
+ #include <stdint.h>
+ 
+ /* Common encoder utils */
+-/* MESA_KK_DEBUG=cbs logs every copy/render descriptor; otherwise each new
+- * shape is logged once per thread (at most 256): rendering on every GPU,
+- * copies on Apple9+ or with MESA_KK_DEBUG=shapes (STEAMAC-7Q/5E/5F/5H). */
++/* MESA_KK_DEBUG=cbs logs every copy/render descriptor; MESA_KK_DEBUG=shapes
++ * logs each new shape once per thread (at most 256). Both are opt-in; without
++ * them the encoder diagnostics are silent (STEAMAC-7Q/5E/5F/5H). */
+ void mtl_encoder_set_log(bool every_call, bool new_shapes_any_gpu);
+ 
+ void mtl_end_encoding(void *encoder);
+diff --git a/src/kosmickrisp/bridge/mtl_encoder.m b/src/kosmickrisp/bridge/mtl_encoder.m
+index ee5c9c7..c679c2c 100644
+--- a/src/kosmickrisp/bridge/mtl_encoder.m
++++ b/src/kosmickrisp/bridge/mtl_encoder.m
+@@ -20,12 +20,11 @@
+ #include <Metal/MTLRenderPass.h>
+ 
+ /* The M4 reports abort in Apple's background/load program compiler without
+- * its reason reaching stderr. Keep the inputs before entering AGX, not only
+- * after it returns. Each thread logs a shape once (a set, not a direct-mapped
+- * cache: Steam's eleven alternating framebuffers collided in 64 slots and
+- * logged every frame, ~1800 lines/s on M3/M5) and at most
+- * ENCODER_SHAPES_LOGGED shapes. cbs bypasses the set for an exact call/return
+- * trace on any GPU; shapes logs new shapes on any GPU, not only Apple9+.
++ * its reason reaching stderr. The diagnostics are opt-in: MESA_KK_DEBUG=shapes
++ * logs each new shape once per thread (at most ENCODER_SHAPES_LOGGED shapes);
++ * MESA_KK_DEBUG=cbs bypasses the set for an exact call/return trace. Without
++ * either flag, nothing is logged: the per-boot shape trace dominated the
++ * console log and serial I/O on every Apple9+ machine.
+  */
+ #define ENCODER_SHAPES_LOGGED 256u
+ #define ENCODER_SHAPE_SLOTS   (2u * ENCODER_SHAPES_LOGGED)
+@@ -41,17 +40,9 @@
+ }
+ 
+ static bool
+-encoder_diagnostics_enabled(id<MTLDevice> device)
++encoder_diagnostics_enabled(void)
+ {
+-   static _Thread_local id<MTLDevice> last_device;
+-   static _Thread_local bool enabled;
+-   if (encoder_log_all || encoder_log_shapes_any_gpu)
+-      return true;
+-   if (device != last_device) {
+-      last_device = device;
+-      enabled = [device supportsFamily:MTLGPUFamilyApple9];
+-   }
+-   return enabled;
++   return encoder_log_all || encoder_log_shapes_any_gpu;
+ }
+ 
+ static uint64_t encoder_thread_id(void);
+@@ -126,7 +117,7 @@
+ {
+    id<MTLBuffer> buffer = (id<MTLBuffer>)data->buffer;
+    id<MTLTexture> texture = (id<MTLTexture>)data->image;
+-   if (!encoder_diagnostics_enabled(texture.device ?: buffer.device) && buffer && texture)
++   if (!encoder_diagnostics_enabled())
+       return false;
+ 
+    /* Never hash pointers: new resources with the same layout are one shape. */
+@@ -165,8 +156,8 @@
+ encoder_log_render(id<MTL4CommandBuffer> command, MTL4RenderPassDescriptor *desc,
+                    uint32_t *hash)
+ {
+-   /* STEAMAC-7Q aborts inside AGX render encoder creation on Apple7 too.
+-    * Retain the bounded descriptor diagnostics on every supported GPU. */
++   if (!encoder_diagnostics_enabled())
++      return false;
+    MTLRenderPassAttachmentDescriptor *attachments[10];
+    struct attachment_shape {
+       struct encoder_texture_shape texture, resolve;
+diff --git a/src/kosmickrisp/vulkan/kk_debug.h b/src/kosmickrisp/vulkan/kk_debug.h
+index 7dc6857..5840394 100644
+--- a/src/kosmickrisp/vulkan/kk_debug.h
++++ b/src/kosmickrisp/vulkan/kk_debug.h
+@@ -37,7 +37,7 @@ enum kk_debug {
+     * over the lowering's racy fetch result */
+    KK_DEBUG_NO_IMAGE_INT64_ATOMICS = 1ull << 9,
+    /* Log each new copy/render encoder descriptor shape once per thread on any
+-    * GPU (by default only Apple9+ logs them) */
++    * GPU (opt-in; without it the encoder diagnostics are silent) */
+    KK_DEBUG_SHAPES = 1ull << 10,
+    /* Trace queue waits/signals/commits and CPU waits exceeding one second */
+    KK_DEBUG_SYNCS = 1ull << 11,

@@ -639,3 +639,6 @@ Patch notes in application order (upstream MRs as of 2026-10-06):
              float constant; MSL's NAN literal lost its payload and broke Division 2's
              terrain vertex virtual-texture lookup (vertical curtain walls).
              REPRO_CASE=nan-const (f32 payloads/sNaN/-0/bitmask, f16).
+  0156       steamac: encoder/counter diagnostics from 0078/0082/0083 are opt-in: silent unless
+             MESA_KK_DEBUG=shapes (new shapes once per thread) or =cbs (every call). Removes
+             ~2800 stderr lines per boot from the console log; invalid counter operands still log.

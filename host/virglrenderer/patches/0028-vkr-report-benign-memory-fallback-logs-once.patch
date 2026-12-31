@@ -1,0 +1,96 @@
+From: steamac <steamac@local>
+Subject: [PATCH] vkr: report benign memory-fallback logs once
+
+Rutabaga routes virglrenderer INFO to WARN so fatal Venus context messages stay
+visible. Three normal, repetitive records therefore filled the boot log:
+host-memory allocation fallback (499 lines/boot), shm import memory-type
+substitution (411 lines/boot) and the per-instance shader-model capability
+record (50 lines/boot). Keep each diagnostic but log it once per memory-type
+pair / per process. Allocation failures, invalid operands and all other
+warnings are unchanged.
+---
+diff --git a/src/venus/vkr_device_memory.c b/src/venus/vkr_device_memory.c
+index d2ad4f60..742b7055 100644
+--- a/src/venus/vkr_device_memory.c
++++ b/src/venus/vkr_device_memory.c
+@@ -520,11 +520,18 @@ vkr_device_memory_allocate(struct vn_dispatch_context *dispatch,
+          }
+          if (!(type_bits & (1u << mem_type_index))) {
+             /* Only the driver memory type changes; the guest keeps seeing the
+-             * memory type it asked for.
+-             */
+-            alloc_info->memoryTypeIndex = ffs(type_bits) - 1;
+-            vkr_log("shm resource %u imported with memory type %u instead of %u",
+-                    res_info->resourceId, alloc_info->memoryTypeIndex, mem_type_index);
++             * memory type it asked for. This normal fallback is reported once
++             * per (requested, used) pair instead of on every allocation. */
++            static uint32_t logged_imports[VK_MAX_MEMORY_TYPES];
++            const uint32_t substitute = ffs(type_bits) - 1;
++            alloc_info->memoryTypeIndex = substitute;
++            if (substitute < VK_MAX_MEMORY_TYPES &&
++                mem_type_index < VK_MAX_MEMORY_TYPES &&
++                !(logged_imports[mem_type_index] & (1u << substitute))) {
++               logged_imports[mem_type_index] |= 1u << substitute;
++               vkr_log("shm resource %u imported with memory type %u instead of %u (reported once)",
++                       res_info->resourceId, substitute, mem_type_index);
++            }
+          }
+ 
+          local_host_import = (VkImportMemoryHostPointerInfoEXT){
+@@ -625,10 +632,16 @@ vkr_device_memory_allocate(struct vn_dispatch_context *dispatch,
+             }
+          }
+          if (substitute != UINT32_MAX) {
++            static uint32_t logged_host_imports[VK_MAX_MEMORY_TYPES];
+             alloc_info->memoryTypeIndex = substitute;
+-            vkr_log("host memory import is unsupported for memory type %u; allocated "
+-                    "with memory type %u",
+-                    mem_type_index, substitute);
++            if (substitute < VK_MAX_MEMORY_TYPES &&
++                mem_type_index < VK_MAX_MEMORY_TYPES &&
++                !(logged_host_imports[mem_type_index] & (1u << substitute))) {
++               logged_host_imports[mem_type_index] |= 1u << substitute;
++               vkr_log("host memory import is unsupported for memory type %u; allocated "
++                       "with memory type %u (reported once)",
++                       mem_type_index, substitute);
++            }
+          } else {
+             vkr_log("host memory import is unsupported for memory type %u",
+                     mem_type_index);
+diff --git a/src/venus/vkr_physical_device.c b/src/venus/vkr_physical_device.c
+index aa7b9219..bc26d15b 100644
+--- a/src/venus/vkr_physical_device.c
++++ b/src/venus/vkr_physical_device.c
+@@ -211,16 +211,22 @@ vkr_physical_device_init_id_properties(struct vkr_physical_device *physical_dev)
+          (props11.subgroupSupportedStages & stages) == stages &&
+          (feats12.scalarBlockLayout || feats12.uniformBufferStandardLayout) &&
+          feats2.features.shaderInt16;
+-      vkr_log("shader-model caps: device=\"%s\" SM60=%u subgroupSize=%u "
+-              "ops=0x%x missingOps=0x%x stages=0x%x missingStages=0x%x "
+-              "scalarBlockLayout=%u uniformBufferStandardLayout=%u shaderInt16=%u "
+-              "denormIndependence=%u denormFTZ32=%u denormPreserve32=%u",
+-              props2.properties.deviceName, sm60, props11.subgroupSize,
+-              props11.subgroupSupportedOperations, ops & ~props11.subgroupSupportedOperations,
+-              props11.subgroupSupportedStages, stages & ~props11.subgroupSupportedStages,
+-              feats12.scalarBlockLayout, feats12.uniformBufferStandardLayout,
+-              feats2.features.shaderInt16, props12.denormBehaviorIndependence,
+-              props12.shaderDenormFlushToZeroFloat32, props12.shaderDenormPreserveFloat32);
++      /* One record per process is enough; every instance reports the same
++       * host device capabilities and repeating it filled the boot log. */
++      static bool logged_shader_model_caps;
++      if (!logged_shader_model_caps) {
++         logged_shader_model_caps = true;
++         vkr_log("shader-model caps: device=\"%s\" SM60=%u subgroupSize=%u "
++                 "ops=0x%x missingOps=0x%x stages=0x%x missingStages=0x%x "
++                 "scalarBlockLayout=%u uniformBufferStandardLayout=%u shaderInt16=%u "
++                 "denormIndependence=%u denormFTZ32=%u denormPreserve32=%u",
++                 props2.properties.deviceName, sm60, props11.subgroupSize,
++                 props11.subgroupSupportedOperations, ops & ~props11.subgroupSupportedOperations,
++                 props11.subgroupSupportedStages, stages & ~props11.subgroupSupportedStages,
++                 feats12.scalarBlockLayout, feats12.uniformBufferStandardLayout,
++                 feats2.features.shaderInt16, props12.denormBehaviorIndependence,
++                 props12.shaderDenormFlushToZeroFloat32, props12.shaderDenormPreserveFloat32);
++      }
+    }
+ }
+ /* Apple unified RAM also backs guest RAM. Report the launcher's GPU working-set
