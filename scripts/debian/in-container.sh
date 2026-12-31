@@ -38,7 +38,10 @@ rm -f /usr/sbin/policy-rc.d
 for unit in apt-daily.timer apt-daily-upgrade.timer apt-daily.service apt-daily-upgrade.service \
             dpkg-db-backup.timer dpkg-db-backup.service e2scrub_all.timer e2scrub_all.service \
             e2scrub_reap.service console-getty.service systemd-resolved.service \
-            systemd-resolved-monitor.socket systemd-oomd.service systemd-oomd.socket; do
+            systemd-resolved-monitor.socket systemd-oomd.service systemd-oomd.socket \
+            modprobe@.service systemd-modules-load.service \
+            systemd-hostnamed.service systemd-hostnamed.socket systemd-sysext.socket \
+            systemd-tmpfiles-clean.timer serial-getty@hvc0.service; do
     find /etc/systemd/system -type l -name "$unit" -delete 2>/dev/null || true
     ln -sf /dev/null "/etc/systemd/system/$unit"
 done
@@ -78,7 +81,8 @@ mkdir -p "$WANTS" /etc/systemd/system/getty.target.wants \
          /etc/systemd/system/sockets.target.wants
 ln -sf /usr/lib/systemd/system/ssh.service "$WANTS/ssh.service" 2>/dev/null || \
     ln -sf /lib/systemd/system/ssh.service "$WANTS/ssh.service"
-ln -sf /lib/systemd/system/serial-getty@.service /etc/systemd/system/getty.target.wants/serial-getty@hvc0.service
+# No serial login prompt: console=hvc0 stays for the launcher's boot log, but an extra
+# getty session is not needed on the VM console (SSH is the opt-in debug login).
 ln -sf /lib/systemd/system/systemd-networkd.service /etc/systemd/system/sockets.target.wants/systemd-networkd.socket 2>/dev/null || true
 mkdir -p /etc/systemd/system/sysinit.target.wants
 ln -sf /lib/systemd/system/systemd-networkd.service /etc/systemd/system/sysinit.target.wants/systemd-networkd.service
@@ -173,6 +177,9 @@ ln -sf ../steamac-share.service /etc/systemd/system/multi-user.target.wants/stea
 
 # --- clean up
 rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/*.deb
+# OCI/Docker leaves these markers in the builder rootfs; without removing them systemd
+# inside the VM detects "docker" and applies container semantics to a real guest.
+rm -f /.dockerenv /run/.containerenv
 : > /etc/machine-id
 # Static resolver: systemd-resolved is not installed. (/etc/resolv.conf may be a bind
 # mount in the builder container, so overwrite it rather than unlinking it.)
