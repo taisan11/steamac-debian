@@ -44,10 +44,6 @@
     <key>NSMicrophoneUsageDescription</key>
     <string>The SteamOS virtual machine records from the microphone while a game or Steam voice chat in it uses one.</string>
     <key>NSLocalNetworkUsageDescription</key>
-    <string>Connect Moonlight devices to this Mac when Streaming is enabled, and discover and connect Steam Link and Remote Play devices to SteamOS when LAN Remote Play is enabled.</string>
-    <key>NSBonjourServices</key>
-    <array>
-        <string>_nvstream._tcp</string>
-    </array>
+    <string>Discover and connect Steam Link and Remote Play devices to SteamOS when LAN Remote Play is enabled.</string>
 </dict>
 </plist>

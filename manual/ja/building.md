@@ -16,8 +16,6 @@
   スパースディスクイメージおよびカーネル/rootfs のビルドボリューム用に約 60 GiB 以上の空き容量。
 - DXMT の x86-64 PE ビルド用: Rosetta (`softwareupdate --install-rosetta`) と `linux/amd64` の
   Docker コンテナー。
-- 任意の GPTK/Neptune: Apple の `D3DMetal.framework` と `DXIL` DLL は任意の GPTK 経路でのみ必要で、
-  既定のビルドには不要です。
 
 すべて `work/` の下に出力されます (git の管理外)。
 
@@ -29,7 +27,6 @@
 ./build.sh guest      # guest side only (kernel + Debian rootfs/disk)
 ./build.sh guest-artifacts  # guest artifacts for packaging
 ./build.sh dxmt       # DXMT/wmtr host executor + guest payloads
-./build.sh d3dmetal   # Neptune/D3DMetal adapter + payload
 ```
 
 `build.sh` がエントリーポイントで、以下の個別スクリプトは独立して再実行できます。
@@ -39,8 +36,7 @@
 ```sh
 host/kosmickrisp/build.sh        # KosmicKrisp (the only host Vulkan driver)
 host/libepoxy/build.sh           # libepoxy 1.5.10
-host/virglrenderer/build.sh --neptune
-host/virglrenderer/build-neptune-d3dmetal.sh
+host/virglrenderer/build.sh
 host/libkrun/build.sh
 host/shader-store/build.sh
 host/dxmt/build.sh               # DXMT host executor + PE/unix payloads
@@ -116,7 +112,7 @@ work/out/steamac-vm --help
 ディスクごとのパスワードを生成して Keychain に保存します)。
 
 便利なデバッグフラグ: `--perf-stats`、`--log FILE`、`--frame-dump PNG`、`--no-net`、`--no-sound`、
-`--headless`、`--control-fifo PATH`、`--selftest-*`、`--gptk PATH`。
+`--headless`、`--control-fifo PATH`、`--selftest-*`。
 
 ## テストとチェック
 
@@ -142,7 +138,6 @@ work/out/steamac-vm --selftest-settings --selftest-out DIR
 work/out/steamac-vm --selftest-overlay --selftest-out DIR
 work/out/steamac-vm --selftest-pill --selftest-out DIR
 work/out/steamac-vm --selftest-remote-play
-work/out/steamac-vm --selftest-stream
 ```
 
 起動済みの VM がある場合、`--input-selftest`、`--resize-selftest`、`--frame-dump`、`--control-fifo` で

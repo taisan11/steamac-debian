@@ -62,7 +62,7 @@ echo 'steam:steam' | chpasswd
 
 # --- overlay (autologin, gamescope session, fallback sway session, Steam bootstrap, networkd, mesa env)
 cp -a "$REPO/guest/debian/overlay/." /
-chmod 0755 /usr/local/bin/steamac-* /usr/lib/steamos/gamescope-* 2>/dev/null || true
+chmod 0755 /usr/local/bin/steamac-* /usr/local/bin/xdg-open /usr/lib/steamos/gamescope-* 2>/dev/null || true
 chmod 0644 /etc/sway/config /etc/systemd/network/20-wired.network
 chown -R 1000:1000 /home/steam
 mkdir -p /usr/share/steamac/home-skel/steam
@@ -88,7 +88,7 @@ mkdir -p /etc/systemd/system/sysinit.target.wants
 ln -sf ../steamac-swap.service /etc/systemd/system/sysinit.target.wants/steamac-swap.service
 
 # --- Venus Mesa (built from source by scripts/debian/build-mesa.sh when present; else the
-#     upstream release layer's tree) + DXMT/Neptune/Fossilize payloads (upstream layer).
+#     upstream release layer's tree) + DXMT/Fossilize payloads (upstream layer).
 SRC_LAYER=/work/out/upstream-layer
 SRC_MESA=/work/out/mesa-debian/usr
 MESA_SRC=$SRC_MESA
@@ -109,7 +109,6 @@ if [ -d "$MESA_SRC/lib" ]; then
     fi
     if [ -d "$SRC_LAYER/usr" ]; then
         cp -a "$SRC_LAYER/usr/lib/steamac/x86_64/fault-report.so" /usr/lib/steamac/x86_64/ 2>/dev/null || true
-        cp -a "$SRC_LAYER/usr/lib/steamac/neptune-payload" /usr/lib/steamac/ 2>/dev/null || true
         cp -a "$SRC_LAYER/usr/lib/steamac/fossilize-replay" /usr/lib/steamac/ 2>/dev/null || true
     fi
     DXMT_SRC=/work/out/dxmt
@@ -136,7 +135,7 @@ fi
 LAYER="$REPO/guest/layer/usr"
 mkdir -p /usr/lib/steamac /usr/lib/udev/rules.d
 for f in audio-layout compact-disk coredump-report doom-eternal eac-launch mac-clock-format reclaim-memory \
-         stage-d3dmetal-tool.py steam_vdf.py steam-compat-default steam-dxmt-tool steam-fex-eac \
+         steam_vdf.py steam-compat-default steam-dxmt-tool steam-fex-eac \
          steam-gfx-path steam-idle-screensaver steam-profiles-wait steam-shader-defaults \
          steam-share-library steam-title-defaults; do
     install -m 0755 "$LAYER/lib/steamac/$f" /usr/lib/steamac/$f

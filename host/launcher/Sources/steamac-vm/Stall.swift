@@ -205,7 +205,6 @@ final class StallMonitor {
         let starting = shownSince == nil
         if starting { shownSince = (lastActivity, cpuAtActivity) }
         let (title, detail) = text(now: now, idle: now - lastActivity)
-        view.showsReportLink = dead
         view.update(title: title, detail: detail)
         if starting {
             view.show()
@@ -394,15 +393,14 @@ final class StallMonitor {
 
 /// The indicator: a translucent card with a spinner and two lines of text over the last guest
 /// frame (FX overlay colors), in the lower third (GPU idle) or the upper left corner (shader
-/// compiles, ShaderCompileMonitor). Never takes mouse events, except on its "Report…" link while
-/// it says SteamOS is not responding; when hidden it is `isHidden` with every animation removed.
+/// compiles, ShaderCompileMonitor). Never takes mouse events; when hidden it is `isHidden` with
+/// every animation removed.
 final class StallIndicatorView: OverlayCardView {
     enum Placement { case lowerThird, topLeft }
     let placement: Placement
     private let spinner = OverlaySpinner()
     private let titleLayer = CATextLayer()
     private let detailLayer = CATextLayer()
-    private let linkLayer = CATextLayer()
     private let barTrack = CALayer()
     private let barFill = CALayer()
     private var title = ""
@@ -411,23 +409,6 @@ final class StallIndicatorView: OverlayCardView {
     var currentDetail: String { detail }
     /// The spinner in view coordinates (self-test pixel checks).
     var spinnerFrame: CGRect { spinner.frame.offsetBy(dx: card.frame.minX, dy: card.frame.minY) }
-    /// "Report…" on the card (Report a Problem), in view coordinates; empty when not shown.
-    override var linkFrame: CGRect {
-        showsReportLink && onReport != nil ? linkLayer.frame.offsetBy(dx: card.frame.minX, dy: card.frame.minY) : .zero
-    }
-    /// Opens Report a Problem (the link is shown only when this is set).
-    var onReport: (() -> Void)?
-    /// The "not responding" wording: show the link.
-    var showsReportLink = false {
-        didSet {
-            guard showsReportLink != oldValue else { return }
-            reportLinkChanged = true
-            needsLayout = true
-            window?.invalidateCursorRects(for: self)
-        }
-    }
-    /// layout() places the link, then onVisibilityChange re-decides the cursor over it.
-    private var reportLinkChanged = false
     /// A progress bar under the text (0...1), nil for none (the GPU-idle card).
     var progress: Double? {
         didSet {
@@ -439,7 +420,7 @@ final class StallIndicatorView: OverlayCardView {
     init(frame: NSRect, placement: Placement = .lowerThird) {
         self.placement = placement
         super.init(frame: frame, fillAlpha: 0.86)
-        addTextLayers([titleLayer, detailLayer, linkLayer])
+        addTextLayers([titleLayer, detailLayer])
         barTrack.backgroundColor = OverlayView.color(0xffffff, 0.1)
         barFill.backgroundColor = OverlayView.color(0x66c0f4)
         barTrack.isHidden = true
@@ -450,12 +431,6 @@ final class StallIndicatorView: OverlayCardView {
     }
 
     required init?(coder: NSCoder) { fatalError() }
-
-    override func mouseDown(with event: NSEvent) {
-        guard linkFrame.contains(convert(event.locationInWindow, from: nil)) else { return }
-        log("stall: Report… clicked")
-        onReport?()
-    }
 
     func show() { showCard { spinner.start() } }
 
@@ -480,10 +455,6 @@ final class StallIndicatorView: OverlayCardView {
         styledText(detail, size: 12, weight: .regular, color: 0x8f98a0, digits: true)
     }
 
-    private var linkString: NSAttributedString {
-        linkText(String(localized: "Report…", comment: "Link to report an unresponsive VM to the developer"))
-    }
-
     private func applyText() {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
@@ -498,19 +469,16 @@ final class StallIndicatorView: OverlayCardView {
         let k = scaleFactor
         let scale = window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 2
         let t = titleString, d = detailString
-        let link = showsReportLink && onReport != nil ? linkString : nil
         let pad = 18 * k, spin = 26 * k, gap = 14 * k
         let textWidth = ceil(max(t.size().width, d.size().width)) + 2
-        let linkWidth = link.map { ceil($0.size().width) + 2 } ?? 0
-        let linkSpace = link == nil ? 0 : gap + linkWidth
-        let width = min(b.width - 32, pad + spin + gap + textWidth + linkSpace + pad + 4 * k)
+        let width = min(b.width - 32, pad + spin + gap + textWidth + pad + 4 * k)
         // A progress bar adds a row under the text.
         let bar = progress != nil
         let height = (bar ? 72 : 62) * k
         let lift = bar ? 5 * k : 0
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        for l in [layer!, card, titleLayer, detailLayer, linkLayer] { l.contentsScale = scale }
+        for l in [layer!, card, titleLayer, detailLayer] { l.contentsScale = scale }
         let x = placement == .topLeft ? 16 * k : (b.width - width) / 2
         let y = placement == .topLeft
             ? b.height - ((window as? VMWindow)?.notchInset ?? 0) - height - 16 * k
@@ -519,7 +487,7 @@ final class StallIndicatorView: OverlayCardView {
         let spinFrame = CGRect(x: pad, y: (height - spin) / 2, width: spin, height: spin)
         spinner.layout(in: spinFrame, lineWidth: max(2, 2.6 * k), scale: scale)
         let textX = pad + spin + gap
-        let textW = max(0, width - textX - pad - linkSpace)
+        let textW = max(0, width - textX - pad)
         titleLayer.frame = CGRect(x: textX, y: height / 2 + 1 * k + lift, width: textW, height: 20 * k)
         detailLayer.frame = CGRect(x: textX, y: height / 2 - 18 * k + lift, width: textW, height: 16 * k)
         barTrack.frame = CGRect(x: textX, y: 11 * k, width: textW, height: 4 * k)
@@ -528,17 +496,9 @@ final class StallIndicatorView: OverlayCardView {
         barTrack.isHidden = !bar
         barFill.isHidden = !bar
         placeBarFill()
-        linkLayer.frame = link == nil ? .zero : CGRect(x: width - pad - linkWidth, y: (height - 18 * k) / 2, width: linkWidth, height: 18 * k)
         titleLayer.string = t
         detailLayer.string = d
-        linkLayer.string = link
-        linkLayer.isHidden = link == nil
         CATransaction.commit()
-        window?.invalidateCursorRects(for: self)
-        if reportLinkChanged {
-            reportLinkChanged = false
-            onVisibilityChange?()
-        }
     }
 
     private func placeBarFill() {

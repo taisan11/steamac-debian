@@ -21,21 +21,19 @@ final class LauncherSettings: ObservableObject {
     enum Key: String, CaseIterable {
         // General
         case showOverlay, showStallIndicator, showShaderCompiles, openFullscreen, perfStats, muteInBackground, pauseInBackground,
-             backgroundFrameLimit, closeAction, followMacTime, shareClipboard, shareConcealedClipboard
+             backgroundFrameLimit, closeAction, shareClipboard, shareConcealedClipboard
         // Display
         case dpiSource, fixedDPI, fixedWidthMM, fixedHeightMM, refreshRate, followWindowSize, windowWidth, windowHeight,
              windowSizePreset, retinaResolution, renderScale, gameFrameLimit, metalHUD, superResolution, frameGeneration, fullscreenBehindNotch
-        // Mouse
-        case autoCaptureGames, cursorSize, gameNames
+        // Controls
+        case cursorSize, gameNames
         // Controller
         case virtualPad, padType, dualSensePassthrough, controllerID, additionalPads, swapABXY, stickDeadzone
         // Sound
         case soundEnabled, soundOutputUID, soundVolume, soundMute, soundLatency
-        // Streaming
-        case streamingHost
         // Advanced
         case cpus, memMiB, swapMiB, sshEnabled, sshPort, network, lanRemotePlay, diskImage, sharedFolder, sharedMount, sharedLibrary,
-             steamClient, vulkanDriver, wmtr, wmtrLibrary, gptk, gptkFramework, experimentalGameSupport
+             steamClient, vulkanDriver, wmtr, wmtrLibrary, experimentalGameSupport
         // Shaders
         case shaderCacheGiB, asyncShaderCompile, shaderCompilesBackground
 
@@ -44,8 +42,8 @@ final class LauncherSettings: ObservableObject {
             case .openFullscreen, .dpiSource, .fixedDPI, .fixedWidthMM, .fixedHeightMM, .refreshRate,
                  .windowWidth, .windowHeight, .windowSizePreset, .retinaResolution, .metalHUD, .soundEnabled, .cpus, .memMiB, .swapMiB, .sshEnabled,
                  .sshPort, .network, .lanRemotePlay,
-                 .diskImage, .sharedFolder, .sharedMount, .sharedLibrary, .steamClient, .followMacTime, .vulkanDriver, .wmtr, .wmtrLibrary,
-                 .gptk, .gptkFramework, .renderScale, .experimentalGameSupport, .asyncShaderCompile, .cursorSize:
+                 .diskImage, .sharedFolder, .sharedMount, .sharedLibrary, .steamClient, .vulkanDriver, .wmtr, .wmtrLibrary,
+                 .renderScale, .experimentalGameSupport, .asyncShaderCompile, .cursorSize:
                 return true
             default:
                 return false
@@ -289,16 +287,12 @@ final class LauncherSettings: ObservableObject {
     struct Game: Identifiable, Equatable {
         let appid: Int
         var name: String?
-        /// nil = follows the global auto-capture setting.
-        var autoCapture: Bool?
         var id: Int { appid }
     }
 
     let defaults: UserDefaults
     /// Command-line flags that override a key for this run: key -> flag as typed.
     private(set) var overrides: [Key: String] = [:]
-    /// `--auto-capture on|off` for this run (overrides `autoCaptureGames`, not persisted).
-    private(set) var autoCaptureOverride: Bool?
     /// Next-start values this VM booted with (Restart VM to apply when they differ).
     private var bootSnapshot: [Key: String] = [:]
     private var loading = false
@@ -323,9 +317,6 @@ final class LauncherSettings: ObservableObject {
     @Published var shareClipboard = true { didSet { save(.shareClipboard, shareClipboard) } }
     @Published var shareConcealedClipboard = false { didSet { save(.shareConcealedClipboard, shareConcealedClipboard) } }
     @Published var closeAction = CloseAction.shutDown { didSet { save(.closeAction, closeAction.rawValue) } }
-    /// The guest's time zone and 12/24-hour format follow the Mac (MacTime kernel parameters)
-    /// until each is changed inside SteamOS; next start.
-    @Published var followMacTime = true { didSet { save(.followMacTime, followMacTime) } }
     // Display
     @Published var dpiSource = DPISource.auto { didSet { save(.dpiSource, dpiSource.rawValue) } }
     @Published var fixedDPI = 110 { didSet { save(.fixedDPI, fixedDPI) } }
@@ -354,12 +345,10 @@ final class LauncherSettings: ObservableObject {
     /// Full screen covers the strip beside and behind the camera housing (VMWindow); read each
     /// time the window enters full screen.
     @Published var fullscreenBehindNotch = false { didSet { save(.fullscreenBehindNotch, fullscreenBehindNotch) } }
-    // Mouse
+    // Controls
     /// SteamOS cursor preset; Small by default.
     @Published var cursorSize = CursorSize.small { didSet { save(.cursorSize, cursorSize.rawValue) } }
-    @Published var autoCaptureGames = true { didSet { save(.autoCaptureGames, autoCaptureGames) } }
     @Published private(set) var games: [Game] = []
-    // Controller
     /// SteamOS gets a gamepad while a controller is connected.
     @Published var virtualPad = true { didSet { save(.virtualPad, virtualPad) } }
     @Published var padType = PadType.auto { didSet { save(.padType, padType.rawValue) } }
@@ -393,8 +382,6 @@ final class LauncherSettings: ObservableObject {
     @Published var network = true { didSet { save(.network, network) } }
     /// Opt-in: exposes Remote Play to the local network, unlike ordinary user-mode NAT.
     @Published var lanRemotePlay = false { didSet { save(.lanRemotePlay, lanRemotePlay) } }
-    /// Opt-in Moonlight host; only the windowed VM process opens its listeners.
-    @Published var streamingHost = false { didSet { save(.streamingHost, streamingHost) } }
     /// "" = default (see AppBundle.defaultDisk()).
     @Published var diskImage = "" { didSet { save(.diskImage, diskImage) } }
     /// Mac folder exposed to the guest as the virtio-fs device "macshare" (Options.share); "" = none.
@@ -412,8 +399,6 @@ final class LauncherSettings: ObservableObject {
     /// ("" = the bundled libwmtr_host.dylib).
     @Published var wmtr = true { didSet { save(.wmtr, wmtr) } }
     @Published var wmtrLibrary = "" { didSet { save(.wmtrLibrary, wmtrLibrary) } }
-    @Published var gptk = false { didSet { save(.gptk, gptk) } }
-    @Published var gptkFramework = "" { didSet { save(.gptkFramework, gptkFramework) } }
     /// Experimental game support (EAC-capable FEX runtime prepared in the guest; steamac.fex_eac=1). Next start.
     @Published var experimentalGameSupport = false { didSet { save(.experimentalGameSupport, experimentalGameSupport) } }
     /// The shader store's budget (ShaderStore, Settings > Shaders); applies now.
@@ -462,7 +447,6 @@ final class LauncherSettings: ObservableObject {
         bool(.shareClipboard, &shareClipboard)
         bool(.shareConcealedClipboard, &shareConcealedClipboard)
         if let s = d.string(forKey: Key.closeAction.rawValue).flatMap(CloseAction.init(rawValue:)) { closeAction = s }
-        bool(.followMacTime, &followMacTime)
         if let s = d.string(forKey: Key.dpiSource.rawValue).flatMap(DPISource.init(rawValue:)) { dpiSource = s }
         int(.fixedDPI, &fixedDPI)
         int(.fixedWidthMM, &fixedWidthMM)
@@ -488,7 +472,6 @@ final class LauncherSettings: ObservableObject {
         bool(.fullscreenBehindNotch, &fullscreenBehindNotch)
         if let height = d.object(forKey: Key.cursorSize.rawValue) as? Int,
            let size = CursorSize(rawValue: height) { cursorSize = size }
-        bool(.autoCaptureGames, &autoCaptureGames)
         bool(.virtualPad, &virtualPad)
         if let s = d.string(forKey: Key.padType.rawValue).flatMap(PadType.init(rawValue:)) { padType = s }
         bool(.dualSensePassthrough, &dualSensePassthrough)
@@ -509,7 +492,6 @@ final class LauncherSettings: ObservableObject {
         int(.sshPort, &sshPort)
         bool(.network, &network)
         bool(.lanRemotePlay, &lanRemotePlay)
-        bool(.streamingHost, &streamingHost)
         string(.diskImage, &diskImage)
         string(.sharedFolder, &sharedFolder)
         string(.sharedMount, &sharedMount)
@@ -519,8 +501,6 @@ final class LauncherSettings: ObservableObject {
         if let v = d.string(forKey: Key.vulkanDriver.rawValue).flatMap(VulkanDriver.init(rawValue:)) { vulkanDriver = v }
         bool(.wmtr, &wmtr)
         string(.wmtrLibrary, &wmtrLibrary)
-        bool(.gptk, &gptk)
-        string(.gptkFramework, &gptkFramework)
         bool(.experimentalGameSupport, &experimentalGameSupport)
         reloadGames()
     }
@@ -557,7 +537,6 @@ final class LauncherSettings: ObservableObject {
         case .shareClipboard: guard let b else { return false }; shareClipboard = b
         case .shareConcealedClipboard: guard let b else { return false }; shareConcealedClipboard = b
         case .closeAction: guard let v = CloseAction(rawValue: text) else { return false }; closeAction = v
-        case .followMacTime: guard let b else { return false }; followMacTime = b
         case .dpiSource: guard let v = DPISource(rawValue: text) else { return false }; dpiSource = v
         case .fixedDPI: guard let i else { return false }; fixedDPI = i
         case .fixedWidthMM: guard let i else { return false }; fixedWidthMM = i
@@ -577,7 +556,6 @@ final class LauncherSettings: ObservableObject {
         case .superResolution: guard let b else { return false }; superResolution = b
         case .frameGeneration: guard let b else { return false }; frameGeneration = b
         case .fullscreenBehindNotch: guard let b else { return false }; fullscreenBehindNotch = b
-        case .autoCaptureGames: guard let b else { return false }; autoCaptureGames = b
         case .cursorSize:
             guard let i, let size = CursorSize(rawValue: i) else { return false }
             cursorSize = size
@@ -604,7 +582,6 @@ final class LauncherSettings: ObservableObject {
         case .sshPort: guard let i else { return false }; sshPort = i
         case .network: guard let b else { return false }; network = b
         case .lanRemotePlay: guard let b else { return false }; lanRemotePlay = b
-        case .streamingHost: guard let b else { return false }; streamingHost = b
         case .diskImage: diskImage = text == "default" ? "" : text
         case .sharedFolder: sharedFolder = text == "none" ? "" : text
         case .sharedMount: guard Options.isValidShareMount(text) else { return false }; sharedMount = text
@@ -613,8 +590,6 @@ final class LauncherSettings: ObservableObject {
         case .vulkanDriver: guard let v = VulkanDriver(rawValue: text) else { return false }; vulkanDriver = v
         case .wmtr: guard let b else { return false }; wmtr = b
         case .wmtrLibrary: wmtrLibrary = text == "default" ? "" : text
-        case .gptk: guard let b else { return false }; gptk = b
-        case .gptkFramework: gptkFramework = text
         case .experimentalGameSupport: guard let b else { return false }; experimentalGameSupport = b
         }
         return true
@@ -636,7 +611,6 @@ final class LauncherSettings: ObservableObject {
         backgroundFrameLimit = fresh.backgroundFrameLimit
         shareClipboard = fresh.shareClipboard; shareConcealedClipboard = fresh.shareConcealedClipboard
         closeAction = fresh.closeAction
-        followMacTime = fresh.followMacTime
         dpiSource = fresh.dpiSource; fixedDPI = fresh.fixedDPI; fixedWidthMM = fresh.fixedWidthMM
         fixedHeightMM = fresh.fixedHeightMM; refreshRate = fresh.refreshRate; followWindowSize = fresh.followWindowSize
         windowWidth = fresh.windowWidth; windowHeight = fresh.windowHeight; windowSizePreset = fresh.windowSizePreset
@@ -644,7 +618,6 @@ final class LauncherSettings: ObservableObject {
         gameFrameLimit = fresh.gameFrameLimit
         metalHUD = fresh.metalHUD; superResolution = fresh.superResolution; frameGeneration = fresh.frameGeneration
         fullscreenBehindNotch = fresh.fullscreenBehindNotch
-        autoCaptureGames = fresh.autoCaptureGames
         cursorSize = fresh.cursorSize
         virtualPad = fresh.virtualPad; padType = fresh.padType; dualSensePassthrough = fresh.dualSensePassthrough
         controllerID = fresh.controllerID; additionalPads = fresh.additionalPads; swapABXY = fresh.swapABXY
@@ -654,11 +627,10 @@ final class LauncherSettings: ObservableObject {
         cpus = fresh.cpus; memMiB = fresh.memMiB; swapMiB = fresh.swapMiB
         sshEnabled = fresh.sshEnabled; sshPort = fresh.sshPort; network = fresh.network
         lanRemotePlay = fresh.lanRemotePlay
-        streamingHost = fresh.streamingHost
         diskImage = fresh.diskImage; sharedFolder = fresh.sharedFolder; sharedMount = fresh.sharedMount
         sharedLibrary = fresh.sharedLibrary; steamClient = fresh.steamClient
         vulkanDriver = fresh.vulkanDriver; wmtr = fresh.wmtr; wmtrLibrary = fresh.wmtrLibrary
-        gptk = fresh.gptk; gptkFramework = fresh.gptkFramework; experimentalGameSupport = fresh.experimentalGameSupport
+        experimentalGameSupport = fresh.experimentalGameSupport
         loading = false
         reloadGames()
         log("settings: reset to defaults")
@@ -674,10 +646,8 @@ final class LauncherSettings: ObservableObject {
 
     /// Called once per process after Options were resolved: remembers which keys the command line
     /// overrides and the next-start values this boot uses.
-    func noteBoot(overrides: [Key: String], autoCapture: Bool?) {
+    func noteBoot(overrides: [Key: String]) {
         self.overrides = overrides
-        autoCaptureOverride = autoCapture
-        if autoCapture != nil { self.overrides[.autoCaptureGames] = "--auto-capture \(autoCapture! ? "on" : "off")" }
         bootSnapshot = nextStartSnapshot()
     }
 
@@ -693,9 +663,8 @@ final class LauncherSettings: ObservableObject {
             .soundEnabled: soundEnabled, .cpus: cpus, .memMiB: memMiB, .swapMiB: swapMiB, .sshEnabled: sshEnabled, .sshPort: sshPort,
             .network: network, .lanRemotePlay: lanRemotePlay,
             .diskImage: diskImage, .sharedFolder: sharedFolder, .sharedMount: sharedMount, .sharedLibrary: sharedLibrary,
-            .steamClient: steamClient.rawValue, .followMacTime: followMacTime,
+            .steamClient: steamClient.rawValue,
             .vulkanDriver: vulkanDriver.rawValue, .wmtr: wmtr, .wmtrLibrary: wmtrLibrary,
-            .gptk: gptk, .gptkFramework: gptk ? gptkFramework : "",
             .experimentalGameSupport: experimentalGameSupport,
             .asyncShaderCompile: asyncShaderCompile,
         ]
@@ -731,32 +700,6 @@ final class LauncherSettings: ObservableObject {
         reloadGames()
     }
 
-    // MARK: mouse auto-capture
-
-    /// Global auto-capture in games for this run (`--auto-capture` wins over the saved value).
-    var globalAutoCapture: Bool { autoCaptureOverride ?? autoCaptureGames }
-
-    /// Per-game override, nil = follow the global default.
-    func override(for appid: Int) -> Bool? {
-        defaults.object(forKey: "autoCapture.\(appid)") as? Bool
-    }
-
-    func autoCapture(for appid: Int) -> Bool {
-        override(for: appid) ?? globalAutoCapture
-    }
-
-    /// nil removes the per-game override (the game follows the global setting).
-    func setAutoCapture(_ on: Bool?, for appid: Int) {
-        if let on {
-            defaults.set(on, forKey: "autoCapture.\(appid)")
-            log("input: auto-capture for game \(appid) \(on ? "on" : "off") (saved)")
-        } else {
-            defaults.removeObject(forKey: "autoCapture.\(appid)")
-            log("input: auto-capture for game \(appid) follows the global setting (saved)")
-        }
-        reloadGames()
-    }
-
     /// `game <appid> <name>` from the guest agent.
     func setGameName(_ name: String, for appid: Int) {
         var names = defaults.dictionary(forKey: Key.gameNames.rawValue) as? [String: String] ?? [:]
@@ -766,9 +709,8 @@ final class LauncherSettings: ObservableObject {
         reloadGames()
     }
 
-    /// Forget a game (name and per-game setting).
+    /// Forget a game (name and per-game profile).
     func removeGame(_ appid: Int) {
-        defaults.removeObject(forKey: "autoCapture.\(appid)")
         defaults.removeObject(forKey: "profile.\(appid)")
         var names = defaults.dictionary(forKey: Key.gameNames.rawValue) as? [String: String] ?? [:]
         names.removeValue(forKey: String(appid))
@@ -790,19 +732,8 @@ final class LauncherSettings: ObservableObject {
         }
         if loadedProfiles != profiles { profiles = loadedProfiles }
         var byId: [Int: Game] = [:]
-        for (k, v) in names { if let id = Int(k) { byId[id] = Game(appid: id, name: v, autoCapture: nil) } }
-        for (k, v) in defaults.dictionaryRepresentation() where k.hasPrefix("autoCapture.") {
-            guard let id = Int(k.dropFirst("autoCapture.".count)), let b = v as? Bool else { continue }
-            byId[id, default: Game(appid: id, name: nil, autoCapture: nil)].autoCapture = b
-        }
+        for (k, v) in names { if let id = Int(k) { byId[id] = Game(appid: id, name: v) } }
         let list = byId.values.sorted { ($0.name ?? "~\($0.appid)").localizedCaseInsensitiveCompare($1.name ?? "~\($1.appid)") == .orderedAscending }
         if list != games { games = list }
-    }
-
-    var mouseSummary: String {
-        let overrides = games.compactMap { g in g.autoCapture.map { "\(g.appid)=\($0 ? "on" : "off")" } }
-        return "auto-capture in games \(globalAutoCapture ? "on" : "off")"
-            + (autoCaptureOverride != nil ? " (--auto-capture)" : "")
-            + (overrides.isEmpty ? "" : ", per game: " + overrides.joined(separator: " "))
     }
 }

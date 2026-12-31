@@ -6,7 +6,7 @@
 NS_ASSUME_NONNULL_BEGIN
 
 // The launcher owns the generator. DXMT can use it without linking a second
-// copy or loading the optional executor for Vulkan and Neptune games.
+// copy or loading the optional executor for Vulkan games.
 @protocol FXFramePresenting <NSObject>
 - (void)waitForSlot;
 // The game's next frame, in place of a drawable; nil while its frames are not taken: use the layer's.

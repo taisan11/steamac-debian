@@ -192,10 +192,10 @@ class CompatDefaultTests(unittest.TestCase):
         return {a for a, (t, os_list) in APPS.items()
                 if t in ("Game", "Demo") and "windows" in os_list and "linux" not in os_list}
 
-    def test_profile_vulkan_and_gptk_stay_on_default_tool(self):
+    def test_profile_vulkan_stays_on_default_tool(self):
         self.write(CONFIG % "")
         self.profiles.write_text(json.dumps({"v": 1, "games": {
-            "3564860": {"gfx": "vulkan"}, "270880": {"gfx": "gptk"}, "570": {"gfx": "dxmt"},
+            "3564860": {"gfx": "vulkan"}, "570": {"gfx": "dxmt"},
         }}))
         self.run_mode("dxmt")
         win = self.windows_games()

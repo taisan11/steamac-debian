@@ -17,14 +17,18 @@ Host GPU: KosmicKrisp (Metal 4) only.
 - **KosmicKrisp only**: MoltenVK is removed. Requires **macOS 27 or newer** on Apple silicon.
 - **Debian guest, Big Picture only**: Debian trixie minimal in a single rootfs + home GPT disk (ext4). No Desktop
   Mode, no Plasma, no A/B slots or initramfs. A `gamescope` DRM session (3.16.22 from trixie-backports contrib) runs
-  Steam Big Picture with `--steam` integration; the legacy `sway` session remains available with `steamac.session=sway`.
+  Steam Big Picture with `--steam` integration; SteamOS boots only after pressing **Start SteamOS** in the launcher's
+  Start window. The legacy `sway` session remains available with `steamac.session=sway`.
 - **DXMT on by default**: Windows games use DXMT (D3D11/10 straight to Metal) unless a per-game profile selects
-  Vulkan or GPTK. The host executor is `wmtr` (`libwmtr_host.dylib`); DXMT is included as guest payload.
-- **Lean host and kernel**: no crash reporting (Sentry), no game statistics, no Sparkle/auto-update. The guest
-  kernel is a minimized 7.2.9 build with `CONFIG_MODULES=n` and no Frame/SteamOS-only drivers or filesystems.
+  Vulkan. The host executor is `wmtr` (`libwmtr_host.dylib`); DXMT is included as guest payload.
+- **Lean host and kernel**: no crash reporting (Sentry), problem reports, Moonlight streaming, GPTK, game statistics
+  or Sparkle/auto-update. The guest kernel is a minimized 7.2.9 build with `CONFIG_MODULES=n` and no Frame/SteamOS-only
+  drivers or filesystems.
 - **Modern host display path**: double-buffered scanout upload off the main thread, scanout upload skipped while an
   opaque DXMT game layer covers it, MetalFX super resolution and 2× frame generation, render scale (25–100%),
   host-side DXMT frame caps (foreground/background/hidden), and higher refresh-rate/runtime settings.
+- **Guest integration**: the Mac's time zone and 12/24-hour format are always passed to the guest; http(s) links
+  opened inside SteamOS pass through to the Mac's default browser.
 - **Compatibility helpers**:
   - per-game GPU identity (`STEAMAC_GPU_VENDOR=amd|nvidia`, Mesa Venus patch) and per-game microphone disable;
   - DOOM Eternal launcher wrapper and `steam-title-defaults` hooks;

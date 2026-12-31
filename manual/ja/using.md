@@ -8,9 +8,9 @@
 
 `host/launcher/build.sh` (または `./build.sh host`) が `work/out/FX Steam Launcher.app` と
 `work/out/steamac-vm` をビルドします。アプリバンドルには `libkrun`、`libvirglrenderer`、
-`libvulkan_kosmickrisp`、`libepoxy`、`libwmtr_host` / shader store (ビルド時)、Neptune 用の Intel D3DMetal
-adapter/render server、さらに `libsteamac_voucher_guard.dylib`、ライセンス、アイコン、コンパイル済み
-ローカライズが含まれます。ゲストコンポーネント (`Image`、`debian-rootfs.img`、`gvproxy`) は**同梱されません**:
+`libvulkan_kosmickrisp`、`libepoxy`、`libwmtr_host` / shader store (ビルド時)、さらに
+`libsteamac_voucher_guard.dylib`、ライセンス、アイコン、コンパイル済みローカライズが含まれます。
+ゲストコンポーネント (`Image`、`debian-rootfs.img`、`gvproxy`) は**同梱されません**:
 アプリはフォークの GitHub Releases から SHA-256 検証付きで
 `~/Library/Application Support/es.fxgam.steamac/guest-assets` にダウンロードします (rootfs イメージは
 ディスクの作成または再イメージ時のみ取得されます)。
@@ -18,16 +18,20 @@ adapter/render server、さらに `libsteamac_voucher_guard.dylib`、ライセ�
 アプリは CI リリースでは ad-hoc 署名され (ローカルビルドでは Keychain に見つかった唯一の Developer ID
 Application 証明書で署名)、`/Applications` へ移動できます。
 
-ディスクなしで起動すると、セットアップアシスタントが **Create New Disk…** または **Use an Existing Disk**
-を提示します。ディスクは p1 `rootfs` (ext4、Debian trixie minimal) と p2 `home` (ext4、初回起動時に拡張)
-を持つスパース GPT イメージです。Settings → Advanced で現在のイメージを確認し、作成、拡張、縮小、容量
+起動すると、アプリは **Start SteamOS** を備えた小さなウィンドウを開きます。SteamOS は Start を押した後にのみ
+起動します。ウィンドウには **Settings…** と **Quit FX Steam Launcher** もあります。ディスクなしで起動すると、
+セットアップアシスタントが **Create New Disk…** または **Use an Existing Disk** を提示します。
+ディスクは p1 `rootfs` (ext4、Debian trixie minimal) と p2 `home` (ext4、初回起動時に拡張) を持つ
+スパース GPT イメージです。Settings → Advanced で現在のイメージを確認し、作成、拡張、縮小、容量
 回収を行えます。また **Update rootfs…** (最新リリースの rootfs で p1 を再イメージしつつ `/home` を保持。
 VM をシャットダウンし、イメージを更新して VM を再起動) もあります。ディスクイメージとアプリを削除すれば
 すべて削除されます。このフォークは Mac のパーティションテーブルを変更しません。
 
 診断: ゲストコンソールとランチャーログは
 `~/Library/Logs/es.fxgam.steamac/steamac-vm.log` にあります。SIGUSR1 で現在のフレームをダンプします。
-**Report a Problem…** はローカルにレポートフォルダーを保存します (自動アップロードはありません)。
+
+SteamOS 内のブラウザー要求 (`xdg-open` / `steamac-open-url` による http/https リンク) は `fx.url` 経由で
+Mac へ転送され、Mac の既定ブラウザで開きます。
 
 ## ゲスト内のヘルパーコマンド (SSH またはゲストコンソール経由)
 
@@ -58,8 +62,7 @@ Settings → Advanced → Steam client (次回起動に反映) または `--stea
 起動オーバーレイに表示)。Debian ゲストは systemd ユーザーユニット `steam.service` から Steam を起動します
 (既定では `gamescope-session.target` 内、旧 `sway` フォールバックは `steamac.session=sway`)。`steamac-steam` が
 Steam 起動前に同じ開始前フック (`steam-profiles-wait`、`steam-share-library`、`steam-fex-eac`、`steam-gfx-path`、
-`stage-d3dmetal-tool.py --boot`、`steam-shader-defaults`、`steam-idle-screensaver`、`mac-clock-format`、
-`steam-title-defaults`) を実行します。
+`steam-shader-defaults`、`steam-idle-screensaver`、`mac-clock-format`、`steam-title-defaults`) を実行します。
 
 ## サインイン
 

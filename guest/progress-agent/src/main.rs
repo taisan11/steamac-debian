@@ -29,9 +29,6 @@
 //!                                 first heartbeat and every 10 s thereafter: MiB from
 //!                                 /proc/meminfo; stall = percent of the last 10 s Steam and
 //!                                 gamescope waited for memory (session.slice PSI, full)
-//!   logs-begin / logs / logs-end / logs-failed   log bundle answering the
-//!                                 host's `collect-logs <id>` (collect.rs; the
-//!                                 launcher's Report a Problem)
 //!   game-frozen <appid> / game-thawed <appid>   a freeze took effect / the game
 //!                                 was thawed (freeze.rs; the "Game paused" overlay)
 //!   game-start <appid>            first Steam scope appeared, including at agent start
@@ -39,7 +36,7 @@
 //!                                 memory and MemTotal - MemAvailable, both in KiB
 //!   game-proton <appid> <version>  once per run when compatdata version is readable:
 //!                                 first token of the first line, printable ASCII, <= 64 chars
-//!   game-gfx <appid> dxmt|vulkan|gptk  immediately after game-proton, from the running tool
+//!   game-gfx <appid> dxmt|vulkan  immediately after game-proton, from the running tool
 //!   profiles-ok <sha256> applied|pending  exact received JSON digest; pending needs a Steam restart
 //!   game-exit <appid>             last Steam scope disappeared (games.rs);
 //!                                 app ids 0 and 769 are excluded from per-game statistics
@@ -49,9 +46,8 @@
 //!   cursor-pos <x> <y> <win_w> <win_h>           its position in the focused game's X window
 //!   cursor-report <appid> <x> <y> <win_w> <win_h>  known position, including blank cursors
 //!
-//! Host -> guest (same port): `collect-logs <id>`, served at any point of the
-//! lifecycle below (worker thread; the bundle goes out from the main loop);
-//! `compact-disk <id>` (compact.rs: root fstrim via fx-compact-disk.service so
+//! Host -> guest (same port): `compact-disk <id>` (compact.rs: root fstrim via
+//! fx-compact-disk.service so
 //! the Mac's sparse steamos.img reclaims SSD space); `reclaim-memory <id>`
 //! (compact.rs: root drop_caches + compact_memory via fx-reclaim-memory.service so
 //! free page reporting gives the freed RAM back to the Mac); `memory-pressure
@@ -118,7 +114,6 @@ mod clipwl;
 mod clipx11;
 mod appname;
 mod codec;
-mod collect;
 mod compact;
 mod cursor;
 mod focus;
@@ -350,8 +345,8 @@ fn ready_marker() -> String {
 
 /// Host -> guest requests on the port: `<command> [args]`, one per line,
 /// never blocking (each handler only starts work or answers right away).
-fn serve_host(port: &mut Port, collector: &mut collect::Collector, freezer: &mut freeze::Freezer, focus: &mut focus::Focus,
-              profiles: &profiles::Requests, compact: &compact::Compact, cursor: &mut cursor::Cursor, games: &games::Games) {
+fn serve_host(port: &mut Port, freezer: &mut freeze::Freezer, focus: &mut focus::Focus,
+              profiles: &profiles::Requests, compact: &compact::Compact, cursor: &mut cursor::Cursor) {
     for line in port.read_lines() {
         let line = line.trim();
         if let Some(enabled) = port::cursor_tracking(line) {
@@ -362,7 +357,6 @@ fn serve_host(port: &mut Port, collector: &mut collect::Collector, freezer: &mut
         }
         let (cmd, arg) = line.split_once(' ').map_or((line, ""), |(c, a)| (c, a.trim()));
         match cmd {
-            "collect-logs" => collector.request(arg, port, games.diagnostic_appid()),
             "compact-disk" | "reclaim-memory" => compact.request(cmd, arg),
             "memory-pressure" => memory::pressure(arg),
             "profiles" | "launch" | "restart-steam" | "game-icon" => profiles.request(cmd, arg),
@@ -395,7 +389,6 @@ fn report_boot(
     rep: &mut Reporter,
     focus: &mut focus::Focus,
     mut heartbeat: Option<&mut alive::Heartbeat>,
-    collector: &mut collect::Collector,
     freezer: &mut freeze::Freezer,
     games: &mut games::Games,
     names: &mut appname::Names,
@@ -460,8 +453,7 @@ fn report_boot(
         }
         steam_failure.pump(now, &mut rep.port);
         rep.port.flush();
-        serve_host(&mut rep.port, collector, freezer, focus, profiles, compact, cursor, games);
-        collector.pump(&mut rep.port);
+        serve_host(&mut rep.port, freezer, focus, profiles, compact, cursor);
         focus.pump(&mut rep.port, false, names);
         cursor.pump(&mut rep.port);
         if let Some(hb) = heartbeat.as_deref_mut() {
@@ -483,7 +475,6 @@ fn main() {
         Some("sleep") => std::process::exit(sleep::run(&std::env::args().nth(2).unwrap_or_else(|| "suspend".into()))),
         Some("pad") => std::process::exit(pad::run()),
         Some("clipboard") => std::process::exit(clipboard::run()),
-        Some("collect") => std::process::exit(collect::run_cli()),
         Some("memory-guard") => {
             if let Err(e) = guard::run() {
                 eprintln!("fx-progress: memory guard: {e}");
@@ -529,7 +520,6 @@ fn main() {
     let desktop = std::env::var("GAMESCOPE_SESSION_TARGET").is_ok_and(|t| t == "plasma-session.target");
     let mut focus = focus::Focus::new(desktop);
     let mut heartbeat = alive::Heartbeat::new();
-    let mut collector = collect::Collector::new();
     let mut freezer = freeze::Freezer::new();
     let mut games = games::Games::new();
     let mut cursor_state = cursor::Cursor::new();
@@ -548,14 +538,14 @@ fn main() {
         rep.stage(Stage::Session, 100, "Session started");
         desktop_ready_pending = true;
     } else {
-        report_boot(&mut rep, &mut focus, heartbeat.as_mut(), &mut collector, &mut freezer, &mut games, &mut names, &profiles, &compact, &mut cursor_state);
+        report_boot(&mut rep, &mut focus, heartbeat.as_mut(), &mut freezer, &mut games, &mut names, &profiles, &compact, &mut cursor_state);
     }
     // Once after `ready` (or at agent start on a later session): current focus.
     focus.pump(&mut rep.port, true, &mut names);
 
     // Idle until the session is torn down: block in ppoll(2) on the X
-    // connection (focus changes), the heartbeat timer, host requests on the
-    // port and finished log bundles, with the termination signals blocked
+    // connection (focus changes), the heartbeat timer and host requests on the
+    // port, with the termination signals blocked
     // everywhere except inside ppoll, so a SIGTERM can neither be lost between
     // the flag check and the wait nor delay the shutdown report. Without an X
     // connection (gamescope restarting) it retries once a second.
@@ -570,8 +560,7 @@ fn main() {
         let mut pfds = Vec::with_capacity(8);
         while !terminated() {
             rep.port.flush();
-            serve_host(&mut rep.port, &mut collector, &mut freezer, &mut focus, &profiles, &compact, &mut cursor_state, &games);
-            collector.pump(&mut rep.port);
+            serve_host(&mut rep.port, &mut freezer, &mut focus, &profiles, &compact, &mut cursor_state);
             focus.pump(&mut rep.port, false, &mut names);
             cursor_state.pump(&mut rep.port);
             if desktop_ready_pending && focus.desktop_shown() {
@@ -590,7 +579,6 @@ fn main() {
                 libc::pollfd { fd: focus.fd().unwrap_or(-1), events: libc::POLLIN, revents: 0 },
                 libc::pollfd { fd: heartbeat.as_ref().map_or(-1, |h| h.fd()), events: libc::POLLIN, revents: 0 },
                 libc::pollfd { fd: rep.port.read_fd().unwrap_or(-1), events: libc::POLLIN, revents: 0 },
-                libc::pollfd { fd: collector.wake_fd(), events: libc::POLLIN, revents: 0 },
                 libc::pollfd { fd: profiles.wake_fd(), events: libc::POLLIN, revents: 0 },
                 libc::pollfd { fd: compact.wake_fd(), events: libc::POLLIN, revents: 0 },
             ]);

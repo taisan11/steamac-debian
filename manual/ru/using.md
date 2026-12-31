@@ -8,9 +8,8 @@
 
 `host/launcher/build.sh` (или `./build.sh host`) собирает `work/out/FX Steam Launcher.app` и
 `work/out/steamac-vm`. В состав приложения входят `libkrun`, `libvirglrenderer`, `libvulkan_kosmickrisp`,
-`libepoxy`, `libwmtr_host` / хранилище шейдеров (когда собрано) и адаптер/сервер рендеринга Intel
-D3DMetal для Neptune, а также `libsteamac_voucher_guard.dylib`, лицензии, значки и скомпилированные
-локализации. Гостевые компоненты (`Image`, `debian-rootfs.img`, `gvproxy`) **не входят в сборку**:
+`libepoxy`, `libwmtr_host` / хранилище шейдеров (когда собрано), а также `libsteamac_voucher_guard.dylib`,
+лицензии, значки и скомпилированные локализации. Гостевые компоненты (`Image`, `debian-rootfs.img`, `gvproxy`) **не входят в сборку**:
 приложение скачивает их из GitHub Releases форка с проверкой SHA-256 в
 `~/Library/Application Support/es.fxgam.steamac/guest-assets` (образ rootfs скачивается только при
 создании или пересоздании диска).
@@ -18,7 +17,9 @@ D3DMetal для Neptune, а также `libsteamac_voucher_guard.dylib`, лиц�
 Приложение подписано ad-hoc в релизах CI (или единственной идентичностью Developer ID Application,
 найденной в связке ключей, при локальной сборке). Его можно переместить в `/Applications`.
 
-При запуске без диска помощник настройки предлагает **Create New Disk…** или **Use an Existing Disk**.
+При запуске приложение открывает небольшое окно с кнопкой **Запустить SteamOS**: SteamOS загружается только
+после нажатия. В окне также есть **Настройки…** и **Завершить FX Steam Launcher**. При запуске без диска
+помощник настройки предлагает **Create New Disk…** или **Use an Existing Disk**.
 Диск — разреженный GPT-образ с p1 `rootfs` (ext4, минимальный Debian trixie) и p2 `home` (ext4,
 расширяется при первой загрузке). Настройки → Дополнительно показывают текущий образ, позволяют создать,
 расширить, сжать или освободить место и содержат **Update rootfs…** (пересоздаёт p1 из rootfs последнего
@@ -26,8 +27,10 @@ D3DMetal для Neptune, а также `libsteamac_voucher_guard.dylib`, лиц�
 и приложения удаляет всё; форк не изменяет таблицу разделов Mac.
 
 Диагностика: консоль гостя и журнал лаунчера находятся в
-`~/Library/Logs/es.fxgam.steamac/steamac-vm.log`; SIGUSR1 сохраняет текущий кадр. **Report a Problem…**
-сохраняет локальную папку отчёта (ничего не загружается автоматически).
+`~/Library/Logs/es.fxgam.steamac/steamac-vm.log`; SIGUSR1 сохраняет текущий кадр.
+
+Запросы браузера внутри SteamOS (`xdg-open` / `steamac-open-url` для ссылок http/https) передаются через
+`fx.url` на Mac и открываются в браузере по умолчанию.
 
 ## Вспомогательные команды гостя (через SSH или консоль гостя)
 
@@ -58,9 +61,8 @@ Bootstrap (`steamac-steam-bootstrap`) при первом запуске ска�
 загрузки). В госте Debian Steam запускается пользовательским юнитом systemd `steam.service` (по умолчанию
 внутри `gamescope-session.target`; старый запасной `sway` включается через `steamac.session=sway`).
 `steamac-steam` выполняет те же хуки
-(`steam-profiles-wait`, `steam-share-library`, `steam-fex-eac`, `steam-gfx-path`,
-`stage-d3dmetal-tool.py --boot`, `steam-shader-defaults`, `steam-idle-screensaver`, `mac-clock-format`,
-`steam-title-defaults`) перед запуском Steam.
+(`steam-profiles-wait`, `steam-share-library`, `steam-fex-eac`, `steam-gfx-path`, `steam-shader-defaults`,
+`steam-idle-screensaver`, `mac-clock-format`, `steam-title-defaults`) перед запуском Steam.
 
 ## Вход
 

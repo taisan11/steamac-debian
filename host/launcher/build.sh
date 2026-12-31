@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 # Build the steamac-vm launcher (release), sign it with the hypervisor entitlement and
-# install it as work/out/steamac-vm. Also fetches the pinned zstd decoder, ENet and nanors sources
-# (compiled in; the latter two for the Moonlight streaming host),
+# install it as work/out/steamac-vm. Also fetches the pinned zstd decoder source (compiled in),
 # gvproxy into work/out/host/bin (for dev runs; the app bundle downloads guest components from
 # GitHub) and assembles work/out/FX Steam Launcher.app (bundle.sh; skipped with STEAMAC_NO_BUNDLE=1).
 # Debug symbols for crash reports go to work/out/dSYMs (see dist.sh).
@@ -64,8 +63,6 @@ SWIFT_FLAGS=(
 )
 
 "$HERE/fetch-zstd.sh"
-"$HERE/fetch-enet.sh"
-"$HERE/fetch-nanors.sh"
 BIN="$(swift build "${SWIFT_FLAGS[@]}" --show-bin-path)/steamac-vm"
 # SwiftPM does not track the -sectcreate input: relink when the plist changed.
 if cmp -s "$PLIST.new" "$PLIST"; then
@@ -87,8 +84,7 @@ DSYMS="$OUT/dSYMs"
 rm -rf "$DSYMS.new"
 mkdir -p "$DSYMS.new"
 dsymutil "$BIN" -o "$DSYMS.new/steamac-vm.dSYM"
-for component in lib/{libkrun.2,libvirglrenderer.1,libvulkan_kosmickrisp,libd3dmetal-native}.dylib \
-                 libexec/virgl_render_server; do
+for component in lib/{libkrun.2,libvirglrenderer.1,libvulkan_kosmickrisp}.dylib; do
     [[ -f "$KRUN_PREFIX/$component" ]] || continue
     dsymutil "$KRUN_PREFIX/$component" -o "$DSYMS.new/${component##*/}.dSYM" 2>&1 | grep -v 'no debug symbols in executable' >&2 || true
 done

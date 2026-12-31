@@ -10,7 +10,6 @@
 |---|---|---|
 | **DXMT** (по умолчанию для Windows D3D11/10) | `Allow DXMT` включён по умолчанию; профиль игры может выбрать DXMT | `d3d11`/`dxgi`/`d3d10core` + `winemetal` DXMT общаются через virtio-gpu (wmtr) с `libwmtr_host.dylib` внутри процесса ВМ на Mac, который представляет `CAMetalLayer` напрямую в Metal |
 | **Vulkan → Venus → KosmicKrisp** | `Allow DXMT` выключен или профиль игры выбирает Vulkan | Гостевой Vulkan/DXVK/vkd3d-proton → Venus ICD → virglrenderer → KosmicKrisp (Mesa на Metal 4) |
-| **GPTK / Neptune** (опционально, экспериментально) | Профиль игры выбирает GPTK (или `--gptk PATH`); требует Rosetta и Proton 11 ARM64 | `D3DMetal.framework` Apple (предоставляется пользователем) через адаптер Neptune/D3DMetal |
 
 **KosmicKrisp — единственный хостовый драйвер Vulkan.** MoltenVK удалён из этого форка; `--vulkan-driver
 moltenvk` и старый выбор драйвера не поддерживаются. Хост должен работать на macOS 27 или новее.
@@ -77,13 +76,6 @@ Debian (`scripts/debian/build-mesa.sh`) после изменения патче
   правки пользователя.
 - `steam-title-defaults` также хранит встроенные умолчания параметров запуска VKD3D для Dragon's Dogma 2
   и PRAGMATA, включаемые с проверкой того, что объявляет устройство Venus.
-
-## Опциональный GPTK (D3DMetal)
-
-`host/virglrenderer` включает адаптер Neptune/D3DMetal (собирается с помощью `./build.sh d3dmetal`;
-требует `D3DMetal.framework` из собственной установки пользователя, не распространяется). Включайте его
-для игры через профиль GPTK или `--gptk PATH`; нужны Rosetta и Proton 11 ARM64. См. переключатель в
-[Настройках](settings.md).
 
 ## Известные графические ограничения
 

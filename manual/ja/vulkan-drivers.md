@@ -10,7 +10,6 @@
 |---|---|---|
 | **DXMT** (Windows D3D11/10 の既定) | `Allow DXMT` は既定オン。ゲーム別プロファイルで DXMT を選択可能 | DXMT の `d3d11`/`dxgi`/`d3d10core` + `winemetal` が virtio-gpu (wmtr) 経由で Mac 上の VM プロセス内の `libwmtr_host.dylib` と通信し、Metal 上に直接 `CAMetalLayer` を提示する |
 | **Vulkan → Venus → KosmicKrisp** | `Allow DXMT` オフ、またはゲーム別プロファイルで Vulkan を選択 | ゲストの Vulkan/DXVK/vkd3d-proton → Venus ICD → virglrenderer → KosmicKrisp (Metal 4 上の Mesa) |
-| **GPTK / Neptune** (任意、実験的) | ゲーム別プロファイルで GPTK を選択 (または `--gptk PATH`)。Rosetta と Proton 11 ARM64 が必要 | Neptune/D3DMetal アダプター経由の Apple の `D3DMetal.framework` (ユーザーが用意) |
 
 **KosmicKrisp は唯一のホスト Vulkan ドライバーです。** このフォークでは MoltenVK が削除されており、
 `--vulkan-driver moltenvk` と旧ドライバーピッカーはサポートされません。ホストは macOS 27 以降が必要です。
@@ -76,13 +75,6 @@ Debian Mesa を再ビルドしてください (`scripts/debian/build-mesa.sh`)�
   DOOM Eternal (782330) の起動オプションとしてインストールします。
 - `steam-title-defaults` は Dragon's Dogma 2 と PRAGMATA 向けの組み込み VKD3D 起動オプション既定値も
   保持し、Venus デバイスが通知する機能に応じて切り替えます。
-
-## 任意の GPTK (D3DMetal)
-
-`host/virglrenderer` には Neptune/D3DMetal アダプターが含まれます (`./build.sh d3dmetal` でビルド。
-ユーザー自身のインストールにある `D3DMetal.framework` が必要で、再配布されません)。ゲームごとに GPTK
-プロファイルまたは `--gptk PATH` で有効になります。Rosetta と Proton 11 ARM64 が必要です。切り替えは
-[設定](settings.md) を参照してください。
 
 ## 既知のグラフィックス制限
 

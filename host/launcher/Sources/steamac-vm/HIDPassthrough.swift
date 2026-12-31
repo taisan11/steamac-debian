@@ -572,7 +572,7 @@ final class HIDPassthrough {
         puckTimer?.invalidate()
         puckTimer = nil
     }
-    /// On-demand inventory for `pad state` and problem reports (STEAMAC-8V). An
+    /// On-demand inventory for the controller diagnostics (STEAMAC-8V). An
     /// independent manager enumerates *all* usages without opening any HID device,
     /// scheduling callbacks, seizing it or asking for Input Monitoring. In particular,
     /// show devices the routing manager never matched, rather than only accepted pads.

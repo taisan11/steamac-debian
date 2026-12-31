@@ -7,7 +7,7 @@ user sets to any stock Proton keeps DXVK. Without either tool and without Proton
 to Proton 10.0 (proton_10, appid 3658110) itself so that Steam downloads it: that run has DXVK,
 and the next Steam start builds the x86-64 tool and moves the games to it. With Proton 10.0 in
 place but no tool (one rejected or in use), DXMT games stay on Steam's default tool.
-Games whose profile selects Vulkan or GPTK (and Linux-native titles) are left on Steam's
+Games whose profile selects Vulkan (and Linux-native titles) are left on Steam's
 default tool. Selection runs before Steam starts, only on a steamac.gfx=dxmt boot (the default),
 using priority 250 (the priority of a tool chosen in Steam's Properties). Eligible appinfo
 entries are game/demo/application with Windows but not Linux in oslist. Installed games are
@@ -168,14 +168,14 @@ def windows_games(steam):
 
 
 def profile_not_dxmt():
-    """Appids whose profile explicitly selects Vulkan or GPTK (not DXMT)."""
+    """Appids whose profile explicitly selects Vulkan (not DXMT)."""
     persisted = Path.home() / ".config/steamac/game-profiles.json"
     runtime = Path(os.environ.get("XDG_RUNTIME_DIR") or "/run/user/" + str(os.getuid())) / "steamac/game-profiles.json"
     path = runtime if runtime.exists() else persisted
     if not path.exists() or not path.stat().st_size:
         return set()
     profiles = json.loads(path.read_text())
-    return {appid for appid, profile in profiles["games"].items() if profile.get("gfx") in ("vulkan", "gptk")}
+    return {appid for appid, profile in profiles["games"].items() if profile.get("gfx") == "vulkan"}
 
 
 def vulkan_only():

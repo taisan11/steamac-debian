@@ -17,15 +17,19 @@
 - **Только KosmicKrisp**: MoltenVK удалён. Требуется **macOS 27 или новее** на Apple silicon.
 - **Гостевая ОС Debian, только Big Picture**: Debian trixie minimal в одном GPT-диске из rootfs + home (ext4).
   Нет Desktop Mode, Plasma, A/B-слотов и initramfs. DRM-сеанс `gamescope` (3.16.22 из contrib `trixie-backports`)
-  запускает Steam Big Picture с интеграцией `--steam`; старый сеанс `sway` остаётся доступным при `steamac.session=sway`.
+  запускает Steam Big Picture с интеграцией `--steam`; SteamOS загружается только после нажатия **Запустить SteamOS** в
+  стартовом окне лаунчера. Старый сеанс `sway` остаётся доступным при `steamac.session=sway`.
 - **DXMT по умолчанию**: Windows-игры используют DXMT (D3D11/10 напрямую в Metal), если профиль игры не выбирает
-  Vulkan или GPTK. Исполнитель хоста — `wmtr` (`libwmtr_host.dylib`); DXMT включён как гостевая нагрузка.
-- **Лёгкий хост и ядро**: удалены отчёты о сбоях (Sentry), игровая статистика и Sparkle/автообновление.
-  Гостевое ядро — минимизированная сборка 7.2.9 с `CONFIG_MODULES=n` и без драйверов и ФС, нужных только Frame/SteamOS.
+  Vulkan. Исполнитель хоста — `wmtr` (`libwmtr_host.dylib`); DXMT включён как гостевая нагрузка.
+- **Лёгкий хост и ядро**: удалены отчёты о сбоях (Sentry), отчёты о проблемах, стриминг Moonlight, GPTK, игровая
+  статистика и Sparkle/автообновление. Гостевое ядро — минимизированная сборка 7.2.9 с `CONFIG_MODULES=n` и без
+  драйверов и ФС, нужных только Frame/SteamOS.
 - **Современный путь вывода изображения**: двойная буферизация загрузки scanout вне главного потока,
   пропуск загрузки scanout, пока её закрывает непрозрачный слой DXMT-игры, MetalFX super resolution и
   2× frame generation, render scale (25–100%), хостовые ограничения FPS DXMT (передний/фоновый/скрытый режим),
   а также настройки более высокой частоты обновления и времени выполнения.
+- **Интеграция с гостем**: часовой пояс Mac и 12/24-часовой формат времени всегда передаются гостю; ссылки http(s),
+  открытые внутри SteamOS, передаются в браузер Mac по умолчанию.
 - **Помощники совместимости**:
   - GPU identity для игры (`STEAMAC_GPU_VENDOR=amd|nvidia`, патч Mesa Venus) и отключение микрофона для игры;
   - лаунчер DOOM Eternal и хуки `steam-title-defaults`;

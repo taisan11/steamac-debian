@@ -8,8 +8,8 @@
 
 `host/launcher/build.sh` (or `./build.sh host`) builds `work/out/FX Steam Launcher.app` and
 `work/out/steamac-vm`. The app bundle contains `libkrun`, `libvirglrenderer`, `libvulkan_kosmickrisp`,
-`libepoxy`, `libwmtr_host` / shader store (when built) and the Intel D3DMetal adapter/render server
-for Neptune, plus `libsteamac_voucher_guard.dylib`, licenses, icons and compiled localizations.
+`libepoxy`, `libwmtr_host` / shader store (when built), plus `libsteamac_voucher_guard.dylib`,
+licenses, icons and compiled localizations.
 Guest components (`Image`, `debian-rootfs.img`, `gvproxy`) are **not bundled**: the app downloads them
 from the fork's GitHub Releases with SHA-256 verification into
 `~/Library/Application Support/es.fxgam.steamac/guest-assets` (the rootfs image is fetched only when
@@ -18,7 +18,9 @@ creating or re-imaging a disk).
 The app is ad-hoc signed in CI releases (or with the single Developer ID Application identity found in
 the keychain when built locally). It can be moved to `/Applications`.
 
-On launch without a disk, the setup assistant offers **Create New Disk…** or **Use an Existing Disk**.
+On launch, the app opens a small window with **Start SteamOS**: SteamOS boots only after you press
+Start. The window also has **Settings…** and **Quit FX Steam Launcher**. On launch without a disk,
+the setup assistant offers **Create New Disk…** or **Use an Existing Disk**.
 The disk is a sparse GPT image with p1 `rootfs` (ext4, Debian trixie minimal) and p2 `home` (ext4, grown
 on first boot). Settings → Advanced shows the current image, lets you create, grow, shrink or reclaim
 space, and has **Update rootfs…** (re-images p1 from the latest release rootfs while preserving `/home`;
@@ -26,8 +28,10 @@ the VM shuts down, the image is updated, and the VM restarts). Removing the disk
 removes everything; the fork does not modify the Mac's partition table.
 
 Diagnostics: the guest console and launcher log are in
-`~/Library/Logs/es.fxgam.steamac/steamac-vm.log`; SIGUSR1 dumps the current frame. **Report a Problem…**
-saves a local report folder (nothing is uploaded automatically).
+`~/Library/Logs/es.fxgam.steamac/steamac-vm.log`; SIGUSR1 dumps the current frame.
+
+Browser requests inside SteamOS (`xdg-open` / `steamac-open-url` for http/https links) are forwarded
+over `fx.url` to the Mac and open in its default browser.
 
 ## Guest helper commands (via SSH or the guest console)
 
@@ -56,8 +60,8 @@ The bootstrap (`steamac-steam-bootstrap`) downloads the manifest for the selecte
 later downloads the other client inside Steam (progress is shown in the boot overlay). The Debian guest runs
 Steam from the systemd user unit `steam.service` (inside `gamescope-session.target` by default; the legacy
 `sway` fallback is selected with `steamac.session=sway`). `steamac-steam` runs the same pre-start hooks
-(`steam-profiles-wait`, `steam-share-library`, `steam-fex-eac`, `steam-gfx-path`, `stage-d3dmetal-tool.py --boot`,
-`steam-shader-defaults`, `steam-idle-screensaver`, `mac-clock-format`, `steam-title-defaults`) before launching Steam.
+(`steam-profiles-wait`, `steam-share-library`, `steam-fex-eac`, `steam-gfx-path`, `steam-shader-defaults`,
+`steam-idle-screensaver`, `mac-clock-format`, `steam-title-defaults`) before launching Steam.
 
 ## Signing in
 

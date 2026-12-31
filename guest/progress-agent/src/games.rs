@@ -24,7 +24,6 @@ pub struct Games {
     meminfo: PathBuf,
     proc_root: PathBuf,
     running: BTreeMap<u32, Run>,
-    last_started: Option<u32>,
 }
 
 impl Games {
@@ -35,15 +34,7 @@ impl Games {
             meminfo: PathBuf::from("/proc/meminfo"),
             proc_root: PathBuf::from("/proc"),
             running: BTreeMap::new(),
-            last_started: None,
         }
-    }
-
-    /// Keep the last launch after its scope exits: startup failures often end before reporting.
-    pub fn diagnostic_appid(&self) -> Option<u32> {
-        self.last_started.filter(|id| self.running.contains_key(id))
-            .or_else(|| self.running.keys().next().copied())
-            .or(self.last_started)
     }
 
     /// Called only after a heartbeat timer expiration, in both main loops.
@@ -68,7 +59,6 @@ impl Games {
         let mut guest_used = None;
         for (appid, paths) in scopes {
             let run = self.running.entry(appid).or_insert_with(|| {
-                self.last_started = Some(appid);
                 port.send(&format!("game-start {appid}"));
                 names.report(appid, port);
                 Run { next_memory: now + MEMORY_INTERVAL, proton_sent: false }
@@ -107,7 +97,6 @@ fn version_token(text: &str) -> Option<String> {
 
 struct WineRun {
     compatdata: Option<PathBuf>,
-    gptk_suffix: Option<&'static str>,
 }
 
 fn prefix_file(path: &Path) -> Option<String> {
@@ -122,8 +111,7 @@ fn prefix_file(path: &Path) -> Option<String> {
 }
 
 fn proton_info(libraries: &[PathBuf], appid: u32, wine: &WineRun) -> Option<(String, &'static str)> {
-    let suffix = wine.gptk_suffix.unwrap_or_default();
-    let relative = format!("steamapps/compatdata/{appid}{suffix}");
+    let relative = format!("steamapps/compatdata/{appid}");
     let mut resolved_active = None;
     for library in libraries {
         let prefix = library.join(&relative);
@@ -140,9 +128,6 @@ fn proton_info(libraries: &[PathBuf], appid: u32, wine: &WineRun) -> Option<(Str
             }
         }
         let Some(version) = prefix_file(&prefix.join("version")).and_then(|text| version_token(&text)) else { continue };
-        if wine.gptk_suffix.is_some() {
-            return Some((version, "gptk"));
-        }
         // Proton's config_info stores fonts_dir then lib_dir after its version.
         // Use the actual run's tool, never the global DXMT boot toggle.
         let dxmt = prefix_file(&prefix.join("config_info"))
@@ -186,7 +171,6 @@ fn process_wine_run(process: &Path, appid: &str) -> Option<WineRun> {
     let env = std::fs::read(process.join("environ")).ok()?;
     let mut compatdata = None;
     let mut prefix = None;
-    let mut gptk_run = false;
     for entry in env.split(|b| *b == 0) {
         if let Some(path) = entry.strip_prefix(b"STEAM_COMPAT_DATA_PATH=") {
             compatdata = Some(Path::new(OsStr::from_bytes(path)));
@@ -196,8 +180,6 @@ fn process_wine_run(process: &Path, appid: &str) -> Option<WineRun> {
                 return None;
             }
             prefix = path.parent();
-        } else if entry == b"STEAMAC_GPTK_RUN=1" {
-            gptk_run = true;
         }
     }
     if let Some(path) = compatdata.or(prefix) {
@@ -206,17 +188,11 @@ fn process_wine_run(process: &Path, appid: &str) -> Option<WineRun> {
         }
         let name = path.file_name()?.to_str()?;
         if name == appid {
-            return Some(WineRun { compatdata: Some(path.to_owned()), gptk_suffix: None });
-        }
-        // GPTK can reuse an older prefix. Only a marked game launch counts, never setup.
-        if gptk_run && compatdata.is_some() && prefix.is_some() {
-            let suffix = ["-steamac-d3dmetal", "-steamac-dozen", "-steamac-dozen32"]
-                .into_iter().find(|suffix| name.strip_suffix(*suffix) == Some(appid))?;
-            return Some(WineRun { compatdata: Some(path.to_owned()), gptk_suffix: Some(suffix) });
+            return Some(WineRun { compatdata: Some(path.to_owned()) });
         }
         return None;
     }
-    Some(WineRun { compatdata: None, gptk_suffix: None })
+    Some(WineRun { compatdata: None })
 }
 
 fn wine_run(proc_root: &Path, scopes: &[PathBuf], appid: u32) -> Option<WineRun> {
@@ -295,7 +271,7 @@ mod tests {
             let port = Port::open(output.to_str().unwrap()).unwrap();
             Fixture {
                 names: appname::Names::new(steam.clone(), root.join("named")),
-                games: Games { cgroup_root: Some(cgroup), steam_root: steam, meminfo, proc_root: root.join("proc"), running: BTreeMap::new(), last_started: None },
+                games: Games { cgroup_root: Some(cgroup), steam_root: steam, meminfo, proc_root: root.join("proc"), running: BTreeMap::new() },
                 root, port, now: Instant::now(),
             }
         }
@@ -309,23 +285,20 @@ mod tests {
             let path = self.games.cgroup_root.as_ref().unwrap().join("app.slice").join(name);
             std::fs::create_dir_all(&path).unwrap();
             std::fs::write(path.join("memory.stat"), format!("file 999999\nanon {anon}\nanon_thp 999999\n")).unwrap();
-            self.process(&path, args[0], args, None, false);
+            self.process(&path, args[0], args, None);
             path
         }
 
-        fn process(&self, scope: &Path, exe: &str, args: &[&str], compatdata: Option<&Path>, gptk: bool) {
+        fn process(&self, scope: &Path, exe: &str, args: &[&str], compatdata: Option<&Path>) {
             let pid = NEXT.fetch_add(1, Ordering::Relaxed) + 100;
             let proc = self.games.proc_root.join(pid.to_string());
             std::fs::create_dir_all(&proc).unwrap();
             std::os::unix::fs::symlink(exe, proc.join("exe")).unwrap();
             std::fs::write(proc.join("cmdline"), args.iter().map(|a| format!("{a}\0")).collect::<String>()).unwrap();
-            let mut env = compatdata.map_or_else(String::new, |path| {
+            let env = compatdata.map_or_else(String::new, |path| {
                 let path = path.display();
                 format!("STEAM_COMPAT_DATA_PATH={path}\0WINEPREFIX={path}/pfx/\0")
             });
-            if gptk {
-                env.push_str("STEAMAC_GPTK_RUN=1\0");
-            }
             std::fs::write(proc.join("environ"), env).unwrap();
             std::fs::write(scope.join("cgroup.procs"), format!("{pid}\n")).unwrap();
         }
@@ -371,24 +344,6 @@ mod tests {
         f.tick(8);
         f.tick(9);
         assert_eq!(f.lines(), ["game-start 570", "game-mem 570 4 60000", "game-exit 570"]);
-    }
-
-    #[test]
-    fn diagnostics_prefer_running_then_last_launched_game() {
-        let mut f = Fixture::new();
-        assert_eq!(f.games.diagnostic_appid(), None);
-        let first = f.scope("app-steam-app570-1.scope", 1024);
-        f.tick(0);
-        assert_eq!(f.games.diagnostic_appid(), Some(570));
-        let second = f.scope("app-steam-app4356430-1.scope", 1024);
-        f.tick(1);
-        assert_eq!(f.games.diagnostic_appid(), Some(4356430));
-        std::fs::remove_dir_all(second).unwrap();
-        f.tick(2);
-        assert_eq!(f.games.diagnostic_appid(), Some(570));
-        std::fs::remove_dir_all(first).unwrap();
-        f.tick(3);
-        assert_eq!(f.games.diagnostic_appid(), Some(4356430));
     }
 
     #[test]
@@ -464,92 +419,28 @@ mod tests {
         assert_eq!(f.lines(), ["game-start 570"]);
         // Setup rewrote the prefix, then Wine started the game (here under FEX).
         std::fs::write(prefix.join("version"), "10.1000-105\n").unwrap();
-        f.process(&scope, "/usr/bin/FEX", &["FEXInterpreter", "/proton/files/bin/wine64", "C:\\Game\\GAME.EXE"], None, false);
+        f.process(&scope, "/usr/bin/FEX", &["FEXInterpreter", "/proton/files/bin/wine64", "C:\\Game\\GAME.EXE"], None);
         f.tick(1);
         assert_eq!(f.lines(), ["game-start 570", "game-proton 570 10.1000-105", "game-gfx 570 vulkan"]);
     }
 
     #[test]
-    fn gptk_requires_live_wine_after_setup() {
-        let mut f = Fixture::new();
-        let scope = f.scope("app-steam-app570-1.scope", 1024);
-        f.version(&f.games.steam_root, "570", "10.0-104\n");
-        let direct = f.version(&f.games.steam_root, "570-steamac-d3dmetal", "11.0-100\n");
-        let dozen = f.version(&f.games.steam_root, "570-steamac-dozen", "11.0-100\n");
-        let lib = f.root.join("stale-dxmt/files/lib");
-        std::fs::create_dir_all(lib.join("wine")).unwrap();
-        std::fs::write(lib.join("wine/.steamac-dxmt"), "").unwrap();
-        std::fs::write(direct.join("config_info"), format!("11.0-100\n/fonts/\n{}/\n", lib.display())).unwrap();
-        for (tick, (exe, args, compat, tagged)) in [
-            ("python3", &["python3", "proton", "waitforexitandrun", "C:\\GAME.EXE"][..], &direct, true),
-            ("wine64", &["wine64", "winepath", "-w", "/"][..], &direct, false),
-            ("wineserver", &["wineserver", "-w"][..], &direct, true),
-            ("wine64", &["wine64", "C:\\GAME.EXE"][..], &dozen, false),
-        ].into_iter().enumerate() {
-            f.process(&scope, exe, args, Some(compat), tagged);
-            f.tick(tick as u64);
-            assert_eq!(f.lines(), ["game-start 570"]);
-        }
-        f.process(&scope, "wine64", &["wine64", "C:\\GAME.EXE"], Some(&direct), true);
-        f.tick(4);
-        assert_eq!(f.lines(), ["game-start 570", "game-proton 570 11.0-100", "game-gfx 570 gptk"]);
-    }
-
-    #[test]
-    fn stock_fallback_ignores_stale_separate_prefixes() {
-        let mut f = Fixture::new();
-        let stock = f.version(&f.games.steam_root, "570", "10.0-104\n");
-        f.version(&f.games.steam_root, "570-steamac-d3dmetal", "11.0-100\n");
-        f.version(&f.games.steam_root, "570-steamac-dozen", "11.0-101\n");
-        let scope = f.scope_running("app-steam-app570-1.scope", 1024, &["sh", "/steamac-d3dmetal-test/tool/run", "run", "C:\\GAME.EXE"]);
-        f.tick(0);
-        assert_eq!(f.lines(), ["game-start 570"]);
-        f.process(&scope, "wine64", &["wine64", "C:\\GAME.EXE"], Some(&stock), false);
-        f.tick(1);
-        assert_eq!(f.lines(), ["game-start 570", "game-proton 570 10.0-104", "game-gfx 570 vulkan"]);
-    }
-
-    #[test]
     fn active_prefix_in_second_library_retries_without_reading_stale_first_library() {
-        for (prefix, gfx) in [
-            ("570", "vulkan"),
-            ("570-steamac-d3dmetal", "gptk"),
-            ("570-steamac-dozen", "gptk"),
-            ("570-steamac-dozen32", "gptk"),
-        ] {
-            let mut f = Fixture::new();
-            f.version(&f.games.steam_root, prefix, "10.0-104\n");
-            let library = f.root.join("second library");
-            let alias = f.root.join("library alias");
-            let active = f.version(&library, prefix, "\n");
-            let active_alias = alias.join("steamapps/compatdata").join(prefix);
-            std::os::unix::fs::symlink(&library, &alias).unwrap();
-            let scope = f.scope("app-steam-app570-1.scope", 1024);
-            f.process(&scope, "wine64", &["wine64", "C:\\GAME.EXE"], Some(&active_alias), gfx == "gptk");
-            f.tick(0);
-            std::fs::write(f.games.steam_root.join("steamapps/libraryfolders.vdf"), format!("\"libraryfolders\" {{ \"1\" {{ \"path\" \"{}\" }} }}", library.display())).unwrap();
-            f.tick(1);
-            assert_eq!(f.lines(), ["game-start 570"]);
-            std::fs::write(active.join("version"), "11.0-102\n").unwrap();
-            f.tick(2);
-            assert_eq!(f.lines(), ["game-start 570", "game-proton 570 11.0-102", &format!("game-gfx 570 {gfx}")]);
-        }
-    }
-
-    #[test]
-    fn live_gptk_does_not_read_an_unlisted_prefix_or_symlinked_version() {
         let mut f = Fixture::new();
-        let name = "570-steamac-d3dmetal";
-        let unlisted = f.version(&f.root.join("unlisted"), name, "not-a-steam-version\n");
-        let known = f.version(&f.games.steam_root, name, "11.0-100\n");
+        let library = f.root.join("second library");
+        let active = f.version(&library, "570", "\n");
+        let alias = f.root.join("library alias");
+        let active_alias = alias.join("steamapps/compatdata/570");
+        std::os::unix::fs::symlink(&library, &alias).unwrap();
         let scope = f.scope("app-steam-app570-1.scope", 1024);
-        f.process(&scope, "wine64", &["wine64"], Some(&unlisted), true);
+        f.process(&scope, "wine64", &["wine64", "C:\\GAME.EXE"], Some(&active_alias));
         f.tick(0);
-        std::fs::remove_file(known.join("version")).unwrap();
-        std::os::unix::fs::symlink(unlisted.join("version"), known.join("version")).unwrap();
-        f.process(&scope, "wine64", &["wine64"], Some(&known), true);
+        std::fs::write(f.games.steam_root.join("steamapps/libraryfolders.vdf"), format!("\"libraryfolders\" {{ \"1\" {{ \"path\" \"{}\" }} }}", library.display())).unwrap();
         f.tick(1);
         assert_eq!(f.lines(), ["game-start 570"]);
+        std::fs::write(active.join("version"), "11.0-102\n").unwrap();
+        f.tick(2);
+        assert_eq!(f.lines(), ["game-start 570", "game-proton 570 11.0-102", "game-gfx 570 vulkan"]);
     }
 
     #[test]

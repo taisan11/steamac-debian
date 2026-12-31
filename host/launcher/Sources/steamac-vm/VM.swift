@@ -94,7 +94,7 @@ final class VM {
         static var current: HostEnvironment {
             HostEnvironment(vmmPresent: integer("kern.hv_vmm_present"),
                             hypervisorSupported: integer("kern.hv_support"),
-                            model: ReportBundle.sysctl("hw.model"),
+                            model: sysctlString("hw.model"),
                             gpu: MTLCreateSystemDefaultDevice()?.name)
         }
 
@@ -128,11 +128,11 @@ final class VM {
 
     init(options o: Options, display: DisplayBackend, console: Console, progressPort: ProgressPort?,
          clockPort: ClockPort?, sleepPort: SleepPort?, padPorts: [PadPort], clipboardPort: ClipboardPort?,
-         inputs: VMInputs?, netSocket: String?) throws {
+         openURLPort: OpenURLPort?, inputs: VMInputs?, netSocket: String?) throws {
         VM.raiseFileLimit()
         self.display = display
         // libkrun borrows these descriptors through the end of the VMM run.
-        let ports: [AnyObject?] = [console, progressPort, clockPort, sleepPort, clipboardPort]
+        let ports: [AnyObject?] = [console, progressPort, clockPort, sleepPort, clipboardPort, openURLPort]
         consolePorts = ports.compactMap { $0 } + padPorts
         edid = EdidSize.resolve(o)
         let (gw, gh) = o.guestSize
@@ -205,6 +205,7 @@ final class VM {
             if let p = sleepPort { try addPort(SleepPort.name, p.guestInputFd, p.guestOutputFd) }
             for p in padPorts { try addPort(p.name, p.guestInputFd, p.guestOutputFd) }
             if let p = clipboardPort { try addPort(ClipboardPort.name, p.guestInputFd, p.guestOutputFd) }
+            if let p = openURLPort { try addPort(OpenURLPort.name, p.guestInputFd, p.guestOutputFd) }
             consumed = true
             let device = try krunHandle("krun_console_builder_build") { krun_console_builder_build(con, $0) }
             krun_mmio_device_manager_add(devices, device)
@@ -261,8 +262,6 @@ final class VM {
             unsetenv("STEAMAC_WMTR_LIB")
             unsetenv("WMTR_PRESENT")
         }
-        GPTK.configure(o.gptk)
-        if o.gptk != nil { log("gpu: GPTK enabled (Neptune → D3DMetal)") }
         let flags = o.gpuFlags ?? 0xc0 // VENUS | NO_VIRGL
         var capsets: UInt64 = flags & 0x80 == 0 ? UInt64(KRUN_GPU_CAPSET_VIRGL) : 0
         if flags & 0x40 != 0 { capsets |= UInt64(KRUN_GPU_CAPSET_VENUS) }

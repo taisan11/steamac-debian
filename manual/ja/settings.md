@@ -13,17 +13,16 @@
 
 - 起動/終了オーバーレイの表示、ゲスト GPU がアイドルになったときの「Still working…」カードの表示。
 - フルスクリーンで開く、ウィンドウを閉じたときの動作: **Shut down SteamOS** または **Suspend**。
-- **Use the Mac's time zone and clock format** (既定オン): `steamac.tz=` と `steamac.clock24=` を
-  Debian ゲストへ渡します。`steamac-prepare-home`/`steamac-session` が `/etc/localtime` と `TZ` を
-  更新し、`mac-clock-format` が Steam の 12/24 時間設定を更新します。Steam/SteamOS 内でのユーザー編集が
-  優先されます。
+- Mac のタイムゾーンと 12/24 時間形式が常にゲストへ渡されます (`steamac.tz=`、`steamac.clock24=`)。
+  `steamac-prepare-home`/`steamac-session` が `/etc/localtime` と `TZ` を更新し、`mac-clock-format` が
+  Steam の 12/24 時間設定を更新します。Steam/SteamOS 内でのユーザー編集が優先されます。
 - クリップボード共有: プレーンテキスト/HTML テキストと画像、任意でパスワードマネージャーの concealed
   項目も共有。
 - バックグラウンド時の動作: **Mute sound**、**Pause the game** (cgroup v2 でフォーカス中のゲームのみ凍結)、
   **Lower the game's frame rate** (別のアプリがアクティブな間、DXMT ゲームのフレームレートを Off / 30 /
   15 fps に制限。非表示/最小化時は 10 fps に低下)。ゲームは動き続けるため、オンラインセッションの接続は
   維持されます。
-- フレームペーシング統計ログ (`--perf-stats`)、Report a Problem。
+- フレームペーシング統計ログ (`--perf-stats`)。
 
 ## Display
 
@@ -42,15 +41,13 @@
   によるホスト側上限。フレーム数が減ると発熱/GPU 消費電力が下がります。フレーム生成には独自のペーシングが
   あります。
 
-## Mouse
+## Controls
 
-- ゲーム内でのマウスキャプチャ。ゲームごとの自動キャプチャ上書きとゲーム一覧 (名前変更/削除)。
+- Ctrl+Option でマウスを解放 (Ctrl+Cmd+G で切り替え)。フォーカス中のゲームではクリックでポインターを
+  キャプチャします。
 - **Cursor size**: Small、Medium、Standard/Default、Large、Extra large（既定は Small）。`steamac.cursor_scale_height` に対応し、
   gamescope は対応する `--cursor-scale-height` / カーソル PNG を使います。レガシーな sway フォールバックでは
   `XCURSOR_SIZE` (`WLR_NO_HARDWARE_CURSORS=1`) に対応します。
-
-## Controller
-
 - 仮想コントローラーのオン/オフ、使用する物理コントローラーの選択、コントローラーごとのプレイヤー
   バッジ、追加コントローラーをプレイヤー 2–4 として使用、A/B と X/Y の入れ替え、デッドゾーン、ライブ
   入力テスト。
@@ -65,16 +62,11 @@
   引き上げられ (`virtio_snd.msg_timeout_ms=10000`)、マイク権限/起動で PipeWire が止まらないように
   します。
 
-## Streaming
-
-- 別の端末から実行中の VM セッションを操作するためのオプトインの Moonlight ホスト (既定オフ)。LAN の
-  Remote Play も同様にオプトインです。
-
 ## Games (per-game profiles)
 
-Steam アプリ ID ごとに保存され、マウスの自動キャプチャとは独立しています:
+Steam アプリ ID ごとに保存されます:
 
-- **Graphics**: Default (DXMT) / Vulkan / DXMT / GPTK。
+- **Graphics**: Default (DXMT) / Vulkan / DXMT。
 - **GPU identity**: Automatic / AMD Radeon RX 6800 XT / NVIDIA GeForce RTX 3070。ゲストは
   `STEAMAC_GPU_VENDOR=amd|nvidia` を書き込み、`steam-title-defaults` がそれを
   `DXVK_CONFIG`/`DXMT_CONFIG` の custom vendor/device/description 上書きに変換し、パッチ済み Venus
@@ -113,7 +105,6 @@ Steam アプリ ID ごとに保存され、マウスの自動キャプチャと�
   再イメージ)、共有フォルダー/マウントポイント/Steam ライブラリ。
 - Steam クライアント: Deck stable / Deck beta / Frame。[ランチャーの使い方](using.md#steam-クライアント)を参照。
 - **Allow DXMT**: ホストの wmtr/DXMT グラフィックス経路 (既定オン)。オフでは Vulkan/DXVK を使用。
-- **Allow GPTK**: 実験的な外部 Apple `D3DMetal.framework` 経路 (Rosetta と Proton 11 ARM64 が必要)。
 - WMTR エグゼキューターライブラリ、**Experimental game support (EAC / FEX-EAC)** は `steamac.fex_eac=1`
   を渡し、同梱の `steam-fex-eac` ヘルパーを実行します (ゲストのビルドツール同梱。先に Proton Experimental と
   Proton EasyAntiCheat Runtime をインストールしてください)。

@@ -5,14 +5,8 @@ body:
   - type: markdown
     attributes:
       value: |
-        Send a report from the launcher first: **Help → Report a Problem…** attaches the launcher and SteamOS logs (personal data redacted) and shows a Report ID. Put that ID below.
+        Attach relevant logs from `~/Library/Logs/es.fxgam.steamac/steamac-vm.log` (remove anything personal) and describe what happened.
         For one game that does not run, use the **Game compatibility** form instead.
-  - type: input
-    id: report-id
-    attributes:
-      label: Report ID
-      description: Shown after Help → Report a Problem… is sent. Leave empty if you could not send one, and say why below.
-      placeholder: "1a2b3c4d"
   - type: input
     id: version
     attributes:
@@ -55,4 +49,4 @@ body:
     id: logs
     attributes:
       label: Logs or screenshots
-      description: Only if you could not send a report from the launcher. Remove anything personal.
+      description: Attach the relevant launcher log and screenshots. Remove anything personal.

@@ -10,7 +10,6 @@
 |---|---|---|
 | **DXMT**（Windows D3D11/10 的默认路径） | `Allow DXMT` 默认开启；按游戏配置可选择 DXMT | DXMT 的 `d3d11`/`dxgi`/`d3d10core` + `winemetal` 经 virtio-gpu（wmtr）与 Mac 上虚拟机进程内的 `libwmtr_host.dylib` 通信，后者直接在 Metal 上呈现 `CAMetalLayer` |
 | **Vulkan → Venus → KosmicKrisp** | `Allow DXMT` 关闭，或按游戏配置选择 Vulkan | 客户机 Vulkan/DXVK/vkd3d-proton → Venus ICD → virglrenderer → KosmicKrisp（Metal 4 上的 Mesa） |
-| **GPTK / Neptune**（可选，实验性） | 按游戏配置选择 GPTK（或 `--gptk PATH`）；需要 Rosetta 和 Proton 11 ARM64 | Apple 的 `D3DMetal.framework`（由用户提供）经 Neptune/D3DMetal 适配器 |
 
 **KosmicKrisp 是唯一的宿主 Vulkan 驱动。** 本分支已移除 MoltenVK；
 不支持 `--vulkan-driver moltenvk` 和旧的驱动选择器。宿主必须运行 macOS 27
@@ -69,12 +68,6 @@ Vulkan 物理设备在进程设置了 `STEAMAC_GPU_VENDOR` 时报告该 PCI 厂�
   选项，同时保留用户修改。
 - `steam-title-defaults` 还保存龙之信条 2 和 PRAGMATA 的内置 VKD3D 启动选项默认值，
   按 Venus 设备通告的功能进行功能门控。
-
-## 可选 GPTK（D3DMetal）
-
-`host/virglrenderer` 包含 Neptune/D3DMetal 适配器（使用 `./build.sh d3dmetal` 构建；
-需要用户自行安装的 `D3DMetal.framework`，不随附分发）。可通过 GPTK 配置或 `--gptk PATH`
-按游戏启用；它需要 Rosetta 和 Proton 11 ARM64。开关见[设置](settings.md)。
 
 ## 已知图形限制
 

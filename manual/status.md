@@ -73,8 +73,7 @@
   guest can reach files your Mac user can read. Keep sharing off unless needed.
 - **Manual updates only**: there is no Sparkle auto-update and guest rootfs updates are manual
   via Settings → Advanced → **Update rootfs…** (p1 re-imaged; home preserved). Crash reporting,
-  Sentry, game statistics and automatic update checks are absent; **Report a Problem** saves a
-  local folder.
+  Sentry, game statistics and automatic update checks are absent.
 - **VR**: unsupported (see above).
 - **Not everything built in CI is boot-tested**: CI builds artifacts and runs host-side checks;
   validating a new Debian disk end-to-end and the experimental helpers requires booting the VM

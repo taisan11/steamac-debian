@@ -8,8 +8,8 @@
 
 `host/launcher/build.sh`（或 `./build.sh host`）构建 `work/out/FX Steam Launcher.app` 和
 `work/out/steamac-vm`。应用包包含 `libkrun`、`libvirglrenderer`、`libvulkan_kosmickrisp`、
-`libepoxy`、`libwmtr_host` / shader store（在已构建时）以及用于 Neptune 的 Intel D3DMetal
-适配器/渲染服务器，另有 `libsteamac_voucher_guard.dylib`、许可证、图标和编译后的本地化。
+`libepoxy`、`libwmtr_host` / shader store（在已构建时），另有 `libsteamac_voucher_guard.dylib`、
+许可证、图标和编译后的本地化。
 客户机组件（`Image`、`debian-rootfs.img`、`gvproxy`）**不打包在内**：应用从本分支的
 GitHub Releases 下载它们并以 SHA-256 校验，保存到
 `~/Library/Application Support/es.fxgam.steamac/guest-assets`（rootfs 映像仅在创建或重建
@@ -18,15 +18,19 @@ GitHub Releases 下载它们并以 SHA-256 校验，保存到
 CI 发行版中的应用为 ad-hoc 签名（本地构建时使用钥匙串中找到的单个 Developer ID Application
 身份）。它可以移动到 `/Applications`。
 
-启动时若没有磁盘，设置助手会提供 **新建磁盘…** 或 **使用现有磁盘**。
+启动时，应用会打开一个小窗口并显示 **Start SteamOS**：只有在按下启动后 SteamOS 才会启动。
+该窗口还提供 **设置…** 和 **退出 FX Steam Launcher**。启动时若没有磁盘，设置助手会提供
+**新建磁盘…** 或 **使用现有磁盘**。
 磁盘是稀疏 GPT 映像，包含 p1 `rootfs`（ext4，Debian trixie 最小系统）和 p2 `home`
 （ext4，首次启动时扩容）。设置 → 高级显示当前映像，可创建、扩展、缩小或回收空间，并提供
 **更新 rootfs…**（从最新发行版 rootfs 重建 p1 并保留 `/home`；虚拟机关闭、映像更新后重新启动）。
 删除磁盘映像和应用会移除所有内容；本分支不会修改 Mac 的分区表。
 
 诊断：客户机控制台和启动器日志位于
-`~/Library/Logs/es.fxgam.steamac/steamac-vm.log`；SIGUSR1 会转储当前帧。**报告问题…**
-保存本地报告文件夹（不会自动上传任何内容）。
+`~/Library/Logs/es.fxgam.steamac/steamac-vm.log`；SIGUSR1 会转储当前帧。
+
+SteamOS 内的浏览器请求（http/https 链接的 `xdg-open` / `steamac-open-url`）会经 `fx.url`
+转发到 Mac，并在其默认浏览器中打开。
 
 ## 客户机辅助命令（经 SSH 或客户机控制台）
 
@@ -56,8 +60,8 @@ CI 发行版中的应用为 ad-hoc 签名（本地构建时使用钥匙串中找
 会在 Steam 内下载另一个客户端（进度显示在启动覆盖层中）。Debian 客户机通过 systemd 用户单元
 `steam.service` 启动 Steam（默认位于 `gamescope-session.target` 内；旧版 `sway` 回退通过
 `steamac.session=sway` 选择）。`steamac-steam` 在启动 Steam 前运行相同的启动前钩子（`steam-profiles-wait`、
-`steam-share-library`、`steam-fex-eac`、`steam-gfx-path`、`stage-d3dmetal-tool.py --boot`、
-`steam-shader-defaults`、`steam-idle-screensaver`、`mac-clock-format`、`steam-title-defaults`）。
+`steam-share-library`、`steam-fex-eac`、`steam-gfx-path`、`steam-shader-defaults`、
+`steam-idle-screensaver`、`mac-clock-format`、`steam-title-defaults`）。
 
 ## 登录
 

@@ -52,7 +52,6 @@ if options.selftestStall { StallSelfTest.run(options) }
 if options.selftestPill { PillSelfTest.run(options) }
 if options.selftestSettings { SettingsSelfTest.run(options, overrides: settingsOverrides) }
 if options.selftestRemotePlay { RemotePlaySelfTest.run() }
-if options.selftestStream { StreamSelfTest.run() }
 if options.selftestPointer { PointerSelfTest.run() }
 if options.selftestGameLayers { GameLayerSelfTest.run() }
 if options.reimageRootfs != nil { CreateDiskCLI.reimage(options) }
@@ -103,7 +102,7 @@ if !Supervisor.isChild {
     Supervisor.run { try Options.resolve(CommandLine.arguments, settings: LauncherSettings()).0 }
 }
 if options.needsDisk { FirstRun.run(settings: settings) }
-settings.noteBoot(overrides: settingsOverrides, autoCapture: options.autoCapture)
+settings.noteBoot(overrides: settingsOverrides)
 
 // After a guest reboot, keep the window's size only if the guest display follows the window;
 // otherwise the configured / --display size stands (it may be larger than the window).
@@ -129,9 +128,9 @@ final class Lifecycle: NSObject, NSApplicationDelegate {
     var settingsWindow: SettingsWindowController?
     var settingsContext: SettingsContext?
     var suspender: SuspendController?
-    /// Opens Report a Problem over the VM window.
     var gameProfiles: GameProfileController?
-    var report: (() -> Void)?
+    var startWindow: StartWindowController?
+    var started = false
     private var requestedAt: Date?
     /// SteamOS can take ~2 min to stop (systemd stop-job timeouts) before libkrun exits.
     static let gracePeriod: TimeInterval = 180
@@ -155,6 +154,10 @@ final class Lifecycle: NSObject, NSApplicationDelegate {
 
     func requestShutdown(force: Bool = false) {
         guard requireShrinkFinished() else { return }
+        guard started else {
+            log("exiting before the VM started")
+            exit(0)
+        }
         VMLifecycle.noteUserExit()
         if let at = requestedAt {
             // A terminal ^C reaches both the supervisor and us; its forwarded copy is not a second request.
@@ -194,6 +197,7 @@ final class Lifecycle: NSObject, NSApplicationDelegate {
     /// "Restart VM" (menu / Settings): power the guest off cleanly, then the supervisor boots it
     /// again with the current settings.
     func requestRestart() {
+        guard started else { return }
         guard requireShrinkFinished() else { return }
         VMLifecycle.noteUserExit()
         guard requestedAt == nil, let vm, let progress else { return }
@@ -253,6 +257,7 @@ final class Lifecycle: NSObject, NSApplicationDelegate {
     /// a user's Quit asks first (the suspended state is lost; SuspendController.askQuit, answered
     /// later without a modal loop); logout / restart / shutdown of the Mac does not.
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        if !started { return .terminateNow }
         guard requireShrinkFinished() else { return .terminateCancel }
         if requestedAt == nil, let suspender, suspender.suspended, !Lifecycle.quitBySystem {
             suspender.askQuit { [weak self] in self?.requestShutdown() }
@@ -281,11 +286,15 @@ final class Lifecycle: NSObject, NSApplicationDelegate {
     @objc func menuOverlay() { window?.toggleOverlay() }
     @objc func menuMetalHUD() { window?.toggleMetalHUD() }
     @objc func menuSettings() { if requireShrinkFinished() { settingsWindow?.show() } }
-    @objc func menuReport() { report?() }
 }
 
 extension Lifecycle: NSMenuItemValidation {
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
+        if !started, let action = item.action,
+           [#selector(menuShutdown), #selector(menuRestart), #selector(menuForceQuit), #selector(menuSuspend),
+            #selector(menuFullscreen), #selector(menuGrab), #selector(menuOverlay), #selector(menuMetalHUD)].contains(action) {
+            return false
+        }
         if shrinkingHome, let action = item.action,
            [#selector(menuShutdown), #selector(menuRestart), #selector(menuForceQuit),
             #selector(menuSuspend), #selector(menuSettings)].contains(action) {
@@ -337,10 +346,7 @@ do {
         alert.informativeText = detail
         alert.beginSheetModal(for: window)
     }
-    // Session console log for Report a Problem (run dir, removed when the launcher exits).
-    if let dir = Supervisor.runDir { RollingLog.console.open(dir: dir) }
     console.onLine = { line in
-        RollingLog.console.append(BootProgress.stripANSI(line))
         progress.consoleLine(line)
     }
     let progressPort = try ProgressPort()
@@ -357,12 +363,10 @@ do {
         }
         progressPort.send("shrink-ack")
     }
-    // Log bundles and compact-disk replies share fx.progress with BootProgress.
-    let guestLogs = GuestLogs(port: progressPort)
+    // Compact-disk and memory-reclaim replies share fx.progress with BootProgress.
     let diskCompact = DiskCompact(port: progressPort)
     let memoryReclaim = MemoryReclaim(port: progressPort, automatic: options.memoryReclaim)
     progressPort.start { line in
-        if guestLogs.handle(line) { return }
         if diskCompact.handle(line) { return }
         if memoryReclaim.handle(line) { return }
         progress.guestLine(line)
@@ -394,9 +398,11 @@ do {
     let padPorts = options.headless || !options.gamepad ? [] : try (0..<GamepadBridge.maxPads).map { try PadPort(player: $0) }
     // Clipboard sharing follows the app's activation (ClipboardSync): window only.
     let clipboardPort = options.headless ? nil : try ClipboardPort()
+    let openURLPort = try OpenURLPort()
+    openURLPort.start(openGuestURL)
     let vm = try VM(options: options, display: display, console: console, progressPort: progressPort,
                     clockPort: clockPort, sleepPort: sleepPort, padPorts: padPorts, clipboardPort: clipboardPort,
-                    inputs: inputs, netSocket: Supervisor.netSocket)
+                    openURLPort: openURLPort, inputs: inputs, netSocket: Supervisor.netSocket)
     lifecycle.vm = vm
     // SteamOS drops its page cache while macOS is short of memory and no game runs.
     let previousGameEvent = progress.onGameEvent
@@ -541,20 +547,6 @@ do {
         focusBeforeGamepad?(f)
         gamepad?.setGuestFocus(f)
     }
-    let streamCapture = StreamCapture(presenter: presenter, renderer: renderer, view: wc.view)
-    let streamInput = StreamInput(inputs: inputs!, gamepads: gamepad)
-    let streamDisplay = StreamDisplayControl(begin: { [weak wc] width, height in
-        let maxSide = VM.maxDisplaySide & ~1
-        wc?.beginStreamDisplay(width: min(maxSide, max(2, width & ~1)),
-                               height: min(maxSide, max(2, height & ~1)))
-    }, end: { [weak wc] in wc?.endStreamDisplay() })
-    let streamEnvironment = StreamEnvironment(capture: streamCapture, input: streamInput,
-                                              sound: sound, display: streamDisplay)
-    let streamHost = GameStreamHost(environment: streamEnvironment, hostName: StreamPairingPrompt.hostName)
-    let streamPrompt = StreamPairingPrompt(host: streamHost)
-    let streamStatusSubscription = streamHost.$status.sink { status in
-        if case .streaming = status { gamePause.streaming = true } else { gamePause.streaming = false }
-    }
     let suspender = SuspendController(vm: vm, clock: clockPort, sleepPort: sleepPort, window: wc, presenter: presenter,
                                       stall: stall, gamePause: gamePause, gpuCounters: gpuCounters)
     suspender.onShutdown = { lifecycle.requestShutdown() }
@@ -566,70 +558,29 @@ do {
         clipboard?.vmPaused = paused
         gameStats.vmPaused = paused
         if paused {
-            // Do not accept launches against a frozen guest; resume restores the opt-in listener.
-            streamHost.setEnabled(false)
             activity.map(ProcessInfo.processInfo.endActivity)
             activity = nil
         } else if activity == nil {
             activity = beginVMActivity()
-            streamHost.setEnabled(settings.streamingHost)
         }
     }
     lifecycle.suspender = suspender
-    let streamSubscription = settings.$streamingHost.receive(on: DispatchQueue.main).sink { on in
-        streamHost.setEnabled(on && !suspender.paused)
-    }
     sleepPort?.start { line in suspender.sleepPortLine(line, allowed: lifecycle.canPause) }
     wc.onWakeRequest = { what in suspender.resume(origin: what) }
     wc.onGuestSizeRequest = { w, h in vm.resizeDisplay(width: w, height: h) }
-    let settingsContext = SettingsContext(settings: settings, sound: sound, restart: { lifecycle.requestRestart() },
+    let settingsContext = SettingsContext(settings: settings, sound: sound, restart: nil,
                                           vmHasPad: gamepad != nil, vmHasSound: vm.soundControl != nil,
-                                          diskPath: options.disks.first?.path, streamHost: streamHost,
-                                          compactDisk: diskCompact)
-    gamepad?.onInputMonitoringNeeded = { needed in
-        settingsContext.needsInputMonitoring = needed
-    }
+                                          diskPath: options.disks.first?.path)
     settingsContext.requestInputMonitoring = {
         gamepad?.requestInputMonitoring()
+    }
+    gamepad?.onInputMonitoringNeeded = { needed in
+        settingsContext.needsInputMonitoring = needed
     }
     let settingsWindow = SettingsWindowController(context: settingsContext)
     lifecycle.settingsContext = settingsContext
     lifecycle.settingsWindow = settingsWindow
     wc.onOpenSettings = { lifecycle.menuSettings() }
-    /// `text`: a description to start from (the notice after a game closed).
-    func openReport(_ origin: String, on parent: NSWindow, text: String? = nil) {
-        wc.releasePointer()
-        let context = ReportContext(origin: origin, options: options, runDir: Supervisor.runDir, guest: guestLogs,
-                                    captureScreenshot: { done in wc.captureWindow { drawable, _ in done(drawable) } },
-                                    controllerDiagnostics: { gamepad?.diagnosticLines().joined(separator: "\n") ?? "No gamepad bridge" })
-        MainActor.assumeIsolated {
-            let model = ReportSheet.present(on: parent, context: context)
-            if let text, model.text.isEmpty { model.text = text }
-        }
-    }
-    lifecycle.report = { openReport("menu", on: wc.window) }
-    settingsContext.reportProblem = { openReport("settings", on: settingsWindow.window) }
-    wc.stallView.onReport = { openReport("stall", on: wc.window) }
-    // From the Mac a game that crashed and one that was quit look the same (its process and GPU
-    // contexts go away; LineScanner.isTeardown), so nothing is reported by itself: after a game
-    // the player saw closes after a short session or under memory pressure
-    // (GameSessionTracker.offersReportAfterExit), a notice offers Report… with this session's logs.
-    gameStats.onGameEnd = { id, title, playS, launched, how in
-        guard how == .exit, launched,
-              GameSessionTracker.offersReportAfterExit(playS: playS,
-                                                       hostPressure: HostMemory.current().pressure)
-        else { return }
-        let minutes = max(1, (playS + 30) / 60)
-        wc.noticeView.show(symbol: "questionmark.circle.fill", tint: 0x66c0f4,
-                           title: String(localized: "\(title) closed"),
-                           detail: String(localized: "Did it close by itself? Report it with the logs of this session."),
-                           link: String(localized: "Report…"), duration: 12) {
-            openReport("game", on: wc.window,
-                       text: String(localized: "\(title) (Steam app \(String(id))) closed by itself after \(minutes) min of play."))
-        }
-    }
-    // A game starting while macOS is under memory pressure: the VM's RAM gets compressed and
-    // swapped, and games stutter or close (a 24 GB Mac with 28 GB of swap in use, STEAMAC report).
     gameStats.onGameStart = { id in
         let memory = HostMemory.current()
         guard memory.pressure == "warning" || memory.pressure == "critical" else { return }
@@ -665,45 +616,60 @@ do {
         }
     }
     hostDisk?.start()
-    MainActor.assumeIsolated { ReportControl.open = { openReport("control", on: wc.window) } }
-    MainMenu.install(target: lifecycle, settings: #selector(Lifecycle.menuSettings), report: #selector(Lifecycle.menuReport),
+    MainMenu.install(target: lifecycle, settings: #selector(Lifecycle.menuSettings),
                      restart: #selector(Lifecycle.menuRestart), suspend: #selector(Lifecycle.menuSuspend),
                      shutdown: #selector(Lifecycle.menuShutdown), forceQuit: #selector(Lifecycle.menuForceQuit),
                      fullscreen: #selector(Lifecycle.menuFullscreen), grab: #selector(Lifecycle.menuGrab),
                      overlay: #selector(Lifecycle.menuOverlay), metalHUD: #selector(Lifecycle.menuMetalHUD))
     wc.installMouseMenu()
-    log("input: mouse \(options.mouseMode.rawValue), \(settings.mouseSummary)")
+    log("input: mouse \(options.mouseMode.rawValue), auto-capture default")
     // Nothing reaches a paused VM; while SteamOS sleeps (window up) a button press wakes it.
     gamepad?.intercept = { pressed in
         guard suspender.paused else { return false }
         if pressed && suspender.asleep && !suspender.suspended { suspender.resume(origin: "controller button") }
         return true
     }
-    wc.show()
-    // Not active after all (launched in the background): start muted / paused; the activation
-    // notifications take over from here.
-    DispatchQueue.main.async {
-        sound.setAppActive(NSApp.isActive)
-        gamePause.setAppActive(NSApp.isActive)
-        clipboard?.setAppActive(NSApp.isActive)
-    }
-    if shrinkBoot || settings.showOverlay { wc.overlay.show() }
-    if options.fullscreen && !wc.window.styleMask.contains(.fullScreen) { wc.window.toggleFullScreen(nil) }
-    gamepad?.start()
-    if let d = options.inputSelftestDelay { InputSelfTest.schedule(after: d, window: wc, gamepad: gamepad) }
-    if let d = options.resizeSelftestDelay {
-        ResizeSelfTest.start(after: d, window: wc, display: display, progress: progress,
-                             base: (options.frameDumpPath as NSString).deletingPathExtension, dump: dumpFrames)
-    }
-    if let path = options.controlFifo {
-        DebugControl.start(path: path, window: wc, progress: progress, settingsWindow: settingsWindow, gamepad: gamepad) { dumpFrames(to: $0) }
-    }
-    console.start()
-    vm.start()
     let mainWatchdog = MainThreadWatchdog()
-    mainWatchdog.start()
+    func beginSession() {
+        guard !lifecycle.started else { return }
+        lifecycle.started = true
+        lifecycle.startWindow?.dismiss()
+        settingsContext.restart = { lifecycle.requestRestart() }
+        settingsContext.compactDisk = diskCompact
+        wc.show()
+        // Not active after all (launched in the background): start muted / paused; the activation
+        // notifications take over from here.
+        DispatchQueue.main.async {
+            sound.setAppActive(NSApp.isActive)
+            gamePause.setAppActive(NSApp.isActive)
+            clipboard?.setAppActive(NSApp.isActive)
+        }
+        if shrinkBoot || settings.showOverlay { wc.overlay.show() }
+        if options.fullscreen && !wc.window.styleMask.contains(.fullScreen) { wc.window.toggleFullScreen(nil) }
+        gamepad?.start()
+        if let d = options.inputSelftestDelay { InputSelfTest.schedule(after: d, window: wc, gamepad: gamepad) }
+        if let d = options.resizeSelftestDelay {
+            ResizeSelfTest.start(after: d, window: wc, display: display, progress: progress,
+                                 base: (options.frameDumpPath as NSString).deletingPathExtension, dump: dumpFrames)
+        }
+        if let path = options.controlFifo {
+            DebugControl.start(path: path, window: wc, progress: progress, settingsWindow: settingsWindow, gamepad: gamepad) { dumpFrames(to: $0) }
+        }
+        console.start()
+        vm.start()
+        mainWatchdog.start()
+    }
+    let waitsForStart = options.controlFifo == nil && options.inputSelftestDelay == nil && options.resizeSelftestDelay == nil
+    if waitsForStart {
+        let start = StartWindowController(onStart: beginSession, onSettings: { lifecycle.menuSettings() })
+        start.onCloseRequest = { NSApp.terminate(nil) }
+        lifecycle.startWindow = start
+        start.show()
+    } else {
+        beginSession()
+    }
     withExtendedLifetime((presenter, gamepad, progressPort, supervisorWatch, perfSubscription, gamePause, frameCap, suspender, clipboard,
-                          gameStats, hostDisk, mainWatchdog, streamCapture, streamInput, streamHost, streamPrompt, streamSubscription, streamStatusSubscription)) {
+                          gameStats, hostDisk, mainWatchdog, openURLPort)) {
         app.run()
     }
 } catch let error as DiskLock.InUse {

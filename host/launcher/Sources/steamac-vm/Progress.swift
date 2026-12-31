@@ -28,7 +28,7 @@ enum GuestFocus: Equatable {
 
 /// Wire names shared by requested profiles and the guest's independently reported game-gfx.
 enum GuestGraphicsPath: String, Codable, CaseIterable, Identifiable {
-    case vulkan, dxmt, gptk
+    case vulkan, dxmt
     var id: String { rawValue }
 }
 
@@ -547,8 +547,8 @@ struct LineSplitter {
 }
 
 /// The `fx.progress` virtio-console port: guest writes lines, the launcher reads them; the
-/// launcher writes requests the other way (`collect-logs <id>`, GuestLogs; `compact-disk <id>`,
-/// DiskCompact).
+/// launcher writes requests the other way (`compact-disk <id>`, DiskCompact; and the
+/// profile/launch requests in GameProfiles.swift).
 final class ProgressPort {
     static let name = "fx.progress"
     /// Handed to libkrun: guest -> host data is written here.

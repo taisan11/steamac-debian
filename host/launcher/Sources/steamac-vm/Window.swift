@@ -135,7 +135,7 @@ final class WindowController: NSObject, NSWindowDelegate {
     var onSuspendRequest: (() -> Void)?
     /// Cmd+, while the VM window has the keyboard (keys otherwise all go to the guest).
     var onOpenSettings: (() -> Void)?
-    /// Launcher settings (live values: overlay, follow window size, mouse auto-capture).
+    /// Launcher settings (live values: overlay, follow window size, mouse capture).
     let settings: LauncherSettings
     private var subscriptions: [AnyCancellable] = []
     /// FX boot/shutdown overlay, layered over the Metal view.
@@ -211,7 +211,6 @@ final class WindowController: NSObject, NSWindowDelegate {
     /// `pixelScale`.
     var onGuestSizeRequest: ((Int, Int) -> Void)?
     private var requestedGuestSize: (Int, Int)
-    private var preStreamGuestSize: (Int, Int)
     private var guestResizeWork: DispatchWorkItem?
     private var inFullScreenTransition = false
     private var lastNotchInset: CGFloat = 0
@@ -232,7 +231,6 @@ final class WindowController: NSObject, NSWindowDelegate {
         let guest = WindowController.guestSize(points: CGSize(width: width, height: height), scale: pixelScale)
         self.scanoutSize = guest
         self.requestedGuestSize = guest
-        self.preStreamGuestSize = guest
         let rect = NSRect(x: 0, y: 0, width: width, height: height)
         let screen = WindowController.targetScreen()
         window = VMWindow(contentRect: rect, styleMask: [.titled, .closable, .miniaturizable, .resizable],
@@ -380,32 +378,8 @@ final class WindowController: NSObject, NSWindowDelegate {
     var holdGuestSize = false {
         didSet {
             updateFrameGeneration()
-            if oldValue && !holdGuestSize {
-                if restoreStreamDisplay { endStreamDisplay() } else { scheduleGuestResize() }
-            }
+            if oldValue && !holdGuestSize { scheduleGuestResize() }
         }
-    }
-    /// Separate from the suspend hold: ending a stream must not release a paused VM's hold.
-    private var streamHoldsGuestSize = false
-    private var restoreStreamDisplay = false
-
-    func beginStreamDisplay(width: Int, height: Int) {
-        if !streamHoldsGuestSize && !restoreStreamDisplay { preStreamGuestSize = requestedGuestSize }
-        streamHoldsGuestSize = true
-        restoreStreamDisplay = false
-        guestResizeWork?.cancel()
-        requestedGuestSize = (width, height)
-        onGuestSizeRequest?(width, height)
-    }
-
-    func endStreamDisplay() {
-        guard streamHoldsGuestSize || restoreStreamDisplay else { return }
-        streamHoldsGuestSize = false
-        restoreStreamDisplay = holdGuestSize
-        guard !holdGuestSize else { return }
-        let size = settings.followWindowSize ? guestSizeForWindow() : preStreamGuestSize
-        requestedGuestSize = size
-        onGuestSizeRequest?(size.0, size.1)
     }
     /// One-shot: the window has left full screen.
     var onDidExitFullScreen: (() -> Void)?
@@ -417,7 +391,7 @@ final class WindowController: NSObject, NSWindowDelegate {
         guard settings.followWindowSize else { return }
         let work = DispatchWorkItem { [weak self] in
             guard let self, !self.window.inLiveResize, !self.inFullScreenTransition,
-                  !self.holdGuestSize, !self.streamHoldsGuestSize else { return }
+                  !self.holdGuestSize else { return }
             let size = self.guestSizeForWindow()
             guard size != self.requestedGuestSize else { return }
             self.requestedGuestSize = size
@@ -993,7 +967,7 @@ final class WindowController: NSObject, NSWindowDelegate {
         switch mouseMode {
         case .capture: return true
         case .tablet: return false
-        case .auto: return focusedGame.map { settings.autoCapture(for: $0) } ?? false
+        case .auto: return focusedGame != nil
         }
     }
 
@@ -1017,12 +991,11 @@ final class WindowController: NSObject, NSWindowDelegate {
         log("input: guest focus \(f)")
         guestCursor = nil
         gameCursorReport = nil
-        // Back in Steam / desktop (or a game without auto-capture): give the pointer back.
+        // Back in Steam / desktop: give the pointer back.
         if captured && mouseMode == .auto && !clickCaptures { releasePointer() }
         updateTitle()
-        if let id = focusedGame, mouseMode == .auto {
-            flashStatus(settings.autoCapture(for: id) ? String(localized: "click to capture the mouse (Ctrl+Option releases)")
-                                                      : String(localized: "auto-capture off for \(gameLabel(id)) (Ctrl+Cmd+G captures)"))
+        if focusedGame != nil, mouseMode == .auto {
+            flashStatus(String(localized: "click to capture the mouse (Ctrl+Option releases)"))
         }
     }
 
@@ -1037,27 +1010,6 @@ final class WindowController: NSObject, NSWindowDelegate {
     }
 
     // Mouse menu actions.
-    @objc func toggleGameAutoCapture(_ sender: Any?) {
-        guard let id = focusedGame else { return }
-        let on = !settings.autoCapture(for: id)
-        settings.setAutoCapture(on, for: id)
-        if !on && captured { releasePointer() }
-        updateTitle()
-        flashStatus(on ? String(localized: "auto-capture on for \(gameLabel(id))")
-                       : String(localized: "auto-capture off for \(gameLabel(id))"))
-    }
-
-    @objc func toggleGlobalAutoCapture(_ sender: Any?) {
-        let on = !settings.globalAutoCapture
-        settings.autoCaptureGames = on
-        log("input: auto-capture in games \(on ? "on" : "off") (saved)"
-            + (settings.autoCaptureOverride != nil ? "; --auto-capture still applies to this run" : ""))
-        if captured && !clickCaptures { releasePointer() }
-        updateTitle()
-        flashStatus(settings.globalAutoCapture ? String(localized: "auto-capture in games on")
-                                               : String(localized: "auto-capture in games off"))
-    }
-
     @objc func toggleCaptureNow(_ sender: Any?) { captured ? releasePointer() : grabPointer() }
 
     /// Adds the "Mouse" menu (validated against the current focus each time it opens).
@@ -1067,8 +1019,6 @@ final class WindowController: NSObject, NSWindowDelegate {
         let menu = NSMenu(title: String(localized: "Mouse", comment: "Menu for mouse capture controls"))
         menu.autoenablesItems = true
         let entries: [(LocalizedStringResource, Selector)] = [
-            ("Capture Mouse in This Game", #selector(toggleGameAutoCapture(_:))),
-            ("Auto-Capture Mouse in Games", #selector(toggleGlobalAutoCapture(_:))),
             ("Capture / Release Mouse Now (Ctrl+Cmd+G)", #selector(toggleCaptureNow(_:))),
         ]
         for (title, action) in entries {
@@ -1083,22 +1033,7 @@ final class WindowController: NSObject, NSWindowDelegate {
 
 extension WindowController: NSMenuItemValidation {
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
-        switch item.action {
-        case #selector(toggleGameAutoCapture(_:)):
-            if let id = focusedGame {
-                item.title = String(localized: "Capture Mouse in This Game (\(gameLabel(id)))")
-                item.state = settings.autoCapture(for: id) ? .on : .off
-                return mouseMode == .auto
-            }
-            item.title = String(localized: "Capture Mouse in This Game")
-            item.state = .off
-            return false
-        case #selector(toggleGlobalAutoCapture(_:)):
-            item.state = settings.globalAutoCapture ? .on : .off
-            return mouseMode == .auto
-        default:
-            return inputs != nil
-        }
+        inputs != nil
     }
 }
 
@@ -1213,8 +1148,7 @@ extension WindowController {
     }
 
     /// What decides the cursor changed without the mouse moving: the progress phase, the pause
-    /// card, sleep, the pill, the overlay or the stall card and its "Report…" link coming or
-    /// going, the window becoming key or changing size, the scanout or the focused surface
+    /// card, sleep, the pill, the overlay or the stall card coming or going, the window becoming key or changing size, the scanout or the focused surface
     /// changing (the picture's rectangle), a wmtr layer attaching/hiding/detaching, a capture ending.
     /// Decided from where the pointer is now.
     func refreshHostCursor() {
@@ -1439,7 +1373,7 @@ extension WindowController {
 }
 
 enum MainMenu {
-    static func install(target: AnyObject, settings: Selector, report: Selector, restart: Selector,
+    static func install(target: AnyObject, settings: Selector, restart: Selector,
                         suspend: Selector, shutdown: Selector, forceQuit: Selector, fullscreen: Selector, grab: Selector,
                         overlay: Selector, metalHUD: Selector) {
         let main = NSMenu()
@@ -1448,7 +1382,6 @@ enum MainMenu {
         let appMenu = NSMenu()
         appItem.submenu = appMenu
         appMenu.addItem(item("Settings…", settings, target, key: ","))
-        appMenu.addItem(item("Report a Problem…", report, target))
         appMenu.addItem(.separator())
         // Ctrl+Cmd+S also works while the VM window has the keyboard (WindowController.processKey).
         let suspendItem = item(LocalizedStringResource("Suspend", comment: "App menu: freeze the VM in memory"), suspend, target, key: "s")
@@ -1472,13 +1405,7 @@ enum MainMenu {
         // Ticked by the target's validateMenuItem (follows Settings > Display and Ctrl+Cmd+P).
         viewMenu.addItem(item("Show Metal Performance HUD (Ctrl+Cmd+P)", metalHUD, target))
         adoptHUDMenuItems(target: target, metalHUD: metalHUD)
-        let help = NSMenu(title: String(localized: "Help", comment: "Application help menu"))
-        help.addItem(item("Report a Problem…", report, target))
-        let helpItem = NSMenuItem()
-        helpItem.submenu = help
-        main.addItem(helpItem)
         NSApp.mainMenu = main
-        NSApp.helpMenu = help
     }
 
     /// App menu with Settings… and Quit only (first-run sheet, --selftest-settings).

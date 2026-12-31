@@ -26,13 +26,12 @@ macOS 的 GameController 框架支持的任何控制器（Xbox、DualSense、Dua
 
 **Home / PS 按钮诊断。** 启动器请求 macOS 将此按钮留给客户机，但 macOS 可能覆盖该偏好。
 如果通过 USB 可用而蓝牙不可用，请对比设置 → 操控 → 控制器中的实时 **Home** 指示器，
-并在每种连接方式下按下和松开按钮后发送报告。启动器日志会记录 GameController 是否暴露 Home、
+并在每种连接方式下按下和松开按钮。启动器日志会记录 GameController 是否暴露 Home、
 其系统手势绑定、按钮与配置回调，以及 Home 事件是否已排队到客户机手柄端口；`pad state`
 包含当前 Home 状态。这样可以区分宿主输入处理与客户机交付，而不会假定蓝牙失败就是 DualSense
-直通的问题（DualShock 4 使用虚拟手柄）。`pad state` 以及包含启动器日志的问题报告中的
-`controllers.txt` 还会列出一份被动的 HID 清单（ID、名称、传输方式、用途以及每个设备被或未被
-路由的原因；被排除的设备绝不会被打开，也不会请求输入监控）以及最新的 DualSense 摇杆、原始
-运动传感器和触摸快照及其年龄（STEAMAC-8R/8V）。
+直通的问题（DualShock 4 使用虚拟手柄）。`pad state` 还会列出一份被动的 HID 清单
+（ID、名称、传输方式、用途以及每个设备被或未被路由的原因；被排除的设备绝不会被打开，也不会请求输入监控）
+以及最新的 DualSense 摇杆、原始运动传感器和触摸快照及其年龄（STEAMAC-8R/8V）。
 
 **振动。** 该手柄具有 `FF_RUMBLE`，与真实驱动一样，因此 SDL 和 Steam 可以让它振动——游戏
 通过 Steam Input 经 Steam 的虚拟 Xbox 手柄到达它。uinput 把回放交给用户态驱动：`fx-pad`

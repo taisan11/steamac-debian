@@ -27,16 +27,15 @@ Settings → Controls → Controller → **Appears in SteamOS as**
 
 **ホーム / PS ボタンの診断。** ランチャーは macOS にこのボタンをゲストへ任せるよう要求しますが、macOS が
 その設定を上書きする場合があります。USB では動作するのに Bluetooth では動作しない場合は、
-Settings → Controls → Controller のライブ **Home** インジケーターを比較し、各接続でボタンを押して離した
-後にレポートを送信してください。ランチャーログには GameController が Home を公開しているか、その
+Settings → Controls → Controller のライブ **Home** インジケーターを比較し、各接続でボタンを押して離して
+ください。ランチャーログには GameController が Home を公開しているか、その
 システムジェスチャーの割り当て、ボタンとプロファイルのコールバック、および Home イベントがゲストのパッド
 ポートへキューされたかが記録されます。`pad state` には現在の Home 状態が含まれます。これにより、
 Bluetooth の失敗を DualSense パススルーの問題と決めつけずに (DualShock 4 は仮想パッドを使います)、
-ホスト側の入力処理とゲストへの配送を切り分けられます。`pad state` と、ランチャーログを含む問題レポートの
-`controllers.txt` には、パッシブな HID インベントリー (ID、名前、トランスポート、使用法、各デバイスが
-ルーティングされる/されない理由。除外されたデバイスは決して開かれず、Input Monitoring も要求されません)
-と、最新の DualSense スティック、生のモーションセンサー、タッチのスナップショットとその経過時間も
-含まれます (STEAMAC-8R/8V)。
+ホスト側の入力処理とゲストへの配送を切り分けられます。`pad state` には、パッシブな HID インベントリー
+(ID、名前、トランスポート、使用法、各デバイスがルーティングされる/されない理由。除外されたデバイスは
+決して開かれず、Input Monitoring も要求されません) と、最新の DualSense スティック、生のモーション
+センサー、タッチのスナップショットとその経過時間も含まれます (STEAMAC-8R/8V)。
 
 **ランブル。** パッドは実際のドライバーと同様に `FF_RUMBLE` を持つため、SDL と Steam がランブルさせます
 — ゲームは Steam Input 経由で Steam の仮想 Xbox パッドを通じて届きます。uinput は再生をユーザー空間の

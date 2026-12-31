@@ -11,8 +11,6 @@ final class SettingsContext: ObservableObject {
     let settings: LauncherSettings
     /// Live audio controls; nil without a VM.
     let sound: SoundControl?
-    /// Moonlight host; nil outside the windowed VM process.
-    let streamHost: GameStreamHost?
     /// Graceful guest power-off + relaunch with the new settings; nil without a VM.
     var restart: (() -> Void)?
     /// Whether the running VM has the virtual gamepad / a sound device (next-start state).
@@ -21,9 +19,7 @@ final class SettingsContext: ObservableObject {
     /// The running VM's main disk (nil without a VM).
     let diskPath: String?
     /// Reclaim sparse steamos.img space via guest fstrim (nil without a running VM).
-    let compactDisk: DiskCompact?
-    /// Opens Report a Problem over the Settings window (nil without a VM; set after the window exists).
-    @Published var reportProblem: (() -> Void)?
+    var compactDisk: DiskCompact?
     @Published var restartRequested = false
     /// HID could not open a Steam Controller / composite device: Settings > Controller shows a warning.
     @Published var needsInputMonitoring = false
@@ -34,10 +30,9 @@ final class SettingsContext: ObservableObject {
     var requestInputMonitoring: (() -> Void)?
 
     init(settings: LauncherSettings, sound: SoundControl?, restart: (() -> Void)?, vmHasPad: Bool, vmHasSound: Bool,
-         diskPath: String? = nil, streamHost: GameStreamHost? = nil, compactDisk: DiskCompact? = nil) {
+         diskPath: String? = nil, compactDisk: DiskCompact? = nil) {
         self.settings = settings
         self.sound = sound
-        self.streamHost = streamHost
         self.restart = restart
         self.vmHasPad = vmHasPad
         self.vmHasSound = vmHasSound
@@ -111,16 +106,14 @@ final class DiskCompactAlert: NSObject {
 /// App menu "FX Steam Launcher → Settings…" (Cmd+,): toolbar-style tabs, one SwiftUI form each.
 final class SettingsWindowController: NSObject, NSWindowDelegate {
     enum Tab: Int, CaseIterable {
-        case general, display, mouse, controller, sound, streaming, games, shaders, advanced
+        case general, display, controls, sound, games, shaders, advanced
 
         var name: String {
             switch self {
             case .general: return "general"
             case .display: return "display"
-            case .mouse: return "mouse"
-            case .controller: return "controller"
+            case .controls: return "controls"
             case .sound: return "sound"
-            case .streaming: return "streaming"
             case .games: return "games"
             case .shaders: return "shaders"
             case .advanced: return "advanced"
@@ -131,10 +124,8 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
             switch self {
             case .general: return String(localized: "General")
             case .display: return String(localized: "Display")
-            case .mouse: return String(localized: "Mouse")
-            case .controller: return String(localized: "Controller")
+            case .controls: return String(localized: "Controls")
             case .sound: return String(localized: "Sound")
-            case .streaming: return String(localized: "Streaming")
             case .games: return String(localized: "Games", comment: "Settings tab: per-game profiles")
             case .shaders: return String(localized: "Shaders", comment: "Settings tab: shader compilation and cache")
             case .advanced: return String(localized: "Advanced")
@@ -145,10 +136,8 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
             switch self {
             case .general: return "gearshape"
             case .display: return "display"
-            case .mouse: return "computermouse"
-            case .controller: return "gamecontroller"
+            case .controls: return "gamecontroller"
             case .sound: return "speaker.wave.2"
-            case .streaming: return "antenna.radiowaves.left.and.right"
             case .games: return "gamecontroller"
             case .shaders: return "square.stack.3d.up"
             case .advanced: return "slider.horizontal.3"
@@ -160,10 +149,8 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
             switch self {
             case .general: return 830
             case .display: return 600
-            case .mouse: return 470
-            case .controller: return 620
+            case .controls: return 760
             case .sound: return 440
-            case .streaming: return 560
             case .games: return 620
             case .shaders: return 780
             case .advanced: return 720
@@ -171,7 +158,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         }
     }
 
-    /// Nine tabs with their Russian titles ("Дополнительно") fit the toolbar without its overflow menu
+    /// Tabs with their Russian titles ("Дополнительно") fit the toolbar without its overflow menu
     static let width: CGFloat = 690
     let window: NSWindow
     private let tabs: SettingsTabController
@@ -205,15 +192,15 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
                         context.settings.$virtualPad.map { _ in () }.eraseToAnyPublisher(),
                         context.settings.$padType.map { _ in () }.eraseToAnyPublisher()] {
             subscriptions.append(changes.dropFirst().receive(on: DispatchQueue.main).sink { [weak self] in
-                guard let self, self.tabs.selectedTabViewItemIndex == Tab.controller.rawValue else { return }
-                self.fit(.controller)
+                guard let self, self.tabs.selectedTabViewItemIndex == Tab.controls.rawValue else { return }
+                self.fit(.controls)
             })
         }
         fit(.general)
     }
 
     private func fit(_ tab: Tab) {
-        let height = tab == .controller && context.showsInputMonitoringWarning ? 700 : tab.height
+        let height = tab == .controls && context.showsInputMonitoringWarning ? 840 : tab.height
         let size = NSSize(width: SettingsWindowController.width, height: height)
         let frame = window.frameRect(forContentRect: NSRect(origin: .zero, size: size))
         var f = window.frame
@@ -275,10 +262,8 @@ private struct SettingsTabRoot: View {
                 switch tab {
                 case .general: GeneralTab()
                 case .display: DisplayTab()
-                case .mouse: MouseTab()
-                case .controller: ControllerTab()
+                case .controls: ControlsTab()
                 case .sound: SoundTab()
-                case .streaming: StreamingTab()
                 case .games: ProfilesTab()
                 case .shaders: ShadersTab()
                 case .advanced: AdvancedTab()
@@ -341,120 +326,6 @@ private struct ExperimentalBadge: View {
             .padding(.horizontal, 6)
             .padding(.vertical, 1)
             .overlay(Capsule().strokeBorder(Color.orange.opacity(0.7)))
-    }
-}
-
-private struct StreamingTab: View {
-    @EnvironmentObject var context: SettingsContext
-
-    var body: some View {
-        if let host = context.streamHost {
-            StreamingHostForm(host: host)
-        } else {
-            Form {
-                Section {
-                    Text("Moonlight streaming is available while SteamOS is running in a window. It is unavailable in headless mode or without a running VM.")
-                        .foregroundStyle(.secondary)
-                }
-            }
-        }
-    }
-}
-
-private struct StreamingHostForm: View {
-    @ObservedObject var host: GameStreamHost
-    @EnvironmentObject var settings: LauncherSettings
-    @State private var revokeClient: StreamClient?
-
-    private var status: String {
-        switch host.status {
-        case .off: return String(localized: "Off")
-        case .listening: return String(localized: "Listening as \(StreamPairingPrompt.hostName)")
-        case .failed(let reason): return String(localized: "Failed: \(reason)")
-        case .streaming(let session):
-            let codec = session.codec == .h264 ? "H.264" : "HEVC"
-            return String(localized: "Streaming to \(session.clientName) at \(session.width)×\(session.height)@\(session.fps) \(codec)")
-        }
-    }
-
-    var body: some View {
-        Form {
-            Section {
-                Toggle(isOn: $settings.streamingHost) {
-                    Label2(title: "Enable Moonlight streaming",
-                           detail: String(localized: "Stream SteamOS and its games directly from this Mac. Off by default; only enabled hosts listen on the network."),
-                           now: true)
-                }
-                LabeledContent("Status") { Text(verbatim: status).textSelection(.enabled) }
-                if case .streaming = host.status {
-                    Button("End stream") { host.endSession() }
-                }
-            }
-            Section("Pair a device") {
-                Text("Open Moonlight on your device and select this Mac. Enter the four-digit PIN Moonlight shows in the pairing window on this Mac, then choose SteamOS.")
-                Text("Allow Local Network access when macOS asks. Streaming stops while SteamOS is suspended or asleep and can be started again after it resumes.")
-                    .font(.caption).foregroundStyle(.secondary)
-            }
-            Section("Paired clients") {
-                if host.clients.isEmpty {
-                    Text("No paired clients").foregroundStyle(.secondary)
-                }
-                ForEach(host.clients) { client in
-                    HStack {
-                        VStack(alignment: .leading) {
-                            Text(verbatim: client.name)
-                            Text("Paired \(client.pairedAt.formatted(date: .abbreviated, time: .shortened))")
-                                .font(.caption).foregroundStyle(.secondary)
-                        }
-                        Spacer()
-                        Button("Revoke", role: .destructive) { revokeClient = client }
-                    }
-                }
-            }
-        }
-        .confirmationDialog("Revoke this client's access?", isPresented: Binding(
-            get: { revokeClient != nil }, set: { if !$0 { revokeClient = nil } }
-        ), titleVisibility: .visible) {
-            Button("Revoke", role: .destructive) {
-                if let client = revokeClient { host.revoke(fingerprint: client.fingerprint) }
-                revokeClient = nil
-            }
-            Button("Cancel", role: .cancel) { revokeClient = nil }
-        } message: {
-            Text("The device must pair again to connect. Its current stream will end.")
-        }
-    }
-}
-
-/// Kept with the Settings views so the launcher's string extraction includes the pairing UI.
-struct StreamPairingView: View {
-    let request: StreamPairingRequest
-    @State private var pin = ""
-    @FocusState private var pinFocused: Bool
-
-    private var validPIN: Bool { pin.utf8.count == 4 && pin.utf8.allSatisfy { (48...57).contains($0) } }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Text("Pair Moonlight").font(.headline)
-            Text("Enter the four-digit PIN shown by Moonlight on \(request.clientName).")
-            TextField("PIN", text: $pin)
-                .textFieldStyle(.roundedBorder)
-                .focused($pinFocused)
-                .onChange(of: pin) { _, value in
-                    pin = String(value.filter { $0.isASCII && $0.isNumber }.prefix(4))
-                }
-                .onSubmit { if validPIN { request.submit(pin: pin) } }
-            HStack {
-                Spacer()
-                Button("Cancel") { request.cancel() }.keyboardShortcut(.cancelAction)
-                Button("Pair") { request.submit(pin: pin) }
-                    .keyboardShortcut(.defaultAction).disabled(!validPIN)
-            }
-        }
-        .padding(24)
-        .frame(width: 360)
-        .onAppear { pinFocused = true }
     }
 }
 
@@ -525,13 +396,6 @@ private struct GeneralTab: View {
                 }
             }
             Section {
-                Toggle(isOn: $settings.followMacTime) {
-                    Label2(title: "Use the Mac's time zone and clock format",
-                           detail: String(localized: "SteamOS gets the Mac's time zone and 12/24-hour format at every start, until you change each in SteamOS or Steam."),
-                           now: false, key: .followMacTime)
-                }
-            }
-            Section {
                 Toggle(isOn: $settings.shareClipboard) {
                     Label2(title: "Share clipboard with SteamOS",
                            detail: String(localized: "Text and images copied on the Mac can be pasted in SteamOS (Ctrl+V) and the other way round; up to 1 MB of text and 16 MB images. Desktop Mode included."),
@@ -574,18 +438,6 @@ private struct GeneralTab: View {
                 if AppBundle.resources != nil {
                     Text("Log: \((AppBundle.logPath as NSString).abbreviatingWithTildeInPath)")
                         .font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
-                }
-            }
-            Section {
-                HStack(alignment: .center, spacing: 12) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Report a Problem")
-                        Text("Describe what went wrong and save a report with the logs you choose, to attach to a GitHub issue yourself.")
-                            .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                    }
-                    Spacer()
-                    Button("Report a Problem…") { context.reportProblem?() }
-                        .disabled(context.reportProblem == nil)
                 }
             }
         }
@@ -759,76 +611,7 @@ private struct FrameGenerationStatusText: View {
     }
 }
 
-// MARK: - Mouse
-
-private struct MouseTab: View {
-    @EnvironmentObject var settings: LauncherSettings
-
-    private func choice(_ g: LauncherSettings.Game) -> Binding<Int> {
-        Binding(get: { g.autoCapture.map { $0 ? 1 : 2 } ?? 0 },
-                set: { settings.setAutoCapture($0 == 0 ? nil : $0 == 1, for: g.appid) })
-    }
-
-    var body: some View {
-        Form {
-            Section {
-                Toggle(isOn: $settings.autoCaptureGames) {
-                    Label2(title: "Capture the mouse in games",
-                           detail: String(localized: "While a game has focus, a click captures the pointer (relative motion for mouse-look)."),
-                           now: true, key: .autoCaptureGames)
-                }
-                LabeledContent("Release the mouse") { Text("Ctrl+Option  (Ctrl+Cmd+G toggles)").foregroundStyle(.secondary) }
-                Picker(selection: $settings.cursorSize) {
-                    ForEach(LauncherSettings.CursorSize.allCases, id: \.self) { size in
-                        Text(verbatim: size.title).tag(size)
-                    }
-                } label: {
-                    Label2(title: "SteamOS cursor size", now: false, key: .cursorSize)
-                }
-                LabeledContent("Steam UI and desktop") {
-                    Text("pointer follows the Mac cursor 1:1 (fixed)").foregroundStyle(.secondary)
-                }
-            }
-            Section {
-                if settings.games.isEmpty {
-                    Text("Games appear here after you play them in SteamOS.")
-                        .foregroundStyle(.secondary)
-                }
-                ForEach(settings.games) { g in
-                    HStack {
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(verbatim: g.name ?? String(localized: "Unknown game"))
-                            Text("App ID \(String(g.appid))").font(.caption).foregroundStyle(.secondary)
-                        }
-                        Spacer()
-                        Picker("", selection: choice(g)) {
-                            Text(verbatim: settings.globalAutoCapture ? String(localized: "Default (Auto)") : String(localized: "Default (Off)")).tag(0)
-                            Text("Auto").tag(1)
-                            Text("Off").tag(2)
-                        }
-                        .labelsHidden()
-                        .fixedSize()
-                        Button {
-                            settings.removeGame(g.appid)
-                        } label: {
-                            Image(systemName: "minus.circle.fill").foregroundStyle(.secondary)
-                        }
-                        .buttonStyle(.borderless)
-                        .help("Forget this game")
-                    }
-                }
-            } header: {
-                HStack {
-                    Text("Per game")
-                    Spacer()
-                    Applies(now: true)
-                }
-            }
-        }
-    }
-}
-
-// MARK: - Controller
+// MARK: - Controls
 
 /// Connected GameController gamepads, updated on connect/disconnect, and the player each one is
 /// (GamepadBridge.players).
@@ -853,13 +636,23 @@ final class ControllerMonitor: ObservableObject {
     }
 }
 
-private struct ControllerTab: View {
+private struct ControlsTab: View {
     @EnvironmentObject var settings: LauncherSettings
     @EnvironmentObject var context: SettingsContext
     @StateObject private var monitor = ControllerMonitor()
 
     var body: some View {
         Form {
+            Section {
+                LabeledContent("Release the mouse") { Text("Ctrl+Option  (Ctrl+Cmd+G toggles)").foregroundStyle(.secondary) }
+                Picker(selection: $settings.cursorSize) {
+                    ForEach(LauncherSettings.CursorSize.allCases, id: \.self) { size in
+                        Text(verbatim: size.title).tag(size)
+                    }
+                } label: {
+                    Label2(title: "SteamOS cursor size", now: false, key: .cursorSize)
+                }
+            }
             Section {
                 if context.showsInputMonitoringWarning {
                     VStack(alignment: .leading, spacing: 8) {
@@ -1594,34 +1387,6 @@ private struct AdvancedTab: View {
                            detail: String(localized: "Prepares the patched FEX runtime for Easy Anti-Cheat games in the guest (the build needs clang, cmake, ninja, lld and git in the guest; install Proton Experimental, Proton EasyAntiCheat Runtime and enable SSH first). Next start."),
                            now: false, key: .experimentalGameSupport, experimental: true)
                 }
-                Toggle(isOn: Binding(get: { settings.gptk }, set: { enabled in
-                    if enabled && !GPTK.validFramework(settings.gptkFramework) {
-                        chooseGPTK()
-                    } else {
-                        settings.gptk = enabled
-                    }
-                })) {
-                    Label2(title: "Allow GPTK (D3D11 and D3D12)",
-                           detail: String(localized: "Requires Rosetta and your own D3DMetal.framework from Apple. After restarting the VM, select SteamMac D3DMetal in the game’s Steam compatibility settings. Only enable this for a trusted VM: games send graphics commands to a process on your Mac."),
-                           now: false, key: .gptk, experimental: true)
-                }
-                if settings.gptk {
-                    VStack(alignment: .leading, spacing: 6) {
-                        HStack {
-                            Text(verbatim: (settings.gptkFramework as NSString).abbreviatingWithTildeInPath)
-                                .font(.callout).foregroundStyle(.secondary)
-                                .lineLimit(2).truncationMode(.middle).textSelection(.enabled)
-                            Spacer()
-                            Button("Choose Framework…") { chooseGPTK() }
-                        }
-                        if let reason = GPTK(framework: settings.gptkFramework).unavailableReason {
-                            Text("GPTK will stay off. \(reason)").font(.caption).foregroundStyle(.red)
-                        } else {
-                            Text("Requires Proton 11.0 (ARM64). GPTK uses a separate prefix. Back up local saves before switching.")
-                                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                        }
-                    }
-                }
             }
             Section {
                 HStack {
@@ -1635,7 +1400,7 @@ private struct AdvancedTab: View {
         .confirmationDialog("Reset all FX Steam Launcher settings to their defaults?", isPresented: $confirmReset) {
             Button("Reset", role: .destructive) { settings.resetAll() }
         } message: {
-            Text("Per-game mouse settings and the chosen disk image are forgotten too.")
+            Text("Per-game profiles and the chosen disk image are forgotten too.")
         }
     }
 
@@ -1823,24 +1588,6 @@ private struct AdvancedTab: View {
         panel.allowsMultipleSelection = false
         if !settings.sharedFolder.isEmpty { panel.directoryURL = URL(fileURLWithPath: settings.sharedFolder) }
         if panel.runModal() == .OK, let url = panel.url { settings.sharedFolder = url.path }
-    }
-
-    private func chooseGPTK() {
-        let panel = NSOpenPanel()
-        panel.title = String(localized: "Choose D3DMetal.framework")
-        panel.allowedContentTypes = [.framework]
-        if !settings.gptkFramework.isEmpty {
-            panel.directoryURL = URL(fileURLWithPath: settings.gptkFramework).deletingLastPathComponent()
-        }
-        guard panel.runModal() == .OK, let url = panel.url else { return }
-        guard GPTK.validFramework(url.path) else {
-            let alert = NSAlert()
-            alert.messageText = String(localized: "Choose a complete D3DMetal.framework from Apple’s Game Porting Toolkit.")
-            alert.runModal()
-            return
-        }
-        settings.gptkFramework = url.path
-        settings.gptk = true
     }
 
     private func chooseWmtrLibrary() {

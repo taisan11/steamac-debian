@@ -1,5 +1,4 @@
-//! Base64 (standard alphabet, padded) and SHA-256 for the log bundle transfer
-//! (`logs <id> <chunk>` / `logs-end <id> <sha256>`), hex for HID reports on fx.pad; no crates needed.
+//! Base64 and SHA-256 for protocol payloads, hex for HID reports on fx.pad; no crates needed.
 
 const B64: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 

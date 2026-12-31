@@ -49,7 +49,6 @@ enum Supervisor {
     private static let signalQueue = DispatchQueue(label: "steamac.signals")
     // Accessed only on signalQueue.
     nonisolated(unsafe) private static var childPid: pid_t = 0
-    nonisolated(unsafe) private static var offerCancelled = false
     /// The running VM process (0 between boots).
     static var vmPid: pid_t { signalQueue.sync { childPid } }
     nonisolated(unsafe) private static var signalSources: [DispatchSourceSignal] = []
@@ -86,8 +85,6 @@ enum Supervisor {
         } catch {
             fatal("cannot create \(dir): \(error)")
         }
-        RollingLog.launcher.open(dir: dir)
-
         var savedTermios: termios?
         if Console.ownsTerminal {
             var t = termios()
@@ -117,22 +114,12 @@ enum Supervisor {
         }
 
         // Forward termination/dump signals to the VM process (it implements the policy:
-        // first request = guest power key, a later one = force quit). Without a VM, a
-        // termination signal cancels the offer, including while exit reports are flushing
-        // before any AppKit run loop exists to handle the dismissal.
+        // first request = guest power key, a later one = force quit).
         for sig in [SIGINT, SIGTERM, SIGHUP, SIGUSR1] {
             signal(sig, SIG_IGN)
             let s = DispatchSource.makeSignalSource(signal: sig, queue: signalQueue)
             s.setEventHandler {
-                if childPid > 0 {
-                    kill(childPid, sig)
-                } else if sig != SIGUSR1 && !offerCancelled {
-                    offerCancelled = true
-                    DispatchQueue.main.async {
-                        guard signalQueue.sync(execute: { offerCancelled }) else { return }
-                        MainActor.assumeIsolated { CrashOffer.dismiss() }
-                    }
-                }
+                if childPid > 0 { kill(childPid, sig) }
             }
             s.resume()
             signalSources.append(s)
@@ -290,15 +277,6 @@ enum Supervisor {
             if status == 0 {
                 log("guest powered off (VM exit status 0): launcher exiting")
             }
-            // Unexpected exit (crash, error): offer Report a Problem before cleaning up (the
-            // report reads this session's logs from the run dir).
-            if VMLifecycle.unexpectedExit(status: status, runDir: dir), CrashOffer.wanted(o) {
-                MainActor.assumeIsolated {
-                    CrashOffer.run(status: status, options: o, runDir: dir, cancelled: {
-                        signalQueue.sync { offerCancelled }
-                    })
-                }
-            }
             cleanup()
             exit(status)
         }
@@ -335,7 +313,6 @@ enum Supervisor {
         }
         signalQueue.sync {
             childPid = pid
-            offerCancelled = false
         }
         defer { signalQueue.sync { childPid = 0 } }
         var exit = VMExit(status: 1, pid: pid)

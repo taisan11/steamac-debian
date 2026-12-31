@@ -21,7 +21,6 @@
     no_recommendation: ["No eligible profile yet.", "Aún no hay un perfil apto.", "Пока нет подходящего профиля.", "暂无符合条件的配置。"],
     players: ["Players", "Jugadores", "Игроки", "玩家"], unknown: ["Unknown", "Desconocido", "Неизвестно", "未知"],
     no_env: ["None", "Ninguna", "Нет", "无"], vulkan: ["Vulkan", "Vulkan", "Vulkan", "Vulkan"], dxmt: ["DXMT", "DXMT", "DXMT", "DXMT"],
-    gptk: ["GPTK (D3DMetal)", "GPTK (D3DMetal)", "GPTK (D3DMetal)", "GPTK (D3DMetal)"],
     early: ["Early exit", "Salida temprana", "Ранний выход", "提前退出"], low1: ["1% low FPS", "1% low FPS", "1% low FPS", "1% 低帧率"],
     game_mem: ["Game MiB", "Juego MiB", "Игра МиБ", "游戏 MiB"], host_mem: ["VM process MiB", "Proceso VM MiB", "Процесс ВМ МиБ", "虚拟机进程 MiB"],
     loading: ["Loading statistics…", "Cargando estadísticas…", "Загрузка статистики…", "正在加载统计…"],

@@ -30,7 +30,6 @@ final class SoundControl {
     private var userMute = false
     private var muteInBackground = true
     private var appActive = true
-    private var streamMuted = false
     /// Last (gain, mute) sent to libkrun.
     private var applied: (gain: Float, mute: Bool)?
     /// Bumped to cancel a running fade.
@@ -150,13 +149,6 @@ final class SoundControl {
         push(fade: true)
     }
 
-    /// Session-only host mute; the guest PCM tap remains unaffected.
-    func setStreamingMuted(_ muted: Bool) {
-        guard streamMuted != muted else { return }
-        streamMuted = muted
-        push(fade: false)
-    }
-
     /// Muted only because the app is in the background.
     var backgroundMuted: Bool { muteInBackground && !appActive && !userMute }
 
@@ -169,7 +161,7 @@ final class SoundControl {
         guard control != nil, setVolume != nil else { return }
         fadeGeneration += 1
         let gain = Float(max(0, min(1, volume)))
-        let mute = userMute || streamMuted || (muteInBackground && !appActive)
+        let mute = userMute || (muteInBackground && !appActive)
         guard let prev = applied else { return send(gain, mute) }
         if prev.gain == gain && prev.mute == mute { return }
         guard fade, prev.mute != mute, gain > 0 else { return send(gain, mute) }

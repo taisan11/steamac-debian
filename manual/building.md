@@ -16,8 +16,6 @@
   roughly 60+ GiB free for the sparse disk images and kernel/rootfs build volume.
 - For DXMT x86-64 PE builds: Rosetta (`softwareupdate --install-rosetta`) and a `linux/amd64`
   Docker container.
-- Optional GPTK/Neptune: Apple's `D3DMetal.framework` and `DXIL` DLLs are only needed for the
-  optional GPTK path, not for the default build.
 
 Everything is written under `work/` (ignored by git).
 
@@ -29,7 +27,6 @@ Everything is written under `work/` (ignored by git).
 ./build.sh guest      # guest side only (kernel + Debian rootfs/disk)
 ./build.sh guest-artifacts  # guest artifacts for packaging
 ./build.sh dxmt       # DXMT/wmtr host executor + guest payloads
-./build.sh d3dmetal   # Neptune/D3DMetal adapter + payload
 ```
 
 `build.sh` is the entry point; individual scripts below can be rerun independently.
@@ -39,8 +36,7 @@ Everything is written under `work/` (ignored by git).
 ```sh
 host/kosmickrisp/build.sh        # KosmicKrisp (the only host Vulkan driver)
 host/libepoxy/build.sh           # libepoxy 1.5.10
-host/virglrenderer/build.sh --neptune
-host/virglrenderer/build-neptune-d3dmetal.sh
+host/virglrenderer/build.sh
 host/libkrun/build.sh
 host/shader-store/build.sh
 host/dxmt/build.sh               # DXMT host executor + PE/unix payloads
@@ -116,7 +112,7 @@ launcher (`ssh -p 2222 steam@127.0.0.1`, default password `steam`; the release a
 per-disk password and stores it in the Keychain).
 
 Useful debug flags include `--perf-stats`, `--log FILE`, `--frame-dump PNG`, `--no-net`,
-`--no-sound`, `--headless`, `--control-fifo PATH`, `--selftest-*`, and `--gptk PATH`.
+`--no-sound`, `--headless`, `--control-fifo PATH`, `--selftest-*`.
 
 ## Tests and checks
 
@@ -142,7 +138,6 @@ work/out/steamac-vm --selftest-settings --selftest-out DIR
 work/out/steamac-vm --selftest-overlay --selftest-out DIR
 work/out/steamac-vm --selftest-pill --selftest-out DIR
 work/out/steamac-vm --selftest-remote-play
-work/out/steamac-vm --selftest-stream
 ```
 
 With a booted VM, `--input-selftest`, `--resize-selftest`, `--frame-dump` and `--control-fifo`

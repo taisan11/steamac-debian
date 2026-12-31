@@ -17,15 +17,19 @@ DRM セッションの下で Steam Big Picture として直接起動します。
 - **KosmicKrisp 専用**: MoltenVK を削除。Apple Silicon の **macOS 27 以降**が必要です。
 - **Debian ゲスト・Big Picture のみ**: Debian trixie minimal を単一の rootfs + home GPT ディスク (ext4) で運用。
   Desktop Mode、Plasma、A/B スロット、initramfs はありません。`gamescope` DRM セッション
-  (`trixie-backports` contrib の 3.16.22) が `--steam` 統合付きで Steam Big Picture を実行し、レガシーな
+  (`trixie-backports` contrib の 3.16.22) が `--steam` 統合付きで Steam Big Picture を実行します。
+  SteamOS はランチャーの Start ウィンドウで **Start SteamOS** を押した後にのみ起動します。レガシーな
   `sway` セッションは `steamac.session=sway` で利用できます。
 - **DXMT が既定**: Windows ゲームは既定で DXMT (D3D11/10 を Metal へ直接変換) を使用し、ゲーム別プロファイルで
-  Vulkan / GPTK を選択できます。ホスト実行系は `wmtr` (`libwmtr_host.dylib`)、DXMT はゲストペイロードに同梱です。
-- **軽量なホストとカーネル**: クラッシュレポート (Sentry)、ゲーム統計、Sparkle/自動更新はありません。
-  ゲストカーネルは 7.2.9 の最小構成で、`CONFIG_MODULES=n`、Frame/SteamOS 専用ドライバーや未使用ファイルシステムを除去しています。
+  Vulkan を選択できます。ホスト実行系は `wmtr` (`libwmtr_host.dylib`)、DXMT はゲストペイロードに同梱です。
+- **軽量なホストとカーネル**: クラッシュレポート (Sentry)、問題レポート、Moonlight ストリーミング、GPTK、ゲーム統計、
+  Sparkle/自動更新はありません。ゲストカーネルは 7.2.9 の最小構成で、`CONFIG_MODULES=n`、Frame/SteamOS 専用
+  ドライバーや未使用ファイルシステムを除去しています。
 - **ホスト表示パスの改善**: ダブルバッファ scanout とメインスレッド外でのアップロード待ち、DXMT ゲームレイヤーが
   画面を覆っている間の scanout アップロード省略、MetalFX super resolution / 2× frame generation、render scale
   (25–100%)、DXMT のフレームレート上限 (前景/背景/非表示)、リフレッシュレート等の設定を追加。
+- **ゲスト統合**: Mac のタイムゾーンと 12/24 時間形式が常にゲストへ渡されます。SteamOS 内で開かれた
+  http(s) リンクは Mac の既定ブラウザへ渡されます。
 - **互換性ヘルパー**:
   - ゲーム別 GPU identity (`STEAMAC_GPU_VENDOR=amd|nvidia`、Mesa Venus パッチ) とゲーム別マイク無効化;
   - DOOM Eternal ランチャーラッパーと `steam-title-defaults` フック;

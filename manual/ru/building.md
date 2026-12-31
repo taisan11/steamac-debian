@@ -17,8 +17,6 @@
   60+ ГиБ свободного места для разреженных образов дисков и тома сборки ядра/rootfs.
 - Для сборки x86-64 PE в DXMT: Rosetta (`softwareupdate --install-rosetta`) и контейнер Docker
   `linux/amd64`.
-- Опционально GPTK/Neptune: `D3DMetal.framework` и DLL `DXIL` от Apple нужны только для
-  опционального пути GPTK, а не для сборки по умолчанию.
 
 Всё записывается в `work/` (игнорируется git).
 
@@ -30,7 +28,6 @@
 ./build.sh guest      # guest side only (kernel + Debian rootfs/disk)
 ./build.sh guest-artifacts  # guest artifacts for packaging
 ./build.sh dxmt       # DXMT/wmtr host executor + guest payloads
-./build.sh d3dmetal   # Neptune/D3DMetal adapter + payload
 ```
 
 `build.sh` — точка входа; отдельные скрипты ниже можно перезапускать независимо.
@@ -40,8 +37,7 @@
 ```sh
 host/kosmickrisp/build.sh        # KosmicKrisp (the only host Vulkan driver)
 host/libepoxy/build.sh           # libepoxy 1.5.10
-host/virglrenderer/build.sh --neptune
-host/virglrenderer/build-neptune-d3dmetal.sh
+host/virglrenderer/build.sh
 host/libkrun/build.sh
 host/shader-store/build.sh
 host/dxmt/build.sh               # DXMT host executor + PE/unix payloads
@@ -120,7 +116,7 @@ dev-лаунчере (`ssh -p 2222 steam@127.0.0.1`, пароль по умол�
 генерирует пароль для каждого диска и хранит его в связке ключей).
 
 Полезные отладочные флаги: `--perf-stats`, `--log FILE`, `--frame-dump PNG`, `--no-net`, `--no-sound`,
-`--headless`, `--control-fifo PATH`, `--selftest-*` и `--gptk PATH`.
+`--headless`, `--control-fifo PATH`, `--selftest-*`.
 
 ## Тесты и проверки
 
@@ -146,7 +142,6 @@ work/out/steamac-vm --selftest-settings --selftest-out DIR
 work/out/steamac-vm --selftest-overlay --selftest-out DIR
 work/out/steamac-vm --selftest-pill --selftest-out DIR
 work/out/steamac-vm --selftest-remote-play
-work/out/steamac-vm --selftest-stream
 ```
 
 С загруженной ВМ `--input-selftest`, `--resize-selftest`, `--frame-dump` и `--control-fifo` проверяют

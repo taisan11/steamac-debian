@@ -45,7 +45,7 @@ final class NoticeCardView: OverlayCardView {
 
     // MARK: showing
 
-    /// Informational only: don't displace a warning or a Report… link, or queue for later.
+    /// Informational only: don't displace a warning, or queue for later.
     func showGameEngine(appid: Int, title: String, path: GuestGraphicsPath, driver: LauncherSettings.VulkanDriver) {
         guard isHidden else { return }
         let engine = path.displayName(driver: driver)

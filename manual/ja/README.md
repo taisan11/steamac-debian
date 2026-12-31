@@ -14,11 +14,10 @@
 | [ランチャーの使い方](using.md) | アプリ、ディスクの作成/再イメージ、ヘルパーコマンド、Steam クライアント、サインイン。 |
 | [設定](settings.md) | 各設定タブ、ゲーム別プロファイル、swap、フレーム上限、render scale、ヘルパー。 |
 | [コントローラー](controllers.md) | ゲームパッド、DualSense パススルー、Steam Controller、マウスとキーボード。 |
-| [Vulkan ドライバー](vulkan-drivers.md) | KosmicKrisp/DXMT/GPTK 経路、GPU identity、Mesa パッチ。 |
-| [ストリーミングとリモートプレイ](streaming.md) | LAN、Steam Remote Play、Moonlight。 |
+| [Vulkan ドライバー](vulkan-drivers.md) | KosmicKrisp/DXMT 経路、GPU identity、Mesa パッチ。 |
+| [リモートプレイ](streaming.md) | LAN ネットワークと Steam Remote Play。 |
 | [サスペンドとスリープ](suspend-and-sleep.md) | VM のメモリサスペンドとゲストのスリープ。 |
 | [クリップボードと共有フォルダー](clipboard-and-shared-folder.md) | Debian ゲストとテキスト、画像、Mac フォルダーを共有。 |
-| [アップデートとプライバシー](privacy-and-updates.md) | ローカルのみのレポート、手動 rootfs 更新、自動アップロードなし。 |
-| [問題の報告](report-a-problem.md) | ローカルに保存される問題レポートの内容。 |
+| [アップデートとプライバシー](privacy-and-updates.md) | 手動 rootfs 更新、自動アップロードなし。 |
 | [仕組み](architecture.md) | Debian ゲスト、gamescope セッション、最小カーネル、ホスト表示/音声パス、ヘルパー。 |
 | [ステータスと制限事項](status.md) | 検証済みの機能と、実験的または未対応の機能。 |

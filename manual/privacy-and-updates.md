@@ -17,8 +17,6 @@
   downloads the release's `debian-rootfs.img.gz`, verifies it, and re-images only partition 1
   (`rootfs`) while keeping `home`. The cached rootfs image is discarded after a disk is created or
   re-imaged.
-- **Report a Problem** saves the report folder **locally** on this Mac; nothing is uploaded. Attach
-  it to a GitHub issue yourself if you want to share it (see [Report a Problem](report-a-problem.md)).
 - The guest's Steam client and games talk to Valve's services and game publishers as they do on
   any Steam installation. Inside the guest, `steamac-ge-proton` contacts GitHub when you run it.
 

@@ -14,17 +14,17 @@
 - Показывать оверлей загрузки/выключения; показывать карточку «Still working…», когда GPU гостя
   простаивает.
 - Открывать в полноэкранном режиме; при закрытии окна: **Shut down SteamOS** или **Suspend**.
-- **Use the Mac's time zone and clock format** (по умолчанию включено): передаёт `steamac.tz=` и
-  `steamac.clock24=` в гость Debian; `steamac-prepare-home`/`steamac-session` обновляют `/etc/localtime`
-  и `TZ`, а `mac-clock-format` обновляет 12/24-часовую настройку Steam. Правки пользователя внутри
-  Steam/SteamOS имеют приоритет.
+- Часовой пояс Mac и 12/24-часовой формат времени всегда передаются гостю (`steamac.tz=`,
+  `steamac.clock24=`); `steamac-prepare-home`/`steamac-session` обновляют `/etc/localtime` и `TZ`, а
+  `mac-clock-format` обновляет 12/24-часовую настройку Steam. Правки пользователя внутри Steam/SteamOS
+  имеют приоритет.
 - Обмен буфером обмена: простой текст/HTML и изображения, опционально скрытые элементы менеджеров
   паролей.
 - Поведение в фоне: **Mute sound**, **Pause the game** (замораживает только игру в фокусе через
   cgroup v2) и **Lower the game's frame rate** для DXMT-игр, пока активно другое приложение (Off / 30 /
   15 fps; при скрытии/сворачивании — 10 fps). Игра продолжает работать, чтобы онлайн-сеансы не
   отключались.
-- Журнал статистики темпа кадров (`--perf-stats`); Report a Problem.
+- Журнал статистики темпа кадров (`--perf-stats`).
 
 ## Экран
 
@@ -45,15 +45,12 @@
   `presentDrawable:afterMinimumDuration:`. Меньше кадров — меньше нагрева/потребления GPU; у генерации
   кадров собственный темп.
 
-## Мышь
+## Управление
 
-- Захватывать мышь в играх; переопределение автозахвата для игры и список игр (переименовать/удалить).
+- Освободить мышь — Ctrl+Option (Ctrl+Cmd+G переключает); в игре в фокусе клик захватывает указатель.
 - **Cursor size**: Small, Medium, Standard/Default, Large, Extra large (по умолчанию — Small). Соответствует
   `steamac.cursor_scale_height`; gamescope использует соответствующие `--cursor-scale-height` / PNG-курсор,
   а запасной вариант со старым sway сопоставляет его с `XCURSOR_SIZE` (`WLR_NO_HARDWARE_CURSORS=1`).
-
-## Контроллер
-
 - Виртуальный контроллер вкл/выкл; выбор физического контроллера; значок игрока у каждого контроллера;
   дополнительные контроллеры как игроки 2–4; замена A/B и X/Y; мёртвая зона; живой тест ввода.
 - Проброс DualSense как настоящего HID-устройства (тачпад, движение, подсветка, вибрация), когда
@@ -68,16 +65,11 @@
   управления увеличен до 10 с (`virtio_snd.msg_timeout_ms=10000`), чтобы разрешение/запуск микрофона не
   мог затормозить PipeWire.
 
-## Стриминг
-
-- Опциональный хост Moonlight (по умолчанию выключен) для игры в запущенном сеансе ВМ с другого
-  устройства; аналогично опциональный LAN Remote Play.
-
 ## Игры (профили для игр)
 
-Хранятся для каждого app id Steam независимо от автозахвата мыши:
+Хранятся для каждого app id Steam:
 
-- **Graphics**: Default (DXMT) / Vulkan / DXMT / GPTK.
+- **Graphics**: Default (DXMT) / Vulkan / DXMT.
 - **GPU identity**: Automatic / AMD Radeon RX 6800 XT / NVIDIA GeForce RTX 3070. Гость записывает
   `STEAMAC_GPU_VENDOR=amd|nvidia`; `steam-title-defaults` преобразует это в пользовательские переопределения
   производителя/устройства/описания `DXVK_CONFIG`/`DXMT_CONFIG`, а пропатченный драйвер Venus сообщает игре
@@ -116,8 +108,6 @@ Steam.
 - Клиент Steam: Deck stable / Deck beta / Frame; см. [Использование лаунчера](using.md#клиент-steam).
 - **Allow DXMT**: хостовый графический путь wmtr/DXMT (включено по умолчанию); выключение использует
   Vulkan/DXVK.
-- **Allow GPTK**: экспериментальный путь через внешний Apple `D3DMetal.framework` (требует Rosetta и
-  Proton 11 ARM64).
 - Библиотека исполнителя WMTR; **Experimental game support (EAC / FEX-EAC)** передаёт `steamac.fex_eac=1`
   и запускает встроенную утилиту `steam-fex-eac` (включаются инструменты сборки гостя; сначала установите
   Proton Experimental + Proton EasyAntiCheat Runtime).

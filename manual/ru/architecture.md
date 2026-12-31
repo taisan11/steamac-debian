@@ -5,7 +5,8 @@
 ← [Руководство](README.md)
 
 `steamac-debian` загружает минимальный гость Debian trixie на Apple Silicon и запускает ARM64-клиент
-Steam от Valve напрямую в Steam Big Picture под DRM-сеансом `gamescope`. Хосту требуется macOS 27 или новее; в качестве
+Steam от Valve напрямую в Steam Big Picture под DRM-сеансом `gamescope`. SteamOS загружается только после
+нажатия **Запустить SteamOS** в стартовом окне лаунчера. Хосту требуется macOS 27 или новее; в качестве
 единственного хостового драйвера Vulkan используется KosmicKrisp (Metal 4). DXMT — путь по умолчанию
 для Windows-игр.
 
@@ -13,17 +14,16 @@ Steam от Valve напрямую в Steam Big Picture под DRM-сеансом
 |---|---|
 | `host/kosmickrisp/` | KosmicKrisp (Mesa 26.3.2 @ `959338a` плюс патчи), собран без LLVM во время работы, `-Db_ndebug=true`; только macOS 26+ / 27+ |
 | `host/libepoxy/` | libepoxy 1.5.10, собран из закреплённых исходников для macOS 15.0 |
-| `host/virglrenderer/` | virglrenderer с Venus, `neptune`, blob scanout, общей памятью и патчами интеграции KosmicKrisp; открывает драйвер Vulkan во время работы (`VKR_VULKAN_DRIVER`) |
-| `host/libkrun/` | libkrun v2.0.0 и rutabaga_gfx с патчами SteamAC (гостевая память macOS, blob scanout, изменение размера дисплея, CoreAudio, пауза/возобновление, wmtr, Neptune) |
+| `host/virglrenderer/` | virglrenderer с Venus, blob scanout, общей памятью и патчами интеграции KosmicKrisp; открывает драйвер Vulkan во время работы (`VKR_VULKAN_DRIVER`) |
+| `host/libkrun/` | libkrun v2.0.0 и rutabaga_gfx с патчами SteamAC (гостевая память macOS, blob scanout, изменение размера дисплея, CoreAudio, пауза/возобновление, wmtr) |
 | `host/dxmt/`, `wmtr/` | Закреплённый DXMT + патчи, статический LLVM 15, airconv, полезные нагрузки x86-64 и ARM64EC; `wmtr` — слой ремотинга winemetal (`libwmtr_host.dylib` внутри процесса ВМ, гостевой `winemetal.so` через virtio-gpu) |
 | `host/shader-store/` | Вспомогательная утилита дискового кэша шейдеров для хостового графического стека |
-| `host/launcher/` | `steamac-vm` (Swift/AppKit): окно Metal, суперразрешение MetalFX, опциональная генерация кадров, масштаб рендеринга, ограничение кадров DXMT, оверлей загрузки/выключения, ввод/контроллеры (проброс uinput/HID), звук, буфер обмена, общая папка, сеть, SSH, приостановка, настройки, локальные отчёты о проблемах |
+| `host/launcher/` | `steamac-vm` (Swift/AppKit): стартовое окно, окно Metal, суперразрешение MetalFX, опциональная генерация кадров, масштаб рендеринга, ограничение кадров DXMT, оверлей загрузки/выключения, ввод/контроллеры (проброс uinput/HID), звук, буфер обмена, перенаправление ссылок в браузер, общая папка, сеть, SSH, приостановка, настройки |
 | `host/vrhost/` | Только `include/vrlink.h` (заголовок интерфейса). Реализация VR-хоста пока не входит в этот форк. |
 | `guest/kernel/` | Linux 7.2.9, всё встроено (`CONFIG_MODULES=n`), 4K-страницы, Apple TSO для FEX, uinput/hidraw/hid-playstation, исправления virtio-snd, адаптивное активное ожидание в простое; конфигурация в `config/` и сгенерированный `config-steamac` |
-| `guest/debian/` | Минимальный оверлей Debian trixie: DRM-сеанс `gamescope` (`gamescope-session`, `gamescope-onready`, `gamescope-cleanup`, PNG-курсоры и ресурсы в `/usr/share/steamac`) плюс запасной вариант со старым `sway` + Xwayland, автологин, `steamac-session`, `steamac-steam`, `steamac-steam-bootstrap`, `steamac-prepare-home`, `steamac-mount-share`, `steamac-swap`, юниты networkd/SSH/swap/share, правило PipeWire для микрофона, настройка sysctl/THP, `steamac-ge-proton` |
+| `guest/debian/` | Минимальный оверлей Debian trixie: DRM-сеанс `gamescope` (`gamescope-session`, `gamescope-onready`, `gamescope-cleanup`, PNG-курсоры и ресурсы в `/usr/share/steamac`) плюс запасной вариант со старым `sway` + Xwayland, автологин, `steamac-session`, `steamac-steam`, `steamac-steam-bootstrap`, `steamac-prepare-home`, `steamac-mount-share`, `steamac-swap`, `steamac-open-url`/`xdg-open` (перенаправление ссылок в браузер), юниты networkd/SSH/swap/share, правило PipeWire для микрофона, настройка sysctl/THP, `steamac-ge-proton` |
 | `guest/layer/` | Гостевые вспомогательные скрипты и юниты, вшитые в корневую файловую систему Debian: хуки `steam-*`, `steam-title-defaults`, `steam-fex-eac`, `eac-launch`, `fex-eac/`, `doom-eternal`, `audio-layout`, `mac-clock-format`, пользовательские юниты `steam.service` / `gamescope-session`, юниты агента прогресса |
 | `guest/mesa/` | ICD Mesa Venus/zink для aarch64 и x86_64/i386; локальные патчи Venus/zink в `patches/` (0003–0010) |
-| `guest/neptune/` | Опциональные гостевые и хостовые компоненты Neptune / D3DMetal (GPTK) |
 | `guest/progress-agent/` | Rust `fx-progress-agent`: протокол прогресса/сеанса `fx.progress`, буфер обмена, HID геймпада, сон/пробуждение, синхронизация часов, освобождение памяти |
 | `guest/vr/` | Только `include/steamac_vr_guest.h` (заголовок интерфейса); среда выполнения VR пока не включена. |
 | `scripts/debian/` | Собирает корневую файловую систему Debian и GPT-диск с помощью Docker/Apple `container`; `config.env` хранит пакеты и параметры образа |
@@ -34,7 +34,7 @@ Steam от Valve напрямую в Steam Big Picture под DRM-сеансом
 Лаунчер запускает libkrun с сырым arm64 `Image` (без initramfs) и одним GPT-диском:
 
 - `p1 rootfs` (ext4, метка `rootfs`): минимальный Debian trixie, гостевой слой вспомогательных утилит,
-  Mesa Venus/zink, полезная нагрузка DXMT и (опционально) нагрузка Neptune. Лаунчер может пересоздать p1
+  Mesa Venus/zink, полезная нагрузка DXMT. Лаунчер может пересоздать p1
   из последнего `debian-rootfs.img`, сохранив `p2`.
 - `p2 home` (ext4, метка `home`): установка Steam, игры и пользовательские данные; расширяется при
   загрузке.
@@ -61,8 +61,8 @@ Steam от Valve напрямую в Steam Big Picture под DRM-сеансом
   пользовательский менеджер systemd, уведомляет о готовности и запускает `steam.service`.
 - `steam.service` запускает `steamac-steam`. Он при первом запуске устанавливает Steam
   (`steamac-steam-bootstrap`), выполняет хуки перед запуском (`steam-profiles-wait`, `steam-share-library`, `steam-fex-eac`,
-  `steam-gfx-path`, `stage-d3dmetal-tool.py --boot`, `steam-shader-defaults`,
-  `steam-idle-screensaver`, `mac-clock-format`, `steam-title-defaults`), выбирает ветку клиента
+  `steam-gfx-path`, `steam-shader-defaults`, `steam-idle-screensaver`, `mac-clock-format`,
+  `steam-title-defaults`), выбирает ветку клиента
   (`deck`, `deckbeta` или `frame`, с запасным вариантом входа через QR-код Deck, пока аккаунт не
   запомнен) и запускает Steam с `-gamepadui` (и `-deckard` для Frame).
 - `fx-progress-agent.service` и `fx-clipboard-agent.service` подключаются целью сеанса и получают
@@ -74,6 +74,11 @@ Steam от Valve напрямую в Steam Big Picture под DRM-сеансом
 - Desktop Mode по-прежнему отсутствует (нет Plasma и другого вложенного рабочего стола).
 
 `steamac-swap.service` настраивает zram из `steamac.swap_mib=N`, когда эта функция включена в настройках.
+
+В госте нет браузера: `/usr/local/bin/xdg-open` и `steamac-open-url` передают ссылки http/https через
+порт virtio-console `fx.url` лаунчеру, который открывает их в браузере Mac по умолчанию. Часовой пояс Mac
+и 12/24-часовой формат времени всегда передаются через `steamac.tz=` и `steamac.clock24=` (если только
+командная строка их не переопределяет).
 
 ## Хостовый путь вывода изображения и звука
 
@@ -104,8 +109,6 @@ Steam от Valve напрямую в Steam Big Picture под DRM-сеансом
   `steam-compat-default` назначает DXMT-играм соответствующий инструмент. `steam-gfx-path` восстанавливает
   файлы Proton в старых подменённых слоях. D3D12 и нативный Vulkan остаются на Venus; DXMT обрабатывает
   D3D11/D3D10. Внутрипроцессный исполнитель DXMT не является границей безопасности ВМ.
-- **GPTK (опционально)**: адаптер Neptune/D3DMetal в `host/virglrenderer` + гостевая нагрузка, включается
-  для каждого запуска или в Настройки → Дополнительно.
 - **Идентичность GPU для игры**: профиль может задавать `STEAMAC_GPU_VENDOR=amd|nvidia`;
   `steam-title-defaults` преобразует это в `DXVK_CONFIG`/`DXMT_CONFIG` `dxgi.customVendorId` /
   `customDeviceId` / `customDeviceDesc`. Патч Mesa
@@ -128,7 +131,7 @@ Steam от Valve напрямую в Steam Big Picture под DRM-сеансом
 
 ## Что намеренно отсутствует
 
-Автообновление Sparkle, отчёты о сбоях Sentry, статистика игр, Desktop Mode/Plasma, слоты
-A/B SteamOS и initramfs, а также MoltenVK не входят в этот форк. Gamescope — композитор сеанса
-Big Picture; Desktop Mode не включён. VR-хост и гостевая среда выполнения
-тоже пока не реализованы (существуют только общие заголовки интерфейсов).
+Автообновление Sparkle, отчёты о сбоях Sentry, отчёты о проблемах, статистика игр, стриминг
+Moonlight, GPTK/Neptune/D3DMetal, Desktop Mode/Plasma, слоты A/B SteamOS и initramfs, а также MoltenVK
+не входят в этот форк. Gamescope — композитор сеанса Big Picture; Desktop Mode не включён. VR-хост и
+гостевая среда выполнения тоже пока не реализованы (существуют только общие заголовки интерфейсов).

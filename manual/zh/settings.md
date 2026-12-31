@@ -12,14 +12,14 @@
 
 - 显示启动/关机覆盖层；当客户机 GPU 空闲时显示“仍在工作…”卡片。
 - 全屏打开；关闭窗口时：**关闭 SteamOS** 或 **挂起**。
-- **使用 Mac 的时区和时钟格式**（默认开）：向 Debian 客户机传递 `steamac.tz=` 和
-  `steamac.clock24=`；`steamac-prepare-home`/`steamac-session` 更新 `/etc/localtime` 与 `TZ`，
+- Mac 的时区和 12/24 小时制时钟格式始终传递给客户机（`steamac.tz=`、`steamac.clock24=`）；
+  `steamac-prepare-home`/`steamac-session` 更新 `/etc/localtime` 与 `TZ`，
   `mac-clock-format` 更新 Steam 的 12/24 小时选项。用户在 Steam/SteamOS 内的修改优先。
 - 剪贴板共享：纯文本/HTML 文本和图像，可选包含密码管理器的隐藏项。
 - 后台行为：**静音**、**暂停游戏**（仅通过 cgroup v2 冻结当前获得焦点的游戏），
   以及当另一个应用活跃时对 DXMT 游戏 **降低游戏帧率**（关闭 / 30 / 15 fps；
   隐藏/最小化时降到 10 fps）。游戏继续运行，因此在线会话保持连接。
-- 帧节奏统计日志（`--perf-stats`）；报告问题。
+- 帧节奏统计日志（`--perf-stats`）。
 
 ## 显示
 
@@ -35,15 +35,12 @@
 - **游戏帧率限制**（DXMT，实时）：通过 `presentDrawable:afterMinimumDuration:` 在宿主侧限制为
   关闭 / 30 / 60 fps。更少的帧可减少发热/GPU 功耗；帧生成有自己的节奏。
 
-## 鼠标
+## 操控
 
-- 在游戏中捕获鼠标；按游戏覆盖自动捕获设置及游戏列表（重命名/移除）。
+- 按 Ctrl+Option 释放鼠标（Ctrl+Cmd+G 切换）；在获得焦点的游戏中单击可捕获指针。
 - **光标大小**：小、中、标准/默认、大、超大，默认为小。映射到 `steamac.cursor_scale_height`，
   gamescope 使用对应的 `--cursor-scale-height` / 光标 PNG；旧版 sway 回退将其映射为
   `XCURSOR_SIZE`（`WLR_NO_HARDWARE_CURSORS=1`）。
-
-## 控制器
-
 - 虚拟控制器开关；物理控制器选择；每个控制器的玩家徽标；更多控制器作为玩家 2–4；
   A/B 与 X/Y 互换；死区；实时输入测试。
 - 在支持时直通 DualSense 作为真实 HID 设备（触摸板、运动传感器、灯光、振动）。
@@ -56,16 +53,11 @@
   （包括立体声播放+采集）。控制超时提高到 10 s（`virtio_snd.msg_timeout_ms=10000`），
   因此麦克风权限/启动不会卡住 PipeWire。
 
-## 串流
-
-- 选择加入的 Moonlight 宿主（默认关），用于从另一台设备游玩正在运行的虚拟机会话；
-  局域网 Remote Play 同样为选择加入。
-
 ## 游戏（按游戏配置）
 
-按 Steam 应用 ID 存储，独立于鼠标自动捕获：
+按 Steam 应用 ID 存储：
 
-- **图形**：默认（DXMT）/ Vulkan / DXMT / GPTK。
+- **图形**：默认（DXMT）/ Vulkan / DXMT。
 - **GPU 身份**：自动 / AMD Radeon RX 6800 XT / NVIDIA GeForce RTX 3070。客户机写入
   `STEAMAC_GPU_VENDOR=amd|nvidia`；`steam-title-defaults` 将其转换为 `DXVK_CONFIG`/`DXMT_CONFIG`
   自定义厂商/设备/描述覆盖，打过补丁的 Venus 驱动向游戏报告选定的 PCI 身份。
@@ -99,7 +91,6 @@
   `debian-rootfs.img.gz` 并重建 p1，同时保留 home）、共享文件夹/挂载点/Steam 库。
 - Steam 客户端：Deck 稳定版 / Deck 测试版 / Frame；见[使用启动器](using.md#steam-客户端)。
 - **允许 DXMT**：宿主 wmtr/DXMT 图形路径（默认开）；关闭则使用 Vulkan/DXVK。
-- **允许 GPTK**：实验性的外部 Apple `D3DMetal.framework` 路径（需要 Rosetta 和 Proton 11 ARM64）。
 - WMTR 执行器库；**实验性游戏支持（EAC / FEX-EAC）** 传递 `steamac.fex_eac=1` 并运行内置的
   `steam-fex-eac` 辅助工具（包含客户机构建工具；请先安装 Proton Experimental + Proton EasyAntiCheat
   Runtime）。

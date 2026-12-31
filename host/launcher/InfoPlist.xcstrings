@@ -39,25 +39,25 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Connect Moonlight devices to this Mac when Streaming is enabled, and discover and connect Steam Link and Remote Play devices to SteamOS when LAN Remote Play is enabled."
+            "value": "Discover and connect Steam Link and Remote Play devices to SteamOS when LAN Remote Play is enabled."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Подключать устройства Moonlight к этому Mac, когда включена трансляция, а также находить и подключать устройства Steam Link и Remote Play к SteamOS, когда включён Remote Play по локальной сети."
+            "value": "Находить и подключать устройства Steam Link и Remote Play к SteamOS, когда включён Remote Play по локальной сети."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "启用串流时将 Moonlight 设备连接到此 Mac，并在启用局域网 Remote Play 时发现 Steam Link 和 Remote Play 设备并将其连接到 SteamOS。"
+            "value": "启用局域网 Remote Play 时，发现并将 Steam Link 和 Remote Play 设备连接到 SteamOS。"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "Local network permission prompt"
+            "value": "LAN Remote Play が有効なとき、Steam Link と Remote Play のデバイスを検出して SteamOS に接続します。"
           }
         }
       }

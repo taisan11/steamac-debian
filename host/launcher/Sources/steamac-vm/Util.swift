@@ -98,3 +98,12 @@ enum PNG {
         guard CGImageDestinationFinalize(dest) else { throw OptionError("cannot write \(path)") }
     }
 }
+
+/// C string value of a sysctl, nil when absent.
+func sysctlString(_ name: String) -> String? {
+    var size = 0
+    guard sysctlbyname(name, nil, &size, nil, 0) == 0, size > 0 else { return nil }
+    var buf = [CChar](repeating: 0, count: size)
+    guard sysctlbyname(name, &buf, &size, nil, 0) == 0 else { return nil }
+    return String(cString: buf)
+}

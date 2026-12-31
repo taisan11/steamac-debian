@@ -16,8 +16,6 @@
   约 60+ GiB 空闲空间用于稀疏磁盘映像和内核/rootfs 构建卷。
 - DXMT x86-64 PE 构建：Rosetta（`softwareupdate --install-rosetta`）和 `linux/amd64`
   Docker 容器。
-- 可选 GPTK/Neptune：Apple 的 `D3DMetal.framework` 与 `DXIL` DLL 仅可选 GPTK 路径需要，
-  默认构建不需要。
 
 所有内容写入 `work/`（git 忽略）。
 
@@ -29,7 +27,6 @@
 ./build.sh guest      # guest side only (kernel + Debian rootfs/disk)
 ./build.sh guest-artifacts  # guest artifacts for packaging
 ./build.sh dxmt       # DXMT/wmtr host executor + guest payloads
-./build.sh d3dmetal   # Neptune/D3DMetal adapter + payload
 ```
 
 `build.sh` 是入口；下面的各个脚本可以单独重新运行。
@@ -39,8 +36,7 @@
 ```sh
 host/kosmickrisp/build.sh        # KosmicKrisp (the only host Vulkan driver)
 host/libepoxy/build.sh           # libepoxy 1.5.10
-host/virglrenderer/build.sh --neptune
-host/virglrenderer/build-neptune-d3dmetal.sh
+host/virglrenderer/build.sh
 host/libkrun/build.sh
 host/shader-store/build.sh
 host/dxmt/build.sh               # DXMT host executor + PE/unix payloads
@@ -113,7 +109,7 @@ work/out/steamac-vm --help
 （`ssh -p 2222 steam@127.0.0.1`，默认密码 `steam`；发行版应用为每个磁盘生成密码并存入钥匙串）。
 
 有用的调试标志包括 `--perf-stats`、`--log FILE`、`--frame-dump PNG`、`--no-net`、
-`--no-sound`、`--headless`、`--control-fifo PATH`、`--selftest-*` 和 `--gptk PATH`。
+`--no-sound`、`--headless`、`--control-fifo PATH`、`--selftest-*`。
 
 ## 测试与检查
 
@@ -139,7 +135,6 @@ work/out/steamac-vm --selftest-settings --selftest-out DIR
 work/out/steamac-vm --selftest-overlay --selftest-out DIR
 work/out/steamac-vm --selftest-pill --selftest-out DIR
 work/out/steamac-vm --selftest-remote-play
-work/out/steamac-vm --selftest-stream
 ```
 
 在已启动的虚拟机中，`--input-selftest`、`--resize-selftest`、`--frame-dump` 与 `--control-fifo`

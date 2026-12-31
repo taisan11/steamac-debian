@@ -26,7 +26,6 @@
   function engine(c) {
     if (c.gfx === "vulkan") return drivers[c.driver];
     if (c.gfx === "dxmt") return "DXMT";
-    if (c.gfx === "gptk") return "GPTK";
   }
   function matchedGroups(configs) {
     const groups = new Map();
@@ -38,7 +37,7 @@
     }
     const matches = [];
     for (const rows of groups.values()) {
-      // DXMT/GPTK may occur with either VM driver. Two VM variants alone are not two engines.
+      // Two VM driver variants alone are not two different graphics engines.
       rows.sort((a, b) => b.installs - a.installs || b.sessions - a.sessions);
       const other = rows.find((c) => engine(c) !== engine(rows[0]));
       if (!other) continue;

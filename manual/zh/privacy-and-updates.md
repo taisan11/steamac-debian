@@ -16,8 +16,6 @@
 - **root 文件系统更新是手动的**：设置 → 高级 → 磁盘映像 → **更新 rootfs…**
   下载发行版的 `debian-rootfs.img.gz`，校验后仅重建分区 1（`rootfs`），保留 `home`。
   缓存的 rootfs 映像在创建或重建磁盘后被丢弃。
-- **报告问题** 只把报告文件夹保存在**本机**；不会上传任何内容。如需分享，请自行将其附加到
-  GitHub issue（见[报告问题](report-a-problem.md)）。
 - 客户机中的 Steam 客户端和游戏与任何 Steam 安装一样，会与 Valve 的服务和游戏发行商通信。
   在客户机内运行 `steamac-ge-proton` 时会联系 GitHub。
 

@@ -3,8 +3,8 @@ import Foundation
 import QuartzCore
 
 /// Game lifecycle from the guest agent (`game-start` / `game-exit`, games.rs) and focus lines.
-/// Tracks the running game for the launcher's notices (closed-by-itself card, low-memory warning)
-/// and for the background game pause. Game statistics are not collected.
+/// Tracks the running game for the launcher's low-memory warning and the background game pause.
+/// Game statistics are not collected.
 final class GameSessionTracker {
     enum End: String {
         case exit, shutdown, session, replaced
@@ -30,8 +30,6 @@ final class GameSessionTracker {
     var vmPaused = false { didSet { if vmPaused != oldValue { updateActivity() } } }
     /// A game's first scope appeared (`game-start`): its app id.
     var onGameStart: ((Int) -> Void)?
-    /// A game's session ended: its app id, title, seconds played, whether a window appeared and how it ended.
-    var onGameEnd: ((Int, String, Int, Bool, End) -> Void)?
 
     init(options: Options, progress: BootProgress) {
         self.options = options
@@ -110,7 +108,6 @@ final class GameSessionTracker {
         let playS = Int(s.playS.rounded())
         let window = s.firstWindow != nil ? "yes" : "no"
         log("game: \(id) ended (\(how.rawValue)): ran \(max(0, Int(Date().timeIntervalSince(s.started).rounded()))) s, played \(playS) s, window \(window)")
-        onGameEnd?(id, title(of: id), playS, s.firstWindow != nil, how)
     }
 
     /// A new session, created by `game-start` or by the game's first focus (the focus can come
@@ -121,24 +118,10 @@ final class GameSessionTracker {
         onGameStart?(id)
     }
 
-    /// From the Mac a crash and a quit look the same, so the "did it close by itself?" card is
-    /// offered only when a crash is likely: a short session (under 10 minutes of play) or an exit
-    /// while macOS is under memory pressure. A normal evening of play ends without it.
-    static func offersReportAfterExit(playS: Int, hostPressure: String) -> Bool {
-        playS < 600 || hostPressure == "warning" || hostPressure == "critical"
-    }
-
     /// --selftest-settings: onGameStart fires once per session whether the focus or `game-start`
     /// comes first, and not again for either of them later in the session.
     static func selfCheck() -> [String] {
-        var failures: [String] = []
-        if !offersReportAfterExit(playS: 120, hostPressure: "normal")
-            || offersReportAfterExit(playS: 3600, hostPressure: "normal")
-            || !offersReportAfterExit(playS: 3600, hostPressure: "warning")
-            || !offersReportAfterExit(playS: 3600, hostPressure: "critical") {
-            failures.append("game exit report card: short sessions or memory pressure only")
-        }
-        return failures + sessionStartCheck()
+        sessionStartCheck()
     }
 
     private static func sessionStartCheck() -> [String] {

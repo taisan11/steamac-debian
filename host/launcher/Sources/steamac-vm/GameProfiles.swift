@@ -8,7 +8,6 @@ extension GuestGraphicsPath {
         switch self {
         case .vulkan: return "Vulkan"
         case .dxmt: return "DXMT"
-        case .gptk: return "GPTK"
         }
     }
 
@@ -16,7 +15,6 @@ extension GuestGraphicsPath {
         switch self {
         case .vulkan: return "cube"
         case .dxmt: return "bolt.fill"
-        case .gptk: return "hammer.fill"
         }
     }
 
@@ -24,7 +22,6 @@ extension GuestGraphicsPath {
         switch self {
         case .vulkan: return "Vulkan · " + driver.name
         case .dxmt: return name
-        case .gptk: return "GPTK (D3DMetal)"
         }
     }
 }
@@ -62,7 +59,7 @@ struct GameProfile: Codable, Equatable {
         text.count <= 256 && text.split(separator: " ", omittingEmptySubsequences: true).joined(separator: " ") == text
             && text.split(separator: " ").allSatisfy { validWord(String($0)) }
     }
-    /// Matches the service's allowlist, last assignment wins; reports never include rejected words.
+    /// Matches the service's allowlist, last assignment wins; logs never include rejected words.
     static func sanitizedEnv(_ text: String) -> String {
         var values: [String: String] = [:]
         for word in text.split(separator: " ") where validWord(String(word)) {
@@ -81,7 +78,6 @@ struct GameProfile: Codable, Equatable {
         let graphics: String
         switch gfx {
         case "vulkan": graphics = "Vulkan"
-        case "gptk": graphics = "GPTK (D3DMetal)"
         default: graphics = "DXMT"
         }
         return ([graphics] + (env.isEmpty ? [] : [env])).joined(separator: " · ")
@@ -98,7 +94,7 @@ struct GameProfile: Codable, Equatable {
         let progress = BootProgress()
         var event: GuestGameEvent?
         progress.onGameEvent = { event = $0 }
-        let paths: [(String, GuestGraphicsPath)] = [("dxmt", .dxmt), ("vulkan", .vulkan), ("gptk", .gptk)]
+        let paths: [(String, GuestGraphicsPath)] = [("dxmt", .dxmt), ("vulkan", .vulkan)]
         for (wire, path) in paths {
             progress.guestLine("game-gfx 42 \(wire)")
             if event != .gfx(appid: 42, path: path) { failures.append("profiles: game-gfx parsing for \(wire)") }

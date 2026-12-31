@@ -1,8 +1,5 @@
 blank_issues_enabled: true
 contact_links:
-  - name: Report a Problem from the launcher
-    url: https://github.com/taisan11/steamac-debian/blob/main/manual/report-a-problem.md
-    about: Help → Report a Problem… saves the logs on your Mac; attach the report folder to your issue.
   - name: Manual
     url: https://github.com/taisan11/steamac-debian/blob/main/manual/README.md
-    about: Settings, controllers, streaming, building from source.
+    about: Settings, controls, building from source.

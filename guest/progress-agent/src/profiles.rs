@@ -92,7 +92,7 @@ fn validate(bytes: &[u8]) -> io::Result<()> {
     let root = root.as_object().ok_or_else(bad)?;
     if root.keys().any(|key| !matches!(key.as_str(), "v" | "gfx" | "games"))
         || root.get("v").and_then(|v| v.as_u64()) != Some(1)
-        || root.get("gfx").is_some_and(|v| !matches!(v.as_str(), Some("dxmt" | "gptk")))
+        || root.get("gfx").is_some_and(|v| !matches!(v.as_str(), Some("dxmt")))
     {
         return Err(bad());
     }
@@ -102,7 +102,7 @@ fn validate(bytes: &[u8]) -> io::Result<()> {
         let profile = profile.as_object().ok_or_else(bad)?;
         for (key, value) in profile {
             match (key.as_str(), value.as_str()) {
-                ("gfx", Some("dxmt" | "gptk" | "vulkan")) => {}
+                ("gfx", Some("dxmt" | "vulkan")) => {}
                 ("env", Some(env)) if valid_env(env) => {}
                 _ => return Err(bad()),
             }
@@ -176,20 +176,20 @@ mod tests {
         for valid in [
             r#"{"v":1,"games":{}}"#,
             r#"{"v":1,"games":{"570":{"gfx":"dxmt","env":"FOO=1 BAR=;"},"12":{}}}"#,
-            r#"{"v":1,"gfx":"dxmt","games":{"570":{"gfx":"gptk"},"12":{"gfx":"vulkan"}}}"#,
-            r#"{"v":1,"gfx":"gptk","games":{}}"#,
+            r#"{"v":1,"gfx":"dxmt","games":{"570":{"gfx":"vulkan"},"12":{"gfx":"dxmt"}}}"#,
         ] {
             validate(valid.as_bytes()).unwrap();
         }
         for bad in [
             r#"{"v":2,"games":{}}"#,
             r#"{"v":1,"games":[]}"#,
-            r#"{"v":1,"gfx":"gptk"}"#,
+            r#"{"v":1,"gfx":"unknown"}"#,
             r#"{"v":1,"gfx":"vulkan","games":{}}"#,
             r#"{"v":1,"gfx":null,"games":{}}"#,
-            r#"{"v":1,"extra":"gptk","games":{}}"#,
+            r#"{"v":1,"extra":"unknown","games":{}}"#,
             r#"{"v":1,"games":{"../1":{}}}"#,
             r#"{"v":1,"games":{"1":{"gfx":"default"}}}"#,
+            r#"{"v":1,"games":{"1":{"gfx":"unknown"}}}"#,
             r#"{"v":1,"games":{"1":{"driver":"moltenvk"}}}"#,
             r#"{"v":1,"games":{"1":{"env":"FOO=1 command"}}}"#,
             r#"{"v":1,"games":{"1":{"env":"1BAD=x"}}}"#,

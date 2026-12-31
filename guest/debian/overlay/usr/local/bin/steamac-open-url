@@ -1,0 +1,8 @@
+#!/bin/sh
+# Forward a URL opened inside SteamOS to the Mac's default browser over fx.url.
+set -u
+url=$(printf '%s' "${1:-}" | tr -d '\r\n')
+[ -n "$url" ] || exit 0
+port=${STEAMAC_OPEN_URL_PORT:-/dev/virtio-ports/fx.url}
+printf '%s\n' "$url" >> "$port" 2>/dev/null || true
+exit 0

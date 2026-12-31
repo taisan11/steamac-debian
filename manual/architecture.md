@@ -5,24 +5,24 @@
 ← [Manual](README.md)
 
 `steamac-debian` boots a minimal Debian trixie guest on Apple Silicon and starts Valve's ARM64
-Steam client directly in Steam Big Picture under a `gamescope` DRM session. The host requires macOS 27 or newer and
+Steam client directly in Steam Big Picture under a `gamescope` DRM session. SteamOS boots only after
+**Start SteamOS** is pressed in the launcher's Start window. The host requires macOS 27 or newer and
 uses KosmicKrisp (Metal 4) as its only host Vulkan driver. DXMT is the default Windows-game path.
 
 | Directory | Contents |
 |---|---|
 | `host/kosmickrisp/` | KosmicKrisp (Mesa 26.3.2 @ `959338a` plus patches), built without LLVM at runtime, `-Db_ndebug=true`; macOS 26+ / 27+ only |
 | `host/libepoxy/` | libepoxy 1.5.10, built from pinned sources for macOS 15.0 |
-| `host/virglrenderer/` | virglrenderer with Venus, `neptune`, blob scanout, shared memory and KosmicKrisp integration patches; opens the Vulkan driver at runtime (`VKR_VULKAN_DRIVER`) |
-| `host/libkrun/` | libkrun v2.0.0 and rutabaga_gfx with SteamAC patches (macOS guest memory, blob scanout, display resize, CoreAudio, pause/resume, wmtr, Neptune) |
+| `host/virglrenderer/` | virglrenderer with Venus, blob scanout, shared memory and KosmicKrisp integration patches; opens the Vulkan driver at runtime (`VKR_VULKAN_DRIVER`) |
+| `host/libkrun/` | libkrun v2.0.0 and rutabaga_gfx with SteamAC patches (macOS guest memory, blob scanout, display resize, CoreAudio, pause/resume, wmtr) |
 | `host/dxmt/`, `wmtr/` | Pinned DXMT + patches, static LLVM 15, airconv, x86-64 and ARM64EC payloads; `wmtr` is the winemetal remoting layer (`libwmtr_host.dylib` inside the VM process, guest `winemetal.so` over virtio-gpu) |
 | `host/shader-store/` | Shader disk cache helper used by the host graphics stack |
-| `host/launcher/` | `steamac-vm` (Swift/AppKit): Metal window, MetalFX super resolution, optional frame generation, render scale, DXMT frame cap, boot/shutdown overlay, input/controllers (uinput/HID passthrough), audio, clipboard, shared folder, network, SSH, suspend, settings, local problem reports |
+| `host/launcher/` | `steamac-vm` (Swift/AppKit): Start window, Metal window, MetalFX super resolution, optional frame generation, render scale, DXMT frame cap, boot/shutdown overlay, input/controllers (uinput/HID passthrough), audio, clipboard, browser-link forwarding, shared folder, network, SSH, suspend, settings |
 | `host/vrhost/` | Only `include/vrlink.h` (interface header). The VR host implementation is not part of this fork yet. |
 | `guest/kernel/` | Linux 7.2.9, everything built in (`CONFIG_MODULES=n`), 4K pages, Apple TSO for FEX, uinput/hidraw/hid-playstation, virtio-snd fixes, adaptive idle polling; config in `config/` and generated `config-steamac` |
-| `guest/debian/` | Debian trixie minimal overlay: `gamescope` DRM session (`gamescope-session`, `gamescope-onready`, `gamescope-cleanup`, cursor assets) plus legacy `sway` + Xwayland fallback, autologin, `steamac-session`, `steamac-steam`, `steamac-steam-bootstrap`, `steamac-prepare-home`, `steamac-mount-share`, `steamac-swap`, networkd/SSH/swap/share units, PipeWire microphone rule, sysctl/THP tuning, `steamac-ge-proton` |
+| `guest/debian/` | Debian trixie minimal overlay: `gamescope` DRM session (`gamescope-session`, `gamescope-onready`, `gamescope-cleanup`, cursor assets) plus legacy `sway` + Xwayland fallback, autologin, `steamac-session`, `steamac-steam`, `steamac-steam-bootstrap`, `steamac-prepare-home`, `steamac-mount-share`, `steamac-swap`, `steamac-open-url`/`xdg-open` browser forwarding, networkd/SSH/swap/share units, PipeWire microphone rule, sysctl/THP tuning, `steamac-ge-proton` |
 | `guest/layer/` | Guest helper scripts and units baked into the Debian rootfs: `steam-*` hooks, `steam-title-defaults`, `steam-fex-eac`, `eac-launch`, `fex-eac/`, `doom-eternal`, `audio-layout`, `mac-clock-format`, `steam.service` / `gamescope-session` user units, progress agent units |
 | `guest/mesa/` | Venus/zink Mesa ICDs for aarch64 and x86_64/i386; local Venus/zink patches in `patches/` (0003–0010) |
-| `guest/neptune/` | Optional Neptune / D3DMetal (GPTK) guest and host components |
 | `guest/progress-agent/` | Rust `fx-progress-agent`: `fx.progress` progress/session protocol, clipboard, gamepad HID, sleep/wake, clock sync, memory reclaim |
 | `guest/vr/` | Only `include/steamac_vr_guest.h` (interface header); no VR runtime is included yet. |
 | `scripts/debian/` | Builds the Debian rootfs and GPT disk with Docker/Apple `container`; `config.env` holds packages and image settings |
@@ -33,7 +33,7 @@ uses KosmicKrisp (Metal 4) as its only host Vulkan driver. DXMT is the default W
 The launcher starts libkrun with the raw arm64 `Image` (no initramfs) and one GPT disk image:
 
 - `p1 rootfs` (ext4, label `rootfs`): Debian trixie minimal, the guest helper layer, Mesa Venus/zink,
-  DXMT payload and (optionally) Neptune payload. The launcher can re-image p1 from the latest
+  DXMT payload. The launcher can re-image p1 from the latest
   `debian-rootfs.img` while preserving `p2`.
 - `p2 home` (ext4, label `home`): Steam installation, games and user data; grown on boot.
 
@@ -60,8 +60,8 @@ In gamescope mode:
   systemd user manager, notifies readiness, and starts `steam.service`.
 - `steam.service` runs `steamac-steam`. It bootstraps Steam (`steamac-steam-bootstrap`) on first
   run, runs the pre-start hooks (`steam-profiles-wait`, `steam-share-library`, `steam-fex-eac`,
-  `steam-gfx-path`, `stage-d3dmetal-tool.py --boot`, `steam-shader-defaults`,
-  `steam-idle-screensaver`, `mac-clock-format`, `steam-title-defaults`), selects the client
+  `steam-gfx-path`, `steam-shader-defaults`, `steam-idle-screensaver`, `mac-clock-format`,
+  `steam-title-defaults`), selects the client
   branch (`deck`, `deckbeta` or `frame`, with Deck QR-sign-in fallback while no account is
   remembered) and runs Steam with `-gamepadui` (and `-deckard` for Frame).
 - `fx-progress-agent.service` and `fx-clipboard-agent.service` are pulled in by the session
@@ -73,6 +73,11 @@ In gamescope mode:
 - Desktop Mode is still absent (no Plasma or other nested desktop).
 
 `steamac-swap.service` configures zram from `steamac.swap_mib=N` when enabled in Settings.
+
+The guest has no browser: `/usr/local/bin/xdg-open` and `steamac-open-url` forward http/https links
+over the `fx.url` virtio-console port to the launcher, which opens them in the Mac's default browser.
+The Mac time zone and 12/24-hour clock format are always passed as `steamac.tz=` and
+`steamac.clock24=` (unless the command line overrides them).
 
 ## Host display and audio path
 
@@ -103,8 +108,6 @@ In gamescope mode:
   `steam-compat-default` assigns DXMT games to the matching tool. `steam-gfx-path` restores
   Proton files in older swapped layers. D3D12 and native Vulkan remain on Venus; DXMT handles
   D3D11/D3D10. DXMT's in-process executor is not a VM security boundary.
-- **GPTK (optional)**: `host/virglrenderer` Neptune/D3DMetal adapter + guest payload, enabled per
-  launch or in Settings → Advanced.
 - **Per-game GPU identity**: a profile can set `STEAMAC_GPU_VENDOR=amd|nvidia`;
   `steam-title-defaults` maps it to `DXVK_CONFIG`/`DXMT_CONFIG` `dxgi.customVendorId` /
   `customDeviceId` / `customDeviceDesc`. Mesa patch
@@ -126,7 +129,8 @@ In gamescope mode:
 
 ## What is intentionally absent
 
-Sparkle auto-update, Sentry crash reporting, game statistics, Desktop Mode/Plasma,
-A/B SteamOS slots and initramfs, and MoltenVK are not part of this fork. Gamescope is the
-Big Picture session compositor; no Desktop Mode is included. The VR host and guest runtime are
-also not implemented yet (only the shared interface headers exist).
+Sparkle auto-update, Sentry crash reporting, problem reports, game statistics, Moonlight
+streaming, GPTK/Neptune/D3DMetal, Desktop Mode/Plasma, A/B SteamOS slots and initramfs, and MoltenVK
+are not part of this fork. Gamescope is the Big Picture session compositor; no Desktop Mode is
+included. The VR host and guest runtime are also not implemented yet (only the shared interface
+headers exist).

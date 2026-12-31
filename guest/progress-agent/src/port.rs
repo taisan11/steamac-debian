@@ -7,7 +7,6 @@
 
 use std::ffi::CString;
 use std::io;
-use std::time::{Duration, Instant};
 
 /// Upper bound for bytes waiting for the host, including large base64 cursor
 /// and artwork lines. If the host stops reading, older messages are dropped.
@@ -130,45 +129,6 @@ impl Port {
             // retry on the next tick.
             break;
         }
-    }
-
-    /// Bulk transfer (log bundle): queued messages, then every line in full,
-    /// waiting for the host to read for at most `timeout` overall. Returns
-    /// false if it did not all go out (the rest is dropped; a newline ends a
-    /// partly written line so the next message starts clean).
-    pub fn send_bulk(&mut self, lines: &[String], timeout: Duration) -> bool {
-        let deadline = Instant::now() + timeout;
-        let mut buf = std::mem::take(&mut self.pending);
-        for l in lines {
-            buf.extend_from_slice(l.as_bytes());
-            buf.push(b'\n');
-        }
-        let mut off = 0;
-        while off < buf.len() {
-            let n = unsafe { libc::write(self.fd, buf[off..].as_ptr() as *const libc::c_void, buf.len() - off) };
-            if n > 0 {
-                off += n as usize;
-                continue;
-            }
-            let err = io::Error::last_os_error();
-            if n < 0 && err.kind() == io::ErrorKind::Interrupted {
-                continue;
-            }
-            if n < 0 && err.kind() != io::ErrorKind::WouldBlock {
-                break;
-            }
-            let left = deadline.saturating_duration_since(Instant::now());
-            if left.is_zero() {
-                break;
-            }
-            let mut p = libc::pollfd { fd: self.fd, events: libc::POLLOUT, revents: 0 };
-            unsafe { libc::poll(&mut p, 1, left.as_millis().min(1000) as libc::c_int) };
-        }
-        let ok = off == buf.len();
-        if !ok && off > 0 && buf[off - 1] != b'\n' {
-            self.pending.push(b'\n');
-        }
-        ok
     }
 
     pub fn has_pending(&self) -> bool {

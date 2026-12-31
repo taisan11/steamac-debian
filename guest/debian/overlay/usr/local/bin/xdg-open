@@ -1,0 +1,6 @@
+#!/bin/sh
+# SteamOS has no browser: hand http(s) links to the Mac host browser.
+case "${1:-}" in
+    http://*|https://*) exec /usr/local/bin/steamac-open-url "$1" ;;
+esac
+exit 0

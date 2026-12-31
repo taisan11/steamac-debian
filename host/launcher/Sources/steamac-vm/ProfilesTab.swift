@@ -62,7 +62,6 @@ private struct GameProfileRow: View {
                     Text("Default (DXMT)").tag("")
                     Text(verbatim: "Vulkan").tag("vulkan")
                     Text(verbatim: "DXMT").tag("dxmt")
-                    Text(verbatim: "GPTK (D3DMetal)").tag("gptk")
                 }
                 .labelsHidden()
                 .fixedSize()

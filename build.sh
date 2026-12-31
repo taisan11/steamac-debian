@@ -4,19 +4,13 @@
 # (or another Docker with arm64 + privileged containers).
 #
 #   ./build.sh            host stack, guest kernel, guest Venus Mesa, disk image
-#   ./build.sh host       only the macOS side (KosmicKrisp, libepoxy, virglrenderer, D3DMetal worker
-#                         and adapter, DXMT host executor + guest payload, libkrun, launcher)
+#   ./build.sh host       only the macOS side (KosmicKrisp, libepoxy, virglrenderer,
+#                         DXMT host executor + guest payload, libkrun, launcher)
 #   ./build.sh guest      only the guest side (kernel, Debian rootfs + disk)
 #   ./build.sh guest-artifacts  guest artifacts for packaging (kernel + Debian disk/rootfs)
 #   ./build.sh dxmt       DXMT host executor + guest dlls/unixlib (requires Rosetta and linux/amd64 Docker)
-#   ./build.sh d3dmetal   D3DMetal renderer, adapter and Neptune payload (local GPTK tool with DXIL validators)
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")"
-
-renderer() {
-    host/virglrenderer/build.sh --neptune
-    host/virglrenderer/build-neptune-d3dmetal.sh
-}
 
 host() {
     # KosmicKrisp is the only host Vulkan driver (Metal 4, macOS 27+).
@@ -30,7 +24,7 @@ host() {
     fi
     host/kosmickrisp/build.sh
     host/libepoxy/build.sh
-    renderer
+    host/virglrenderer/build.sh
     host/libkrun/build.sh
     host/shader-store/build.sh
     # DXMT is the default graphics path: built with the host stack. The guest unixlib of its payload
@@ -61,14 +55,6 @@ case ${1:-all} in
     guest) guest ;;
     guest-artifacts) guest_artifacts ;;
     dxmt) host/dxmt/build.sh ;;
-    d3dmetal)
-        if [[ -n ${DXIL_DLL:-} || -n ${DXIL_X86:-} ]]; then
-            guest/neptune/build.sh --gptk
-        else
-            guest/neptune/build.sh
-        fi
-        renderer
-        ;;
     all) guest; host ;;  # Launcher packaging requires current guest artifacts.
-    *) echo "usage: $0 [all|host|guest|guest-artifacts|dxmt|d3dmetal]" >&2; exit 64 ;;
+    *) echo "usage: $0 [all|host|guest|guest-artifacts|dxmt]" >&2; exit 64 ;;
 esac

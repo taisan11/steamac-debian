@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Before reporting, set the game's Steam launch options to `PROTON_LOG=1 %command%`, reproduce once and save a report with **Help → Report a Problem…** (it is saved on your Mac; attach it to the issue): without Proton logs the game's own error is not visible.
+        Before reporting, set the game's Steam launch options to `PROTON_LOG=1 %command%`, reproduce once, and attach the resulting Proton log and relevant files from `~/Library/Logs/es.fxgam.steamac/steamac-vm.log`: without Proton logs the game's own error is not visible.
   - type: input
     id: game
     attributes:
@@ -14,12 +14,6 @@ body:
       placeholder: "Age of Empires II: DE (813780)"
     validations:
       required: true
-  - type: input
-    id: report-id
-    attributes:
-      label: Report ID
-      description: Shown after Help → Report a Problem… is sent.
-      placeholder: "1a2b3c4d"
   - type: dropdown
     id: result
     attributes:
@@ -61,7 +55,6 @@ body:
       options:
         - DXMT (default)
         - Vulkan (DXVK / vkd3d-proton)
-        - GPTK (D3DMetal)
         - Not sure
     validations:
       required: true

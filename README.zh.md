@@ -17,14 +17,17 @@
 - **仅 KosmicKrisp**：移除 MoltenVK；需要 Apple Silicon 与 **macOS 27 或更新版本**。
 - **Debian 客户机，仅大屏幕模式**：最小化 Debian trixie，单一 rootfs + home GPT 磁盘（ext4）。
   不包含桌面模式、Plasma、A/B 槽位或 initramfs。`gamescope` DRM 会话（来自 trixie-backports contrib 的 3.16.22）
-  以 `--steam` 集成运行 Steam 大屏幕模式；通过 `steamac.session=sway` 仍可使用旧版 `sway` 会话。
-- **默认启用 DXMT**：Windows 游戏默认使用 DXMT（D3D11/10 直接转为 Metal），除非按游戏配置选择 Vulkan 或 GPTK。
+  以 `--steam` 集成运行 Steam 大屏幕模式；只有在启动器的启动窗口中按下 **Start SteamOS** 后才会启动 SteamOS。
+  通过 `steamac.session=sway` 仍可使用旧版 `sway` 会话。
+- **默认启用 DXMT**：Windows 游戏默认使用 DXMT（D3D11/10 直接转为 Metal），除非按游戏配置选择 Vulkan。
   宿主机执行器为 `wmtr`（`libwmtr_host.dylib`）；DXMT 作为客户机负载包含在内。
-- **精简的宿主机与内核**：已移除 Sentry 崩溃报告、游戏统计和 Sparkle 自动更新。客户机内核为最小化的 7.2.9 构建，
-  `CONFIG_MODULES=n`，并移除仅 Frame/SteamOS 使用的驱动与文件系统。
+- **精简的宿主机与内核**：已移除 Sentry 崩溃报告、问题报告、Moonlight 串流、GPTK、游戏统计和 Sparkle 自动更新。
+  客户机内核为最小化的 7.2.9 构建，`CONFIG_MODULES=n`，并移除仅 Frame/SteamOS 使用的驱动与文件系统。
 - **显示路径改进**：双缓冲 scanout 与主线程外的上传等待；不透明 DXMT 游戏层覆盖时跳过 scanout 上传；
   MetalFX 超分辨率与 2× 帧生成；渲染缩放（25–100%）；宿主侧 DXMT 帧率上限（前台/后台/隐藏），
   以及更高的刷新率/运行时设置。
+- **客户机集成**：Mac 的时区和 12/24 小时制时钟格式始终传递给客户机；在 SteamOS 中打开的 http(s) 链接
+  会转发到 Mac 的默认浏览器。
 - **兼容性辅助**：
   - 按游戏设置 GPU 身份（`STEAMAC_GPU_VENDOR=amd|nvidia`，Mesa Venus 补丁）以及按游戏禁用麦克风；
   - DOOM Eternal 启动包装器与 `steam-title-defaults` 钩子；

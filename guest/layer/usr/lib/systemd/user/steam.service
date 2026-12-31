@@ -26,6 +26,7 @@ Environment=XDG_CURRENT_DESKTOP=gamescope
 Environment=XDG_SESSION_DESKTOP=gamescope
 Environment=QT_IM_MODULE=xim
 Environment=GTK_IM_MODULE=xim
+Environment=BROWSER=/usr/local/bin/steamac-open-url
 Environment=ENABLE_GAMESCOPE_WSI=1
 Environment=STEAM_MULTIPLE_XWAYLANDS=1
 Environment=STEAM_GAMESCOPE_VRR_SUPPORTED=1

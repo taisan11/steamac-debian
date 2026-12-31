@@ -15,11 +15,10 @@ import Foundation
 ///   chord KEYCODE MODS    the modifiers (ctrl+shift+opt+cmd) pressed in the guest, the key, the modifiers
 ///                         released (e.g. `chord 9 ctrl` = Ctrl+V in SteamOS)
 ///   grab | release        capture / release the mouse
-///   menu game|global      toggle Mouse > Capture Mouse in This Game / Auto-Capture Mouse in Games
 ///   guest LINE            handle LINE as if the guest had sent it on fx.progress
 ///   dump PATH             frame + window dump (as SIGUSR1, to PATH)
 ///   settings TAB|close    open the Settings window at TAB (games, display, graphics, shaders,
-///                         mouse, controller, sound, advanced, streaming, general, help) or close it
+///                         controls, sound, advanced, general) or close it
 ///   settings-dump PATH    PNG of the Settings window
 ///   restart               Restart VM (as the menu / Settings button)
 ///   activate              bring the app to the front (tests of the background mute / pause)
@@ -35,8 +34,6 @@ import Foundation
 ///   status open|close|dump PATH   open / close the menu-bar item's menu while suspended; log its
 ///                         items and write a PNG of its button
 ///   status item TITLE     choose the menu-bar item's menu entry TITLE (e.g. Resume)
-///   report …              Report a Problem sheet (ReportControl: open, fill, include, preview, send,
-///                         retry, close, dsn, dump)
 ///   pad on|off|test [N] | state  GamepadBridge.control: a guest pad for player N (1 if not
 ///                         given) without a controller (as --input-selftest) / follow the
 ///                         controller again; press A + push the left stick; log the guest pads
@@ -44,8 +41,6 @@ import Foundation
 ///   reclaim-memory        ask SteamOS to drop its page cache and compact memory now (MemoryReclaim)
 ///   memory-pressure LEVEL apply macOS memory pressure LEVEL (normal, warning, critical) to MemoryReclaim
 ///                         as if macOS had reported it
-///   stream-pin PIN        submit the four-digit PIN for a pending Moonlight pairing
-///   stream-status         log Moonlight listener/session and pairing status
 enum DebugControl {
     nonisolated(unsafe) private static var settingsWindow: SettingsWindowController?
     nonisolated(unsafe) static var memoryReclaim: MemoryReclaim?
@@ -172,8 +167,6 @@ enum DebugControl {
                 send(.flagsChanged, key, flags)
             }
         case "grab": wc.grabPointer()
-        case "menu":   // menu game | menu global: toggle like the Mouse menu items
-            if args.first == "game" { wc.toggleGameAutoCapture(nil) } else { wc.toggleGlobalAutoCapture(nil) }
         case "release": wc.releasePointer()
         case "guest": progress.guestLine(p.count > 1 ? p[1] : "")
         case "dump": dump(args.first ?? "control-dump.png")
@@ -189,20 +182,6 @@ enum DebugControl {
             do { try png.write(to: URL(fileURLWithPath: out)); log("control: settings window dumped to \(out)") }
             catch { log("control: settings dump failed: \(error)") }
         case "restart": lifecycle.requestRestart()
-        case "stream-pin":
-            guard let request = settingsWindow?.context.streamHost?.pairing else {
-                log("stream: no pending pairing"); break
-            }
-            guard let pin = args.first, pin.utf8.count == 4,
-                  pin.utf8.allSatisfy({ (48...57).contains($0) }) else {
-                log("stream: PIN must contain four digits"); break
-            }
-            request.submit(pin: pin)
-        case "stream-status":
-            guard let host = settingsWindow?.context.streamHost else {
-                log("stream: unavailable outside the windowed VM process"); break
-            }
-            log("stream: status=\(host.status) clients=\(host.clients.count) pairing=\(host.pairing?.clientName ?? "none")")
         case "close": wc.window.performClose(nil)
         case "suspend": if !(lifecycle.suspender?.suspended ?? true) { lifecycle.menuSuspend() }
         case "resume": lifecycle.suspender?.resume(origin: "control")
@@ -229,7 +208,6 @@ enum DebugControl {
             guard args.count >= 2 else { break }
             let value = args.dropFirst().joined(separator: " ")
             if !LauncherSettings.shared.set(args[0], value) { log("control: set: unknown key or bad value") }
-        case "report": MainActor.assumeIsolated { ReportControl.handle(args) }
         case "reclaim-memory":
             guard let memoryReclaim else { log("control: no memory reclaim"); break }
             memoryReclaim.control()

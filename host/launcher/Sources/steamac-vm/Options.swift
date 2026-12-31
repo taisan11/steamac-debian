@@ -116,7 +116,6 @@ struct Options {
     var network = true
     var lanRemotePlay = false
     var selftestRemotePlay = false
-    var selftestStream = false
     var selftestPointer = false
     var selftestGameLayers = false
     var sound = true
@@ -128,8 +127,6 @@ struct Options {
     var sshPort = 2222
     /// Steam client of this boot (kernel cmdline `steamac.steam_client=`).
     var steamClient = LauncherSettings.SteamClient.deck
-    /// Settings > General "Use the Mac's time zone and clock format": MacTime kernel parameters.
-    var macTime = true
     /// Host Vulkan driver of this boot (virglrenderer opens it; VM.start).
     var vulkanDriver = LauncherSettings.VulkanDriver.kosmickrisp
     /// Experimental wmtr context type: its executor library (STEAMAC_WMTR_LIB, set by VM.start
@@ -138,7 +135,6 @@ struct Options {
     /// Settings > Advanced "Experimental game support": EAC/FEX-EAC runtime (kernel cmdline
     /// `steamac.fex_eac=1|0`; the guest helper prepares the patched FEX compat tool).
     var experimentalGameSupport = false
-    var gptk: GPTK?
     var shmMiB = 8192
     var gpuFlags: UInt32? = nil
     var gvproxyPath: String?
@@ -157,7 +153,6 @@ struct Options {
         return LauncherSettings.CursorSize(rawValue: height) ?? .small
     }
     var controlFifo: String?
-    var autoCapture: Bool?
     /// The guest gets gamepads over fx.pad, fx.pad2, … (`--no-gamepad`: no ports, no pads this run).
     var gamepad = true
     /// `--pad`: what the guest's gamepad is this run (instead of Settings > Controller).
@@ -206,7 +201,7 @@ struct Options {
                       [--krun-log-level 0-5] [--perf-stats]
                       [--steam-client frame|deck|deckbeta]
                       [--lan-remote-play | --no-lan-remote-play]
-                      [--wmtr-lib PATH | --no-wmtr] [--gptk PATH | --no-gptk] [--experimental-game-support | --no-experimental-game-support]
+                      [--wmtr-lib PATH | --no-wmtr] [--experimental-game-support | --no-experimental-game-support]
                       [--no-free-page-replace]
                       [--no-memory-reclaim]
            steamac-vm --selftest-display [--headless] [--selftest-out DIR] [--display WxH]
@@ -215,7 +210,6 @@ struct Options {
            steamac-vm --selftest-pill [--selftest-out DIR] [--display WxH]
            steamac-vm --selftest-settings [--selftest-out DIR]
            steamac-vm --selftest-remote-play
-           steamac-vm --selftest-stream
            steamac-vm --selftest-metal-cache
            steamac-vm --selftest-pointer
            steamac-vm --create-disk PATH [--home-gib N] [--rootfs IMAGE]
@@ -224,8 +218,8 @@ struct Options {
 
     Without a flag, next-start values come from the Settings window (defaults domain es.fxgam.steamac):
     vCPUs, RAM, SSH port, network, sound, virtual pad, refresh, window size, physical size (DPI),
-    fullscreen, perf stats, SteamOS cursor size, Steam client, Vulkan driver, Mac time zone and 12/24-hour format
-    (Settings > General: adds steamac.tz= and steamac.clock24= unless --cmdline sets them).
+    fullscreen, perf stats, SteamOS cursor size, Steam client and Vulkan driver. The Mac's time zone and
+    12/24-hour format are always passed as steamac.tz= and steamac.clock24= unless --cmdline sets them.
     Inside FX Steam Launcher.app, --kernel and --disk default to the guest components downloaded
     from GitHub (GuestAssets) and the disk image chosen in Settings > Advanced.
 
@@ -285,8 +279,6 @@ struct Options {
                            while a game has focus a click captures the mouse (relative, for mouse-look),
                            Ctrl+Option releases. tablet: absolute virtio tablet (ignored by gamescope, so
                            only for other guest compositors). capture: always click-to-capture.
-      --auto-capture on|off  auto mode: capture on click in games, for this run (default: the saved
-                           setting, menu Mouse > Auto-Capture Mouse in Games; per-game overrides apply)
       --no-gamepad         no virtual gamepad this run (default: Settings > Controller "Virtual
                            controller", which applies while the VM runs)
       --pad TYPE           what the virtual gamepad is in SteamOS this run (default: Settings >
@@ -314,9 +306,6 @@ struct Options {
                            winemetal calls run on this Mac's Metal by the executor library PATH
                            (default: Settings > Advanced "Allow DXMT", on unless turned off)
       --no-wmtr            the guest gets no wmtr context type for this run
-      --gptk PATH          enable SteamMac D3DMetal for this boot using Apple's D3DMetal.framework at PATH
-                           (experimental, needs Rosetta and Proton 11 ARM64; default: Settings > Advanced, off)
-      --no-gptk            disable GPTK for this boot even if enabled in Settings
       --experimental-game-support    prepare the EAC/FEX-EAC runtime (kernel cmdline steamac.fex_eac=1)
       --no-experimental-game-support disable it for this boot even if enabled in Settings
       --no-free-page-replace  keep the RAM that SteamOS frees charged to this Mac (libkrun's default
@@ -466,11 +455,6 @@ struct Options {
                 o.vulkanDriver = d
             case "--wmtr-lib": o.wmtrLibrary = try value(a)
             case "--no-wmtr": o.wmtrLibrary = nil
-            case "--gptk":
-                let path = try value(a)
-                guard !path.isEmpty else { throw OptionError("--gptk needs a D3DMetal.framework path") }
-                o.gptk = GPTK(framework: URL(fileURLWithPath: path).path, overrides: ProcessInfo.processInfo.environment)
-            case "--no-gptk": o.gptk = nil
             case "--experimental-game-support": o.experimentalGameSupport = true
             case "--no-experimental-game-support": o.experimentalGameSupport = false
             case "--no-free-page-replace": o.freePageReplace = false
@@ -488,10 +472,6 @@ struct Options {
                 guard let m = MouseMode(rawValue: v) else { throw OptionError("--mouse: auto, tablet or capture") }
                 o.mouseMode = m
             case "--control-fifo": o.controlFifo = try value(a)
-            case "--auto-capture":
-                let v = try value(a)
-                guard v == "on" || v == "off" else { throw OptionError("--auto-capture: on or off") }
-                o.autoCapture = v == "on"
             case "--no-gamepad": o.gamepad = false
             case "--pad":
                 let v = try value(a)
@@ -508,7 +488,6 @@ struct Options {
             case "--selftest-pill": o.selftestPill = true
             case "--selftest-settings": o.selftestSettings = true
             case "--selftest-remote-play": o.selftestRemotePlay = true
-            case "--selftest-stream": o.selftestStream = true
             case "--selftest-metal-cache": o.selftestMetalCache = true
             case "--selftest-pointer": o.selftestPointer = true
             case "--selftest-game-layers": o.selftestGameLayers = true
@@ -545,7 +524,7 @@ struct Options {
 
     var isSelftest: Bool {
         selftestDisplay || selftestOverlay || selftestStall || selftestPill || selftestSettings || selftestRemotePlay
-            || selftestMetalCache || selftestPointer || selftestGameLayers || selftestStream || createDisk != nil || growDisk != nil
+            || selftestMetalCache || selftestPointer || selftestGameLayers || createDisk != nil || growDisk != nil
             || shrinkDisk != nil || reimageRootfs != nil || showSSHPassword != nil
     }
 
@@ -562,11 +541,6 @@ struct Options {
             log("gpu: wmtr: \(reason); the guest gets no wmtr context type")
             o.wmtrLibrary = nil
         }
-        if !o.isSelftest, let reason = o.gptk?.unavailableReason {
-            guard !o.explicit.contains("--gptk") else { throw OptionError("--gptk: \(reason)") }
-            log("gpu: GPTK off: \(reason)")
-            o.gptk = nil
-        }
         if !o.isSelftest {
             AppBundle.fill(&o, settings: settings, overrides: &overrides)
             if Supervisor.isShrinkBoot {
@@ -580,20 +554,13 @@ struct Options {
             add("steamac.ssh", o.sshPort == 0 ? "0" : "1")
             add("steamac.steam_client", o.steamClient.rawValue)
             add("steamac.gfx", o.wmtrLibrary == nil ? "vulkan" : "dxmt")
-            // The diagnostic runner stages its own tools with steamac.gptk=0.
-            if words.contains("steamac.gptk=1"), o.gptk == nil {
-                throw OptionError("steamac.gptk=1 requires an available GPTK runtime; use --gptk PATH")
-            }
-            if o.gptk != nil { add("steamac.gptk", "1") }
             add("steamac.gpu_mib", String(VMSizing.gpuBudgetMiB(memMiB: o.memMiB)))
             add("steamac.swap_mib", o.swapMiB > 0 ? String(o.swapMiB) : nil)
             add("steamac.fex_eac", o.experimentalGameSupport ? "1" : "0")
             add("steamac.share", o.share == nil ? nil : o.shareMount)
             add("steamac.share_library", o.share != nil && o.shareLibrary ? "1" : nil)
-            if o.macTime {
-                add("steamac.tz", MacTime.zone)
-                add("steamac.clock24", MacTime.clock24.map { $0 ? "1" : "0" })
-            }
+            add("steamac.tz", MacTime.zone)
+            add("steamac.clock24", MacTime.clock24.map { $0 ? "1" : "0" })
             // systemd-fsck answers yes to e2fsck's questions instead of only preening: a /home with errors
             // preen cannot fix (a VM killed mid-write, two VMs on one disk) is repaired at boot instead of
             // failing /home and every unit after it (boot stuck at "Starting SteamOS services").
@@ -652,7 +619,6 @@ struct Options {
         if given("--lan-remote-play") || given("--no-lan-remote-play") {
             ov[.lanRemotePlay] = lanRemotePlay ? "--lan-remote-play" : "--no-lan-remote-play"
         } else { lanRemotePlay = s.lanRemotePlay }
-        macTime = s.followMacTime
         if let override = cursorScaleOverride {
             ov[.cursorSize] = "--cmdline " + override
         } else {
@@ -666,13 +632,6 @@ struct Options {
             ov[.wmtrLibrary] = flag
         } else {
             wmtrLibrary = s.wmtr ? LauncherSettings.Wmtr.path(for: s.wmtrLibrary) : nil
-        }
-        if given("--gptk") || given("--no-gptk") {
-            let flag = gptk == nil ? "--no-gptk" : "--gptk"
-            ov[.gptk] = flag
-            ov[.gptkFramework] = flag
-        } else if s.gptk {
-            gptk = GPTK(framework: s.gptkFramework)
         }
         if given("--no-sound") { ov[.soundEnabled] = "--no-sound" } else { sound = s.soundEnabled }
         if given("--share") || given("--no-share") {

@@ -5,7 +5,7 @@ that runs a minimal Debian trixie guest with a `gamescope` DRM session (legacy `
 and keeps KosmicKrisp + DXMT (no MoltenVK, Sparkle, Sentry, game statistics or Desktop Mode). Contributions, game reports and translations
 are welcome.
 
-- [Report a problem](#report-a-problem)
+- [Reporting issues](#reporting-issues)
 - [Build and run](#build-and-run)
 - [Test](#test)
 - [Documentation and translations](#documentation-and-translations)
@@ -13,22 +13,18 @@ are welcome.
 - [Pull requests](#pull-requests)
 - [License](#license)
 
-## Report a problem
-
-Use **Help → Report a Problem…** in the launcher (also in Settings → General, the stall card and
-the unexpected-exit window). The report is **saved locally**; the app uploads nothing. Attach the
-report folder to a GitHub issue on this fork when you want to share it. What it contains is
-described in [Report a Problem](manual/report-a-problem.md).
+## Reporting issues
 
 Open an issue on `taisan11/steamac-debian` with:
 
 - launcher version and Mac (chip, RAM, macOS version);
-- whether DXMT (default) or Vulkan/GPTK was used, and the per-game profile;
+- whether DXMT (default) or Vulkan was used, and the per-game profile;
 - what you did, what you expected and what happened;
-- the game name and Steam App ID, if a game is involved.
+- the game name and Steam App ID, if a game is involved;
+- relevant logs from `~/Library/Logs/es.fxgam.steamac/steamac-vm.log` (remove anything personal).
 
 When a Windows game fails, set its Steam launch options to `PROTON_LOG=1 %command%`, reproduce the
-problem once, and attach the resulting report/logs. Remember that these are local files.
+problem once, and attach the resulting Proton log and Steam logs.
 
 ## Build and run
 
@@ -68,7 +64,7 @@ configuration; `guest/kernel/smoke-test.sh` boots it under QEMU.
 
 **Launcher self-tests** (no VM needed): `--selftest-display`, `--selftest-settings`,
 `--selftest-overlay`, `--selftest-pill`, `--selftest-stall`, `--selftest-remote-play`,
-`--selftest-stream`, `--selftest-metal-cache`, `--selftest-pointer`; with a VM, `--input-selftest`,
+`--selftest-metal-cache`, `--selftest-pointer`; with a VM, `--input-selftest`,
 `--resize-selftest`, `--frame-dump` and `--control-fifo`.
 
 **Build health.** `host/launcher/build.sh` (or `swift build` as in the manual),
@@ -101,13 +97,13 @@ For new Swift UI strings, run `python3 host/launcher/l10n.py sync` and translate
 |---|---|
 | `host/launcher/` | Swift/AppKit launcher (`steamac-vm`), settings window, display/audio/input, guest assets downloader |
 | `host/kosmickrisp/` | KosmicKrisp Mesa-on-Metal host driver (only host Vulkan driver) |
-| `host/virglrenderer/` | Venus on the host + Neptune/D3DMetal adapter |
+| `host/virglrenderer/` | Venus on the host (virglrenderer + KosmicKrisp integration) |
 | `host/libkrun/` | VMM and rutabaga_gfx with SteamAC patches |
 | `host/libepoxy/`, `host/shader-store/` | Support libraries |
 | `host/dxmt/`, `wmtr/` | DXMT D3D11/D3D10 on Metal, winemetal remoting / `libwmtr_host.dylib` |
 | `guest/kernel/` | Linux 7.2.9 minimal guest kernel, config and patches |
 | `guest/debian/`, `guest/layer/`, `guest/progress-agent/` | Debian guest overlay, guest helper scripts/units, Rust virtio-console agent |
-| `guest/mesa/`, `guest/neptune/` | Guest Venus/zink ICD build and optional Neptune/GPTK components |
+| `guest/mesa/` | Guest Venus/zink ICD build |
 | `scripts/debian/`, `scripts/test/` | Debian rootfs/disk build and host-side guest helper tests |
 | `manual/`, `docs/` | User manual translations and static landing page |
 
@@ -120,8 +116,9 @@ Each component and its patches are summarized in [How it works](manual/architect
 3. Update docs/translations and tests with the code.
 4. Describe how you tested it (Mac, macOS, graphics path, games/scripts) and call out anything
    that is still experimental or unverified.
-5. Do not include Sparkle, Sentry, game statistics, Desktop Mode/Plasma, MoltenVK, or
-   large vendored payloads without prior discussion — the fork is deliberately lean.
+5. Do not include Sparkle, Sentry, problem reporting, game statistics, Moonlight streaming,
+   GPTK/Neptune, Desktop Mode/Plasma, MoltenVK, or large vendored payloads without prior discussion —
+   the fork is deliberately lean.
 
 Commit subjects follow the area style used in the history, e.g.
 `launcher: …`, `guest: …`, `kernel: …`, `docs: …`, `DXMT: …`, `KosmicKrisp: …`.

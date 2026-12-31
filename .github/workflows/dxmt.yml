@@ -32,5 +32,5 @@ jobs:
       - name: wmtr host executor tests
         # winemetal/airconv headers, LLVM 15 and the native DXMT libs must be built first
         run: ./host/dxmt/build.sh fetch llvm native host
-      - name: steam-compat-default tests (DXMT default mapping, Vulkan/GPTK profiles, fallback list)
+      - name: steam-compat-default tests (DXMT default mapping, Vulkan profiles, fallback list)
         run: python3 scripts/test/steam-compat-default.py

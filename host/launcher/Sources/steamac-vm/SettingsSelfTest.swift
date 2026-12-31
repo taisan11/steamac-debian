@@ -8,9 +8,7 @@ import SwiftUI
 /// DIR/settings-display-presets.png (window size popup open; screen capture),
 /// DIR/settings-display-custom.png (Custom… fields) and DIR/settings-advanced-custom.png (custom VM
 /// size with its warnings), and check that each capture has content.
-/// Also checks that crash-report scrubbing redacts the user, host, computer and Bonjour names,
-/// that a guest process's GPU teardown is no crash report (LineScanner), and the automatic VM size
-/// (VMSizing) on simulated Macs,
+/// Also checks the automatic VM size (VMSizing) on simulated Macs,
 /// the Mac time zone and clock format kernel parameters (MacTime), and the clipboard port's frame codec and
 /// concealed-item filter (ClipboardSync), plus shared-library preferences and boot arguments.
 enum SettingsSelfTest {
@@ -49,13 +47,13 @@ enum SettingsSelfTest {
         check(!settings.set("sharedLibrary", "invalid") && !settings.sharedLibrary, "invalid debug value rejected")
         check(settings.set("sharedLibrary", "on") && settings.sharedLibrary, "debug set on")
         check(LauncherSettings().sharedLibrary, "on is loaded")
-        settings.noteBoot(overrides: [:], autoCapture: nil)
+        settings.noteBoot(overrides: [:])
         check(!settings.restartPending, "initial boot snapshot")
         settings.sharedLibrary = false
         check(settings.restartPending, "changing the preference needs a restart")
         settings.sharedLibrary = true
         check(!settings.restartPending, "restoring the preference clears restart")
-        settings.noteBoot(overrides: [.sharedLibrary: "--no-share-library"], autoCapture: nil)
+        settings.noteBoot(overrides: [.sharedLibrary: "--no-share-library"])
         settings.sharedLibrary = false
         check(!settings.restartPending, "CLI override is excluded from restart tracking")
         settings.resetAll()
@@ -95,6 +93,10 @@ enum SettingsSelfTest {
                 check(overrides[.sharedLibrary] == override, "\(name): CLI override note")
                 check(options.shareLibrary == (override.map { $0 == "--share-library" } ?? enabled),
                       "\(name): effective option")
+                let words = options.cmdline.split(separator: " ")
+                check(words.contains { $0.hasPrefix("steamac.tz=") }
+                        && words.contains { $0.hasPrefix("steamac.clock24=") },
+                      "\(name): Mac time zone and clock format always passed")
                 check(settings.sharedLibrary == enabled && LauncherSettings().sharedLibrary == enabled,
                       "\(name): one-run override did not change saved preference")
             }
@@ -169,47 +171,6 @@ enum SettingsSelfTest {
         return failures
     }
 
-    private static func gptkSelfCheck() -> [String] {
-        let domain = "es.fxgam.steamac.selftest-gptk-\(UUID().uuidString)"
-        let previous = getenv("STEAMAC_DEFAULTS_DOMAIN").map { String(cString: $0) }
-        setenv("STEAMAC_DEFAULTS_DOMAIN", domain, 1)
-        let settings = LauncherSettings()
-        defer {
-            settings.defaults.removePersistentDomain(forName: domain)
-            if let previous { setenv("STEAMAC_DEFAULTS_DOMAIN", previous, 1) }
-            else { unsetenv("STEAMAC_DEFAULTS_DOMAIN") }
-        }
-        let missing = NSTemporaryDirectory() + "Missing GPTK \(UUID().uuidString)/D3DMetal.framework"
-        let base = ["steamac-vm", "--kernel", "/dev/null", "--disk", "/dev/null", "--no-ssh",
-                    "--headless", "--frame-dump", "/dev/null", "--vulkan-driver", "kosmickrisp"]
-        var failures: [String] = []
-        func check(_ ok: Bool, _ name: String) {
-            if !ok { failures.append("GPTK: \(name)") }
-        }
-        do {
-            settings.noteBoot(overrides: [:], autoCapture: nil)
-            settings.gptkFramework = missing
-            check(!settings.restartPending, "choosing a path while disabled should not require a reboot")
-            settings.gptk = true
-            let saved = LauncherSettings()
-            check(settings.restartPending && saved.gptk && saved.gptkFramework == missing, "opt-in survives restart")
-            let (fallback, _) = try Options.resolve(base, settings: saved)
-            check(fallback.gptk == nil && !fallback.cmdline.contains("steamac.gptk="), "missing framework activated guest")
-            let (off, overrides) = try Options.resolve(base + ["--no-gptk"], settings: saved)
-            check(off.gptk == nil && overrides[.gptk] == "--no-gptk" && saved.gptk, "temporary opt-out")
-            do {
-                _ = try Options.resolve(base + ["--gptk", missing], settings: saved)
-                failures.append("GPTK: accepted an invalid explicit framework")
-            } catch let error as OptionError {
-                check(error.localizedDescription.contains("--gptk"), "wrong framework error")
-            }
-            settings.resetAll()
-            let reset = LauncherSettings()
-            check(!reset.gptk && reset.gptkFramework.isEmpty, "reset retained GPTK")
-        } catch { failures.append("GPTK: \(error)") }
-        return failures
-    }
-
     static func run(_ o: Options, overrides: [LauncherSettings.Key: String]) -> Never {
         let settings = LauncherSettings.shared
         let profileID = 2147483646
@@ -219,7 +180,7 @@ enum SettingsSelfTest {
         settings.setGameName("A Profile self-test", for: profileID)
         settings.setProfile(GameProfile(gfx: "dxmt", driver: LauncherSettings.VulkanDriver.preferred.rawValue,
                                         env: profileTestEnv), for: profileID)
-        settings.noteBoot(overrides: overrides, autoCapture: o.autoCapture)
+        settings.noteBoot(overrides: overrides)
         let app = NSApplication.shared
         app.setActivationPolicy(.regular)
         let context = SettingsContext(settings: settings, sound: nil, restart: { log("selftest: Restart VM pressed") },
@@ -238,7 +199,7 @@ enum SettingsSelfTest {
             + HIDPlugIn.selfCheck()
             + Ext4Probe.selfCheck() + DiskShrinker.selfCheck() + CreateDiskWindowController.firstRunSelfCheck() + CreateDiskModel.phaseSelfCheck()
             + GuestAssets.selfCheck()
-            + sharedLibrarySelfCheck() + notchSelfCheck() + gptkSelfCheck()
+            + sharedLibrarySelfCheck() + notchSelfCheck() + OpenURLPort.selfCheck()
             + GameSessionTracker.selfCheck()
             + MemoryReclaim.selfCheck() + GameFrameCap.selfCheck()
         var lowDPI = Options()
@@ -449,6 +410,9 @@ enum SettingsSelfTest {
         /// Custom…) → DIR/settings-display-presets.{txt,png}, then reveal "Custom…"
         /// (settings-display-custom.png). The saved window size is restored afterwards.
         func displayPresets(then done: @escaping () -> Void) {
+            // macOS 27's SwiftUI draws Picker controls inside the hosting view instead of
+            // AppKit popup buttons, so the menu cannot be inspected through NSButton/menu.
+            let swiftUIPickers = ProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 27
             let saved = (settings.windowSizePreset, settings.windowWidth, settings.windowHeight)
             let customTitle = String(localized: "Custom…")
             let fit = LauncherSettings.fitToScreenSize()
@@ -464,6 +428,16 @@ enum SettingsSelfTest {
                 guard let popup = popups(in: sw.window.contentView)
                     .first(where: { presetTitles.contains($0.title) || largerPresetTitles.contains($0.title)
                         || $0.title == fitTitle || $0.title == customTitle }) else {
+                    if swiftUIPickers {
+                        log("selftest-settings: window size picker is SwiftUI-drawn on this macOS; skipping menu item inspection")
+                        settings.windowSizePreset = LauncherSettings.customPreset
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
+                            capture("display-custom", sw.snapshot())
+                            (settings.windowSizePreset, settings.windowWidth, settings.windowHeight) = saved
+                            done()
+                        }
+                        return
+                    }
                     failures.append("display-presets: no window size popup")
                     return done()
                 }
@@ -645,7 +619,8 @@ enum SettingsSelfTest {
             // Let the tab switch animation and SwiftUI layout settle.
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
                 capture(tab.name, sw.snapshot())
-                if tab == .games && popups(in: sw.window.contentView).count < 1 {
+                if tab == .games && popups(in: sw.window.contentView).count < 1
+                    && ProcessInfo.processInfo.operatingSystemVersion.majorVersion < 27 {
                     failures.append("profiles: graphics picker not rendered")
                 }
                 if tab == .games { profileLaunchOptions(then: next) }

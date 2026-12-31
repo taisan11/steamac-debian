@@ -6,7 +6,7 @@ import Foundation
 /// Periodic discovery queries turn guest status replies into LAN announcements: gvproxy's
 /// user-mode NAT cannot deliver unsolicited guest subnet broadcasts to the physical LAN.
 final class RemotePlayRelay {
-    /// Supervisor-owned snapshots survive guest sleep and are opt-in report attachments.
+    /// Supervisor-owned snapshots survive guest sleep and feed the remote-play status file.
     struct Health {
         var lanPackets: UInt64 = 0
         var guestPackets: UInt64 = 0

@@ -110,8 +110,6 @@ enum StallSelfTest {
         activity.start()
 
         let view = wc.stallView
-        // The card's "Report…" link (only with the not-responding wording).
-        view.onReport = { log("stall selftest: Report… link activated") }
         var stallDiagnostic: StallMonitor.Diagnostic?
         monitor.onNotResponding = { stallDiagnostic = $0 }
         let working = String(localized: "Still working — loading or compiling shaders…")
@@ -129,19 +127,6 @@ enum StallSelfTest {
                 .replacingOccurrences(of: "\(sampleSeconds)", with: "[0-9]+") + "$"
             return view.currentDetail.range(of: pattern, options: .regularExpression) != nil
                 ? nil : "detail \"\(view.currentDetail)\" does not match \"\(detail)\""
-        }
-        func expectReportLink(_ view: OverlayCardView) -> String? {
-            let card = view.cardFrame, link = view.linkFrame
-            guard view.shown, !link.isEmpty, card.contains(link) else { return "Report… link missing: \(link) in \(card)" }
-            let action = view.convert(NSPoint(x: link.midX, y: link.midY), to: view.superview)
-            let padding = view.convert(NSPoint(x: card.minX + 4, y: card.midY), to: view.superview)
-            guard view.hitTest(action) === view else { return "Report… link cannot be clicked" }
-            return view.hitTest(padding) == nil ? nil : "card intercepted a click outside the link"
-        }
-        func showClosedNotice() {
-            wc.noticeView.show(symbol: "questionmark.circle.fill", tint: 0x66c0f4, title: "Half Sword closed",
-                               detail: "Did it close by itself? Report it with the logs of this session.",
-                               link: "Report…", duration: 30) {}
         }
         let gameTitle = "Half Sword"
         let lowMemory = String(localized: "Your Mac is low on memory")
@@ -165,7 +150,6 @@ enum StallSelfTest {
             },
             Step(name: "05-game-idle-2.5s-shown", action: {}, wait: 1.0) {
                 expectShown(title: working, detail: workingDetail)
-                    ?? (view.linkFrame.isEmpty ? nil : "Report… link shown while the guest is alive")
             },
             Step(name: "06-resized", action: { wc.window.setContentSize(NSSize(width: 1000, height: 700)) }, wait: 0.6) {
                 let card = view.cardFrame, b = view.bounds
@@ -222,7 +206,6 @@ enum StallSelfTest {
             Step(name: "11-steam-ui-not-responding", action: {}, wait: 3.0) {
                 expectShown(title: String(localized: "SteamOS is not responding…"),
                             detail: String(localized: "waiting (\(sampleSeconds) s)"))
-                    ?? expectReportLink(view)
                     ?? (stallDiagnostic.map {
                         $0.idle >= StallMonitor.idleThreshold && $0.heartbeatAge > StallMonitor.heartbeatTimeout
                             && $0.history.contains("GPU activity samples")
@@ -261,13 +244,7 @@ enum StallSelfTest {
             Step(name: "14-setting-on", action: { monitor.enabled = true }, wait: 2.6) {
                 expectShown(title: working, detail: workingDetail)
             },
-            // The notice card (main.swift): game closed, low memory and the actual graphics engine.
-            Step(name: "14a-notice-game-closed", action: {
-                showClosedNotice()
-                showEngineNotice()
-            }, wait: 0.6) {
-                expectReportLink(wc.noticeView)
-            },
+            // The notice card (main.swift): low memory and the actual graphics engine.
             Step(name: "14b-notice-low-memory", action: {
                 wc.noticeView.show(symbol: "memorychip.fill", tint: 0xf0a030, title: lowMemory,
                                    detail: String(localized: "\(gameTitle) may stutter or close. Quit other apps to free memory."),
@@ -277,12 +254,6 @@ enum StallSelfTest {
                 let notice = wc.noticeView
                 return notice.shown && notice.linkFrame.isEmpty && notice.currentTitle == lowMemory
                     ? nil : "the engine notice must not replace the memory warning"
-            },
-            Step(name: "14c-notice-during-fade", action: {
-                wc.noticeView.hide()
-                showClosedNotice()
-            }, wait: 0.6) {
-                expectReportLink(wc.noticeView) ?? expectShown(title: working, detail: workingDetail)
             },
             Step(name: "14d-notice-hidden", action: { wc.noticeView.hide() }, wait: 0.6) {
                 wc.noticeView.isIdle ? nil : "notice should be hidden and idle"

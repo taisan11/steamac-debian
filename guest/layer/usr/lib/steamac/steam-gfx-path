@@ -4,7 +4,7 @@
 # Advanced Allow DXMT (DXMT is the default; steamac.gfx=vulkan turns it off).
 #   dxmt    steam-dxmt-tool builds the thin DXMT compatibility tools (symlinks into a stock Proton plus DXMT's
 #           files, no stock file written) whose payload the layer carries, then steam-compat-default maps every
-#           installed Windows game to the best available one unless its profile selects Vulkan or GPTK.
+#           installed Windows game to the best available one unless its profile selects Vulkan.
 #   vulkan  (steamac.gfx=vulkan, or no DXMT files) steam-compat-default removes its mappings.
 # Both: layers before the thin tools swapped DXMT into x86-64 Protons in place (DXVK's d3d11, dxgi, d3d10core, and
 # vkd3d-proton's d3d12, kept in $STATE/orig; winemetal next to Wine's builtins and in the prefix template; a

@@ -234,21 +234,11 @@ enum SelfTest {
                             || (fx_framegen_for_layer(game) != nil) != visible {
                             failures.append("DXMT did not replace scanout interpolation")
                         }
-                        game.displaySyncEnabled = false
-                        view.streamCaptureActive = true
-                        if game.displaySyncEnabled { failures.append("DXMT's layer got display sync back") }
-                        if fx_framegen_for_layer(game) != nil || view.frameGenerationTarget != nil {
-                            failures.append("streaming DXMT still interpolating")
-                        }
                         game.removeFromSuperlayer()
                         view.setValue(true, forKey: "gameLayersVisible")
-                        if renderer.generatingFrames || view.frameGenerationTarget != nil {
-                            failures.append("streaming scanout still interpolating")
-                        }
-                        view.streamCaptureActive = false
                         if renderer.generatingFrames != visible || view.frameGenerationTarget !== view.metalLayer
                             || view.metalLayer.displaySyncEnabled != !visible {
-                            failures.append("incorrect scanout state after streaming")
+                            failures.append("incorrect scanout state after the game layer closed")
                         }
                     }
                     for n in 0..<40 {

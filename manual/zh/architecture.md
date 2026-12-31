@@ -5,23 +5,23 @@
 ← [手册](README.md)
 
 `steamac-debian` 在 Apple Silicon 上启动一个最小化的 Debian trixie 客户机，并在 `gamescope` DRM 会话下直接启动
-Valve 的 ARM64 Steam 客户端（Steam Big Picture）。宿主需要 macOS 27 或更新版本，并使用 KosmicKrisp（Metal 4）作为唯一的宿主 Vulkan 驱动。DXMT 是默认的 Windows 游戏路径。
+Valve 的 ARM64 Steam 客户端（Steam Big Picture）。只有在启动器的启动窗口中按下 **Start SteamOS** 后
+SteamOS 才会启动。宿主需要 macOS 27 或更新版本，并使用 KosmicKrisp（Metal 4）作为唯一的宿主 Vulkan 驱动。DXMT 是默认的 Windows 游戏路径。
 
 | 目录 | 内容 |
 |---|---|
 | `host/kosmickrisp/` | KosmicKrisp（Mesa 26.3.2 @ `959338a` 加补丁），运行时无 LLVM，`-Db_ndebug=true`；仅 macOS 26+ / 27+ |
 | `host/libepoxy/` | libepoxy 1.5.10，从固定源码为 macOS 15.0 构建 |
-| `host/virglrenderer/` | virglrenderer 带 Venus、`neptune`、blob scanout、共享内存与 KosmicKrisp 集成补丁；运行时打开 Vulkan 驱动（`VKR_VULKAN_DRIVER`） |
-| `host/libkrun/` | libkrun v2.0.0 与 rutabaga_gfx，带 SteamAC 补丁（macOS 客户机内存、blob scanout、显示尺寸调整、CoreAudio、暂停/恢复、wmtr、Neptune） |
+| `host/virglrenderer/` | virglrenderer 带 Venus、blob scanout、共享内存与 KosmicKrisp 集成补丁；运行时打开 Vulkan 驱动（`VKR_VULKAN_DRIVER`） |
+| `host/libkrun/` | libkrun v2.0.0 与 rutabaga_gfx，带 SteamAC 补丁（macOS 客户机内存、blob scanout、显示尺寸调整、CoreAudio、暂停/恢复、wmtr） |
 | `host/dxmt/`, `wmtr/` | 固定 DXMT + 补丁、静态 LLVM 15、airconv、x86-64 与 ARM64EC 负载；`wmtr` 是 winemetal 远程层（虚拟机进程内的 `libwmtr_host.dylib`，客户机 `winemetal.so` 经 virtio-gpu） |
 | `host/shader-store/` | 宿主图形栈使用的着色器磁盘缓存辅助程序 |
-| `host/launcher/` | `steamac-vm`（Swift/AppKit）：Metal 窗口、MetalFX 超分辨率、可选帧生成、渲染缩放、DXMT 帧率限制、启动/关机覆盖层、输入/控制器（uinput/HID 直通）、音频、剪贴板、共享文件夹、网络、SSH、挂起、设置、本地问题报告 |
+| `host/launcher/` | `steamac-vm`（Swift/AppKit）：启动窗口、Metal 窗口、MetalFX 超分辨率、可选帧生成、渲染缩放、DXMT 帧率限制、启动/关机覆盖层、输入/控制器（uinput/HID 直通）、音频、剪贴板、浏览器链接转发、共享文件夹、网络、SSH、挂起、设置 |
 | `host/vrhost/` | 仅 `include/vrlink.h`（接口头文件）。VR 宿主实现尚未包含在此分支中。 |
 | `guest/kernel/` | Linux 7.2.9，全部内置（`CONFIG_MODULES=n`）、4K 页、用于 FEX 的 Apple TSO、uinput/hidraw/hid-playstation、virtio-snd 修复、自适应空闲轮询；配置在 `config/` 与生成的 `config-steamac` |
-| `guest/debian/` | Debian trixie 最小覆盖层：`gamescope` DRM 会话（`gamescope-session`、`gamescope-onready`、`gamescope-cleanup`、光标资源）以及旧版 `sway` + Xwayland 回退、自动登录、`steamac-session`、`steamac-steam`、`steamac-steam-bootstrap`、`steamac-prepare-home`、`steamac-mount-share`、`steamac-swap`、networkd/SSH/swap/share 单元、PipeWire 麦克风规则、sysctl/THP 调优、`steamac-ge-proton` |
+| `guest/debian/` | Debian trixie 最小覆盖层：`gamescope` DRM 会话（`gamescope-session`、`gamescope-onready`、`gamescope-cleanup`、光标资源）以及旧版 `sway` + Xwayland 回退、自动登录、`steamac-session`、`steamac-steam`、`steamac-steam-bootstrap`、`steamac-prepare-home`、`steamac-mount-share`、`steamac-swap`、`steamac-open-url`/`xdg-open` 浏览器转发、networkd/SSH/swap/share 单元、PipeWire 麦克风规则、sysctl/THP 调优、`steamac-ge-proton` |
 | `guest/layer/` | 烘焙进 Debian rootfs 的客户机辅助脚本与单元：`steam-*` 钩子、`steam-title-defaults`、`steam-fex-eac`、`eac-launch`、`fex-eac/`、`doom-eternal`、`audio-layout`、`mac-clock-format`、`steam.service` / `gamescope-session` 用户单元、progress agent 单元 |
 | `guest/mesa/` | 用于 aarch64 与 x86_64/i386 的 Venus/zink Mesa ICD；`patches/` 中的本地 Venus/zink 补丁（0003–0010） |
-| `guest/neptune/` | 可选的 Neptune / D3DMetal（GPTK）客户机与宿主组件 |
 | `guest/progress-agent/` | Rust `fx-progress-agent`：`fx.progress` 进度/会话协议、剪贴板、手柄 HID、睡眠/唤醒、时钟同步、内存回收 |
 | `guest/vr/` | 仅 `include/steamac_vr_guest.h`（接口头文件）；尚未包含 VR 运行时。 |
 | `scripts/debian/` | 使用 Docker/Apple `container` 构建 Debian rootfs 与 GPT 磁盘；`config.env` 保存软件包与映像设置 |
@@ -32,7 +32,7 @@ Valve 的 ARM64 Steam 客户端（Steam Big Picture）。宿主需要 macOS 27 �
 启动器使用原始 arm64 `Image`（无 initramfs）和一个 GPT 磁盘映像启动 libkrun：
 
 - `p1 rootfs`（ext4，标签 `rootfs`）：Debian trixie 最小系统、客户机辅助层、Mesa Venus/zink、
-  DXMT 负载与（可选）Neptune 负载。启动器可以在保留 `p2` 的同时从最新的
+  DXMT 负载。启动器可以在保留 `p2` 的同时从最新的
   `debian-rootfs.img` 重建 p1。
 - `p2 home`（ext4，标签 `home`）：Steam 安装、游戏与用户数据；启动时扩容。
 
@@ -57,8 +57,7 @@ Valve 的 ARM64 Steam 客户端（Steam Big Picture）。宿主需要 macOS 27 �
   通知就绪，并启动 `steam.service`。
 - `steam.service` 运行 `steamac-steam`。它首次运行时引导 Steam（`steamac-steam-bootstrap`），
   运行启动前钩子（`steam-profiles-wait`、`steam-share-library`、`steam-fex-eac`、`steam-gfx-path`、
-  `stage-d3dmetal-tool.py --boot`、`steam-shader-defaults`、`steam-idle-screensaver`、
-  `mac-clock-format`、`steam-title-defaults`），选择客户端分支（`deck`、`deckbeta` 或 `frame`，
+  `steam-shader-defaults`、`steam-idle-screensaver`、`mac-clock-format`、`steam-title-defaults`），选择客户端分支（`deck`、`deckbeta` 或 `frame`，
   在没有记住账号时回退到 Deck 二维码登录），并以 `-gamepadui`（Frame 另带 `-deckard`）运行 Steam。
 - `fx-progress-agent.service` 与 `fx-clipboard-agent.service` 由会话 target 引入，并获得
   `DISPLAY=:0`；剪贴板代理同时处理两个 gamescope Xwayland 服务器。
@@ -69,6 +68,11 @@ Valve 的 ARM64 Steam 客户端（Steam Big Picture）。宿主需要 macOS 27 �
 - 桌面模式仍然不包含在内（没有 Plasma 或其他嵌套桌面）。
 
 `steamac-swap.service` 在设置中启用时按 `steamac.swap_mib=N` 配置 zram。
+
+客户机中没有浏览器：`/usr/local/bin/xdg-open` 与 `steamac-open-url` 通过 `fx.url` virtio-console
+端口将 http/https 链接转发给启动器，由启动器在 Mac 的默认浏览器中打开。
+Mac 的时区和 12/24 小时制时钟格式始终通过 `steamac.tz=` 和 `steamac.clock24=` 传递
+（除非命令行另行覆盖）。
 
 ## 宿主显示与音频路径
 
@@ -96,8 +100,6 @@ Valve 的 ARM64 Steam 客户端（Steam Big Picture）。宿主需要 macOS 27 �
   `steam-compat-default` 将 DXMT 游戏分配给匹配的工具。`steam-gfx-path` 恢复旧版替换层中
   的 Proton 文件。D3D12 与原生 Vulkan 仍走 Venus；DXMT 处理 D3D11/D3D10。DXMT 的进程内执行器
   不是虚拟机安全边界。
-- **GPTK（可选）**：`host/virglrenderer` 的 Neptune/D3DMetal 适配器 + 客户机负载，可按次启动
-  或在设置 → 高级中启用。
 - **按游戏 GPU 身份**：配置可以设置 `STEAMAC_GPU_VENDOR=amd|nvidia`；
   `steam-title-defaults` 将其映射为 `DXVK_CONFIG`/`DXMT_CONFIG` 的 `dxgi.customVendorId` /
   `customDeviceId` / `customDeviceDesc`。Mesa 补丁
@@ -117,6 +119,7 @@ Valve 的 ARM64 Steam 客户端（Steam Big Picture）。宿主需要 macOS 27 �
 
 ## 有意不包含的内容
 
-Sparkle 自动更新、Sentry 崩溃报告、游戏统计、桌面模式/Plasma、
-A/B SteamOS 槽位与 initramfs，以及 MoltenVK 均不属于本分支。Gamescope 是大屏幕模式的
+Sparkle 自动更新、Sentry 崩溃报告、问题报告、游戏统计、Moonlight 串流、
+GPTK/Neptune/D3DMetal、桌面模式/Plasma、A/B SteamOS 槽位与 initramfs，以及 MoltenVK
+均不属于本分支。Gamescope 是大屏幕模式的
 会话合成器；不包含桌面模式。VR 宿主与客户机运行时也尚未实现（仅存在共享接口头文件）。
