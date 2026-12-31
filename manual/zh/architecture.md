@@ -4,8 +4,8 @@
 
 ← [手册](README.md)
 
-`steamac-debian` 在 Apple Silicon 上启动一个最小化的 Debian trixie 客户机，并在 `sway` 下直接启动 Valve 的 ARM64
-Steam 客户端（Steam Big Picture）。宿主需要 macOS 27 或更新版本，并使用 KosmicKrisp（Metal 4）作为唯一的宿主 Vulkan 驱动。DXMT 是默认的 Windows 游戏路径。
+`steamac-debian` 在 Apple Silicon 上启动一个最小化的 Debian trixie 客户机，并在 `gamescope` DRM 会话下直接启动
+Valve 的 ARM64 Steam 客户端（Steam Big Picture）。宿主需要 macOS 27 或更新版本，并使用 KosmicKrisp（Metal 4）作为唯一的宿主 Vulkan 驱动。DXMT 是默认的 Windows 游戏路径。
 
 | 目录 | 内容 |
 |---|---|
@@ -18,8 +18,8 @@ Steam 客户端（Steam Big Picture）。宿主需要 macOS 27 或更新版本�
 | `host/launcher/` | `steamac-vm`（Swift/AppKit）：Metal 窗口、MetalFX 超分辨率、可选帧生成、渲染缩放、DXMT 帧率限制、启动/关机覆盖层、输入/控制器（uinput/HID 直通）、音频、剪贴板、共享文件夹、网络、SSH、挂起、设置、本地问题报告 |
 | `host/vrhost/` | 仅 `include/vrlink.h`（接口头文件）。VR 宿主实现尚未包含在此分支中。 |
 | `guest/kernel/` | Linux 7.2.9，全部内置（`CONFIG_MODULES=n`）、4K 页、用于 FEX 的 Apple TSO、uinput/hidraw/hid-playstation、virtio-snd 修复、自适应空闲轮询；配置在 `config/` 与生成的 `config-steamac` |
-| `guest/debian/` | Debian trixie 最小覆盖层：`sway` + Xwayland 会话、自动登录、`steamac-session`、`steamac-steam`、`steamac-steam-bootstrap`、`steamac-prepare-home`、`steamac-mount-share`、`steamac-swap`、networkd/SSH/swap/share 单元、PipeWire 麦克风规则、sysctl/THP 调优、`steamac-ge-proton` |
-| `guest/layer/` | 烘焙进 Debian rootfs 的客户机辅助脚本与单元：`steam-*` 钩子、`steam-title-defaults`、`steam-fex-eac`、`eac-launch`、`fex-eac/`、`doom-eternal`、`audio-layout`、`mac-clock-format`、progress agent 单元 |
+| `guest/debian/` | Debian trixie 最小覆盖层：`gamescope` DRM 会话（`gamescope-session`、`gamescope-onready`、`gamescope-cleanup`、光标资源）以及旧版 `sway` + Xwayland 回退、自动登录、`steamac-session`、`steamac-steam`、`steamac-steam-bootstrap`、`steamac-prepare-home`、`steamac-mount-share`、`steamac-swap`、networkd/SSH/swap/share 单元、PipeWire 麦克风规则、sysctl/THP 调优、`steamac-ge-proton` |
+| `guest/layer/` | 烘焙进 Debian rootfs 的客户机辅助脚本与单元：`steam-*` 钩子、`steam-title-defaults`、`steam-fex-eac`、`eac-launch`、`fex-eac/`、`doom-eternal`、`audio-layout`、`mac-clock-format`、`steam.service` / `gamescope-session` 用户单元、progress agent 单元 |
 | `guest/mesa/` | 用于 aarch64 与 x86_64/i386 的 Venus/zink Mesa ICD；`patches/` 中的本地 Venus/zink 补丁（0003–0010） |
 | `guest/neptune/` | 可选的 Neptune / D3DMetal（GPTK）客户机与宿主组件 |
 | `guest/progress-agent/` | Rust `fx-progress-agent`：`fx.progress` 进度/会话协议、剪贴板、手柄 HID、睡眠/唤醒、时钟同步、内存回收 |
@@ -43,17 +43,32 @@ Steam 客户端（Steam Big Picture）。宿主需要 macOS 27 或更新版本�
 `steamac.clock24`、光标大小）。`/etc/fstab` 以 `x-systemd.growfs` 将 `PARTLABEL=home` 挂载到 `/home`。
 
 `steamac-prepare-home.service` 在首次启动（或启动器创建新的空磁盘时）格式化并填充 home 分区。
-`getty@tty1` 自动以 `steam` 登录；shell 启动 `steamac-session`，后者启动用户 progress/clipboard
-代理，然后启动 `sway`（Wayland + Xwayland）。Sway 的自动启动运行 `steamac-steam`：
+`getty@tty1` 自动以 `steam` 登录；shell 运行 `steamac-session`，后者默认启动用户
+`gamescope-session.target`（当内核命令行包含 `steamac.session=sway` 时则启动旧版 `sway` 会话）。
 
-1. `steamac-steam-bootstrap` 首次运行时下载/校验 Valve 的 ARM64 Steam 客户端。
-2. 启动前钩子按旧 `steam.service` 的相同顺序运行：`steam-profiles-wait`、
-   `steam-share-library`、`steam-fex-eac`、`steam-gfx-path`、`stage-d3dmetal-tool.py --boot`、
-   `steam-shader-defaults`、`steam-idle-screensaver`、`mac-clock-format`、`steam-title-defaults`。
-3. 启动选定的 Steam 客户端分支（`deck`、`deckbeta` 或 `frame`），带
-   `-gamepadui`（Frame 另带 `-deckard`），在没有记住账号时回退到公开 Deck 客户端登录。
+在 gamescope 模式下：
 
-在设置中启用时，`steamac-swap.service` 按 `steamac.swap_mib=N` 配置 zram。
+- `gamescope-session.service`（`Type=notify`）运行 `/usr/lib/steamos/gamescope-session`：
+  `/usr/games/gamescope --backend drm --steam --keep-alive --xwayland-count 2 ... -- /usr/lib/steamos/gamescope-onready`。
+  Gamescope 拥有 virtio-gpu KMS 设备；其输出使用连接器的首选模式（启动器窗口/显示尺寸），
+  Steam 位于 Xwayland `:0`，游戏位于 `:1`。
+- `gamescope-onready` 向 systemd 用户管理器导出 `DISPLAY=:0`、`GAMESCOPE_WAYLAND_DISPLAY=gamescope-0`、
+  `ENABLE_GAMESCOPE_WSI=1`、`QT_QPA_PLATFORM=xcb` 和 `XDG_CURRENT_DESKTOP=gamescope`，
+  通知就绪，并启动 `steam.service`。
+- `steam.service` 运行 `steamac-steam`。它首次运行时引导 Steam（`steamac-steam-bootstrap`），
+  运行启动前钩子（`steam-profiles-wait`、`steam-share-library`、`steam-fex-eac`、`steam-gfx-path`、
+  `stage-d3dmetal-tool.py --boot`、`steam-shader-defaults`、`steam-idle-screensaver`、
+  `mac-clock-format`、`steam-title-defaults`），选择客户端分支（`deck`、`deckbeta` 或 `frame`，
+  在没有记住账号时回退到 Deck 二维码登录），并以 `-gamepadui`（Frame 另带 `-deckard`）运行 Steam。
+- `fx-progress-agent.service` 与 `fx-clipboard-agent.service` 由会话 target 引入，并获得
+  `DISPLAY=:0`；剪贴板代理同时处理两个 gamescope Xwayland 服务器。
+- `/etc/steamac/gamescope-session.conf` 可以覆盖 `STEAMAC_GAMESCOPE_BACKEND`、
+  `STEAMAC_GAMESCOPE_MANGOAPP` 或 `STEAMAC_GAMESCOPE_EXTRA_ARGS`。
+- 旧版 `sway` 路径（`steamac.session=sway`）保留旧的 `sway` 配置，并由 sway 的自动启动运行
+  `steamac-steam`；它仅作为回滚/调试回退。
+- 桌面模式仍然不包含在内（没有 Plasma 或其他嵌套桌面）。
+
+`steamac-swap.service` 在设置中启用时按 `steamac.swap_mib=N` 配置 zram。
 
 ## 宿主显示与音频路径
 
@@ -102,6 +117,6 @@ Steam 客户端（Steam Big Picture）。宿主需要 macOS 27 或更新版本�
 
 ## 有意不包含的内容
 
-Sparkle 自动更新、Sentry 崩溃报告、游戏统计、桌面模式/Plasma/gamescope、
-A/B SteamOS 槽位与 initramfs，以及 MoltenVK 均不属于本分支。VR 宿主与客户机
-运行时也尚未实现（仅存在共享接口头文件）。
+Sparkle 自动更新、Sentry 崩溃报告、游戏统计、桌面模式/Plasma、
+A/B SteamOS 槽位与 initramfs，以及 MoltenVK 均不属于本分支。Gamescope 是大屏幕模式的
+会话合成器；不包含桌面模式。VR 宿主与客户机运行时也尚未实现（仅存在共享接口头文件）。

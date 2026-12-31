@@ -49,7 +49,8 @@
 
 - Захватывать мышь в играх; переопределение автозахвата для игры и список игр (переименовать/удалить).
 - **Cursor size**: Small, Medium, Standard/Default, Large, Extra large. Соответствует
-  `steamac.cursor_scale_height` и `XCURSOR_SIZE` под sway (программный курсор, `WLR_NO_HARDWARE_CURSORS=1`).
+  `steamac.cursor_scale_height`; gamescope использует соответствующие `--cursor-scale-height` / PNG-курсор,
+  а запасной вариант со старым sway сопоставляет его с `XCURSOR_SIZE` (`WLR_NO_HARDWARE_CURSORS=1`).
 
 ## Контроллер
 

@@ -17,7 +17,8 @@
 带序列号的 `SET` / `ACK`；`host/launcher/Sources/steamac-vm/Clipboard.swift`、
 `guest/progress-agent/src/clipboard.rs`）。客户机中，用户服务
 `fx-clipboard-agent.service`（`fx-progress-agent clipboard`，由 `steamac-session` 启动）持有并
-监视 sway 的 Xwayland 显示器上的 `CLIPBOARD`（XFixes；TARGETS、UTF8_STRING、
+监视客户机 Xwayland 显示器（gamescope `:0` 上的 Steam / `:1` 上的游戏，或旧版 sway 的 Xwayland）
+上的 `CLIPBOARD`（XFixes；TARGETS、UTF8_STRING、
 text/plain;charset=utf-8、TEXT、STRING、image/png，超过 256 KiB 时使用 INCR）。回声抑制按
 内容进行，因此一次复制就是一次传输。显示器出现时已有的选择不会发送到 Mac；改为在那里提供
 共享内容。`--control-fifo` 支持 `chord KEYCODE ctrl`（例如 `chord 9 ctrl` = 客户机中的

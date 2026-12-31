@@ -4,7 +4,7 @@
 
 ← [README](../../README.zh.md)
 
-> 四种语言页面均描述当前的 `steamac-debian` 分支（Debian 客户机、sway、默认 DXMT、
+> 四种语言页面均描述当前的 `steamac-debian` 分支（Debian 客户机、gamescope DRM 会话、默认 DXMT、
 > 移除的崩溃报告/统计/自动更新、新的显示/辅助功能）。如翻译有差异，请以英文页面为准。
 
 | 主题 | 内容 |
@@ -19,5 +19,5 @@
 | [剪贴板与共享文件夹](clipboard-and-shared-folder.md) | 与 Debian 客户机共享文本、图片和 Mac 文件夹。 |
 | [更新与隐私](privacy-and-updates.md) | 仅本地报告、手动 rootfs 更新、不自动上传。 |
 | [报告问题](report-a-problem.md) | 本地问题报告包含的内容以及如何保存。 |
-| [工作原理](architecture.md) | Debian 客户机、sway、最小内核、宿主显示/音频路径和辅助脚本。 |
+| [工作原理](architecture.md) | Debian 客户机、gamescope 会话、最小内核、宿主显示/音频路径和辅助脚本。 |
 | [状态与限制](status.md) | 已验证内容以及哪些是实验性的或不支持。 |

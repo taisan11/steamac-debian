@@ -5,7 +5,7 @@
 ← [Руководство](README.md)
 
 `steamac-debian` загружает минимальный гость Debian trixie на Apple Silicon и запускает ARM64-клиент
-Steam от Valve напрямую в Steam Big Picture под `sway`. Хосту требуется macOS 27 или новее; в качестве
+Steam от Valve напрямую в Steam Big Picture под DRM-сеансом `gamescope`. Хосту требуется macOS 27 или новее; в качестве
 единственного хостового драйвера Vulkan используется KosmicKrisp (Metal 4). DXMT — путь по умолчанию
 для Windows-игр.
 
@@ -20,8 +20,8 @@ Steam от Valve напрямую в Steam Big Picture под `sway`. Хосту
 | `host/launcher/` | `steamac-vm` (Swift/AppKit): окно Metal, суперразрешение MetalFX, опциональная генерация кадров, масштаб рендеринга, ограничение кадров DXMT, оверлей загрузки/выключения, ввод/контроллеры (проброс uinput/HID), звук, буфер обмена, общая папка, сеть, SSH, приостановка, настройки, локальные отчёты о проблемах |
 | `host/vrhost/` | Только `include/vrlink.h` (заголовок интерфейса). Реализация VR-хоста пока не входит в этот форк. |
 | `guest/kernel/` | Linux 7.2.9, всё встроено (`CONFIG_MODULES=n`), 4K-страницы, Apple TSO для FEX, uinput/hidraw/hid-playstation, исправления virtio-snd, адаптивное активное ожидание в простое; конфигурация в `config/` и сгенерированный `config-steamac` |
-| `guest/debian/` | Минимальный оверлей Debian trixie: сеанс `sway` + Xwayland, автологин, `steamac-session`, `steamac-steam`, `steamac-steam-bootstrap`, `steamac-prepare-home`, `steamac-mount-share`, `steamac-swap`, юниты networkd/SSH/swap/share, правило PipeWire для микрофона, настройка sysctl/THP, `steamac-ge-proton` |
-| `guest/layer/` | Гостевые вспомогательные скрипты и юниты, вшитые в корневую файловую систему Debian: хуки `steam-*`, `steam-title-defaults`, `steam-fex-eac`, `eac-launch`, `fex-eac/`, `doom-eternal`, `audio-layout`, `mac-clock-format`, юниты агента прогресса |
+| `guest/debian/` | Минимальный оверлей Debian trixie: DRM-сеанс `gamescope` (`gamescope-session`, `gamescope-onready`, `gamescope-cleanup`, PNG-курсоры и ресурсы в `/usr/share/steamac`) плюс запасной вариант со старым `sway` + Xwayland, автологин, `steamac-session`, `steamac-steam`, `steamac-steam-bootstrap`, `steamac-prepare-home`, `steamac-mount-share`, `steamac-swap`, юниты networkd/SSH/swap/share, правило PipeWire для микрофона, настройка sysctl/THP, `steamac-ge-proton` |
+| `guest/layer/` | Гостевые вспомогательные скрипты и юниты, вшитые в корневую файловую систему Debian: хуки `steam-*`, `steam-title-defaults`, `steam-fex-eac`, `eac-launch`, `fex-eac/`, `doom-eternal`, `audio-layout`, `mac-clock-format`, пользовательские юниты `steam.service` / `gamescope-session`, юниты агента прогресса |
 | `guest/mesa/` | ICD Mesa Venus/zink для aarch64 и x86_64/i386; локальные патчи Venus/zink в `patches/` (0003–0010) |
 | `guest/neptune/` | Опциональные гостевые и хостовые компоненты Neptune / D3DMetal (GPTK) |
 | `guest/progress-agent/` | Rust `fx-progress-agent`: протокол прогресса/сеанса `fx.progress`, буфер обмена, HID геймпада, сон/пробуждение, синхронизация часов, освобождение памяти |
@@ -47,17 +47,31 @@ Steam от Valve напрямую в Steam Big Picture под `sway`. Хосту
 
 `steamac-prepare-home.service` форматирует и заполняет раздел home при первой загрузке (или когда
 лаунчер создаёт новый пустой диск). `getty@tty1` автоматически входит как `steam`; оболочка запускает
-`steamac-session`, который стартует пользовательские агенты прогресса/буфера обмена, а затем `sway`
-(Wayland + Xwayland). Автозапуск Sway выполняет `steamac-steam`:
+`steamac-session`, который по умолчанию стартует пользовательскую цель `gamescope-session.target` (или
+старый сеанс `sway`, когда командная строка ядра содержит `steamac.session=sway`).
 
-1. `steamac-steam-bootstrap` при первом запуске скачивает и проверяет ARM64-клиент Steam от Valve.
-2. Хуки перед запуском выполняются в том же порядке, что и старый `steam.service`:
-   `steam-profiles-wait`, `steam-share-library`, `steam-fex-eac`, `steam-gfx-path`,
-   `stage-d3dmetal-tool.py --boot`, `steam-shader-defaults`, `steam-idle-screensaver`,
-   `mac-clock-format`, `steam-title-defaults`.
-3. Выбранная ветка клиента Steam (`deck`, `deckbeta` или `frame`) запускается с `-gamepadui` (и
-   `-deckard` для Frame), с запасным вариантом входа через публичный клиент Deck, пока ни один аккаунт
-   не запомнен.
+В режиме gamescope:
+
+- `gamescope-session.service` (`Type=notify`) запускает `/usr/lib/steamos/gamescope-session`:
+  `/usr/games/gamescope --backend drm --steam --keep-alive --xwayland-count 2 ... -- /usr/lib/steamos/gamescope-onready`.
+  Gamescope владеет KMS-устройством virtio-gpu; его вывод использует предпочтительный режим
+  коннектора (размер окна/дисплея лаунчера), Steam работает на Xwayland `:0`, а игры — на `:1`.
+- `gamescope-onready` экспортирует `DISPLAY=:0`, `GAMESCOPE_WAYLAND_DISPLAY=gamescope-0`,
+  `ENABLE_GAMESCOPE_WSI=1`, `QT_QPA_PLATFORM=xcb` и `XDG_CURRENT_DESKTOP=gamescope` в
+  пользовательский менеджер systemd, уведомляет о готовности и запускает `steam.service`.
+- `steam.service` запускает `steamac-steam`. Он при первом запуске устанавливает Steam
+  (`steamac-steam-bootstrap`), выполняет хуки перед запуском (`steam-profiles-wait`, `steam-share-library`, `steam-fex-eac`,
+  `steam-gfx-path`, `stage-d3dmetal-tool.py --boot`, `steam-shader-defaults`,
+  `steam-idle-screensaver`, `mac-clock-format`, `steam-title-defaults`), выбирает ветку клиента
+  (`deck`, `deckbeta` или `frame`, с запасным вариантом входа через QR-код Deck, пока аккаунт не
+  запомнен) и запускает Steam с `-gamepadui` (и `-deckard` для Frame).
+- `fx-progress-agent.service` и `fx-clipboard-agent.service` подключаются целью сеанса и получают
+  `DISPLAY=:0`; агент буфера обмена обслуживает оба сервера Xwayland gamescope.
+- `/etc/steamac/gamescope-session.conf` может переопределять `STEAMAC_GAMESCOPE_BACKEND`,
+  `STEAMAC_GAMESCOPE_MANGOAPP` или `STEAMAC_GAMESCOPE_EXTRA_ARGS`.
+- Старый путь `sway` (`steamac.session=sway`) сохраняет прежнюю конфигурацию `sway` и запускает
+  `steamac-steam` из автозапуска sway; это только запасной вариант для отката/отладки.
+- Desktop Mode по-прежнему отсутствует (нет Plasma и другого вложенного рабочего стола).
 
 `steamac-swap.service` настраивает zram из `steamac.swap_mib=N`, когда эта функция включена в настройках.
 
@@ -114,6 +128,7 @@ Steam от Valve напрямую в Steam Big Picture под `sway`. Хосту
 
 ## Что намеренно отсутствует
 
-Автообновление Sparkle, отчёты о сбоях Sentry, статистика игр, Desktop Mode/Plasma/gamescope, слоты
-A/B SteamOS и initramfs, а также MoltenVK не входят в этот форк. VR-хост и гостевая среда выполнения
+Автообновление Sparkle, отчёты о сбоях Sentry, статистика игр, Desktop Mode/Plasma, слоты
+A/B SteamOS и initramfs, а также MoltenVK не входят в этот форк. Gamescope — композитор сеанса
+Big Picture; Desktop Mode не включён. VR-хост и гостевая среда выполнения
 тоже пока не реализованы (существуют только общие заголовки интерфейсов).

@@ -45,8 +45,9 @@
 ## Mouse
 
 - ゲーム内でのマウスキャプチャ。ゲームごとの自動キャプチャ上書きとゲーム一覧 (名前変更/削除)。
-- **Cursor size**: Small、Medium、Standard/Default、Large、Extra large。`steamac.cursor_scale_height` と
-  sway の `XCURSOR_SIZE` に対応します (ソフトウェアカーソル、`WLR_NO_HARDWARE_CURSORS=1`)。
+- **Cursor size**: Small、Medium、Standard/Default、Large、Extra large。`steamac.cursor_scale_height` に対応し、
+  gamescope は対応する `--cursor-scale-height` / カーソル PNG を使います。レガシーな sway フォールバックでは
+  `XCURSOR_SIZE` (`WLR_NO_HARDWARE_CURSORS=1`) に対応します。
 
 ## Controller
 

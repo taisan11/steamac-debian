@@ -4,8 +4,8 @@
 
 <p align="center">
 <a href="https://github.com/fxgl/steamac">steamac</a> のフォーク: Apple Silicon 上の軽量 VM で、
-最小構成の Debian trixie ゲストを起動し、Valve の ARM64 Steam クライアントを <code>sway</code> 上の
-Steam Big Picture として直接起動します。ホスト GPU は KosmicKrisp (Metal 4) 専用です。
+最小構成の Debian trixie ゲストを起動し、Valve の ARM64 Steam クライアントを <code>gamescope</code>
+DRM セッションの下で Steam Big Picture として直接起動します。ホスト GPU は KosmicKrisp (Metal 4) 専用です。
 </p>
 
 <p align="center">
@@ -16,8 +16,9 @@ Steam Big Picture として直接起動します。ホスト GPU は KosmicKrisp
 
 - **KosmicKrisp 専用**: MoltenVK を削除。Apple Silicon の **macOS 27 以降**が必要です。
 - **Debian ゲスト・Big Picture のみ**: Debian trixie minimal を単一の rootfs + home GPT ディスク (ext4) で運用。
-  Desktop Mode、Plasma、gamescope、A/B スロット、initramfs はありません。軽量な `sway` セッションから
-  Steam Big Picture を起動します。
+  Desktop Mode、Plasma、A/B スロット、initramfs はありません。`gamescope` DRM セッション
+  (`trixie-backports` contrib の 3.16.22) が `--steam` 統合付きで Steam Big Picture を実行し、レガシーな
+  `sway` セッションは `steamac.session=sway` で利用できます。
 - **DXMT が既定**: Windows ゲームは既定で DXMT (D3D11/10 を Metal へ直接変換) を使用し、ゲーム別プロファイルで
   Vulkan / GPTK を選択できます。ホスト実行系は `wmtr` (`libwmtr_host.dylib`)、DXMT はゲストペイロードに同梱です。
 - **軽量なホストとカーネル**: クラッシュレポート (Sentry)、ゲーム統計、Sparkle/自動更新はありません。

@@ -55,7 +55,9 @@ D3DMetal для Neptune, а также `libsteamac_voucher_guard.dylib`, лиц�
 Bootstrap (`steamac-steam-bootstrap`) при первом запуске скачивает манифест выбранного клиента напрямую
 (кэшируется для каждого клиента в `~/.cache/steamac-client-<client>.zip`) и проверяет его SHA-256.
 Переключение клиентов позже скачивает другой клиент внутри Steam (прогресс показывается в оверлее
-загрузки). В госте Debian нет `steam.service`; `steamac-steam` выполняет те же хуки перед запуском
+загрузки). В госте Debian Steam запускается пользовательским юнитом systemd `steam.service` (по умолчанию
+внутри `gamescope-session.target`; старый запасной `sway` включается через `steamac.session=sway`).
+`steamac-steam` выполняет те же хуки
 (`steam-profiles-wait`, `steam-share-library`, `steam-fex-eac`, `steam-gfx-path`,
 `stage-d3dmetal-tool.py --boot`, `steam-shader-defaults`, `steam-idle-screensaver`, `mac-clock-format`,
 `steam-title-defaults`) перед запуском Steam.

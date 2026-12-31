@@ -1,0 +1,28 @@
+# steamac-debian: gamescope DRM session for Steam Big Picture.
+# Type=notify: gamescope-onready publishes DISPLAY / GAMESCOPE_WAYLAND_DISPLAY to the user
+# manager and sends READY=1 after gamescope's Xwayland is available.
+[Unit]
+Description=Gamescope Session (steamac-debian)
+Before=graphical-session.target
+PartOf=graphical-session.target
+Wants=graphical-session-pre.target
+After=graphical-session-pre.target
+Before=xdg-desktop-portal.service
+RefuseManualStart=no
+
+[Service]
+Slice=session.slice
+Type=notify
+NotifyAccess=all
+TimeoutStartSec=60
+TimeoutStopSec=3
+ExecStart=/usr/lib/steamos/gamescope-session
+KillMode=mixed
+Environment=SRT_LOG_TO_JOURNAL=1
+Environment=LANG=C.UTF-8
+Environment=LC_ALL=C.UTF-8
+Environment=LD_LIBRARY_PATH=/usr/lib
+Environment=MESA_LOADER_DRIVER_OVERRIDE=zink
+Environment=MESA_GL_VERSION_OVERRIDE=4.6
+Environment=MESA_GLSL_VERSION_OVERRIDE=460
+EnvironmentFile=-/etc/steamac/gamescope-session.conf

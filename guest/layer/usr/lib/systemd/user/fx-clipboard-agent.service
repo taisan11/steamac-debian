@@ -1,16 +1,19 @@
 # steamac: the clipboard shared with the Mac (FX Steam Launcher Settings >
 # General "Share clipboard with SteamOS"). Owns and watches CLIPBOARD on every
-# gamescope Xwayland and, in Desktop Mode, the Plasma session's Wayland
-# clipboard; talks to the launcher over /dev/virtio-ports/fx.clipboard (see
-# guest/progress-agent/src/clipboard.rs).
-# Started by the session script (steamac-session) alongside the progress agent.
+# gamescope Xwayland (:0 Steam, :1 games); talks to the launcher over
+# /dev/virtio-ports/fx.clipboard (see guest/progress-agent/src/clipboard.rs).
+# Pulled in by gamescope-session.target; receives SIGTERM when the session is torn down.
 [Unit]
 Description=FX Steam Launcher shared clipboard
+PartOf=gamescope-session.target
+After=gamescope-session.service
 
 [Service]
 Type=simple
 Slice=session.slice
 ExecStart=/usr/lib/steamac/fx-progress-agent clipboard
+Environment=DISPLAY=:0
+Environment=GAMESCOPE_WAYLAND_DISPLAY=gamescope-0
 # Exits 0 by itself when the launcher has no fx.clipboard port.
 Restart=on-failure
 RestartSec=2

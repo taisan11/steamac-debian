@@ -1,0 +1,35 @@
+# steamac-debian: Steam client inside the gamescope session. The pre-start hooks, client
+# selection, sign-in fallback and update restart loop live in /usr/local/bin/steamac-steam.
+[Unit]
+Description=Steam Big Picture (gamescope session)
+After=gamescope-session.service
+PartOf=gamescope-session.target
+Requires=gamescope-session.service
+
+[Service]
+Slice=session.slice
+Type=simple
+ExecStart=/usr/local/bin/steamac-steam
+Restart=on-failure
+RestartSec=2
+TimeoutStopSec=10
+Environment=LANG=C.UTF-8
+Environment=LC_ALL=C.UTF-8
+Environment=LD_LIBRARY_PATH=/usr/lib
+Environment=MESA_LOADER_DRIVER_OVERRIDE=zink
+Environment=MESA_GL_VERSION_OVERRIDE=4.6
+Environment=MESA_GLSL_VERSION_OVERRIDE=460
+Environment=DISPLAY=:0
+Environment=GAMESCOPE_WAYLAND_DISPLAY=gamescope-0
+Environment=QT_QPA_PLATFORM=xcb
+Environment=XDG_CURRENT_DESKTOP=gamescope
+Environment=XDG_SESSION_DESKTOP=gamescope
+Environment=QT_IM_MODULE=xim
+Environment=GTK_IM_MODULE=xim
+Environment=ENABLE_GAMESCOPE_WSI=1
+Environment=STEAM_MULTIPLE_XWAYLANDS=1
+Environment=STEAM_GAMESCOPE_VRR_SUPPORTED=1
+Environment=STEAM_GAMESCOPE_HAS_TEARING_SUPPORT=1
+Environment=STEAM_GAMESCOPE_TEARING_SUPPORTED=1
+Environment=STEAM_GAMESCOPE_FANCY_SCALING_SUPPORT=1
+Environment=STEAM_GAMESCOPE_NIS_SUPPORTED=1

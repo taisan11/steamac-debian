@@ -92,8 +92,10 @@ scripts/debian/build-mesa.sh    # Mesa Venus + zink (needs Docker; also used by 
 
 `scripts/debian/build.sh` запускает `scripts/debian/in-container.sh` в контейнере arm64 Debian trixie
 (Docker или Apple `container`; `STEAMAC_RUNNER=container|docker`). Он устанавливает список пакетов из
-`scripts/debian/config.env` (минимальный: systemd, sway/Xwayland, PipeWire/WirePlumber, SSH, библиотеки
-Steam runtime и инструменты сборки `clang cmake ninja-build lld git pkg-config` для FEX), применяет
+`scripts/debian/config.env` (минимальный: systemd, gamescope из contrib `trixie-backports` с закреплённой
+версией `GAMESCOPE_VERSION=3.16.22+ds-1~bpo13+1`, Xwayland, пакеты `x11-xserver-utils` и `xkb-data`,
+PipeWire/WirePlumber, SSH, библиотеки Steam runtime, запасной вариант со старым `sway` и инструменты сборки
+`clang cmake ninja-build lld git pkg-config` для FEX), применяет
 `guest/debian/overlay`, устанавливает вспомогательные скрипты/юниты из `guest/layer/usr`, добавляет
 дерево Mesa Venus и нагрузку DXMT, если она доступна, затем записывает:
 
@@ -125,6 +127,7 @@ dev-лаунчере (`ssh -p 2222 steam@127.0.0.1`, пароль по умол�
 Запускайте проверки, относящиеся к вашему изменению:
 
 ```sh
+python3 scripts/test/gamescope-session.py
 python3 scripts/test/audio-layout.py
 python3 scripts/test/steam-title-defaults.py
 python3 scripts/test/steam-compat-default.py

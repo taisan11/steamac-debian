@@ -4,7 +4,7 @@
 
 ← [README](../../README.ja.md)
 
-> 英語・日本語・ロシア語・中国語の各ページは現在の `steamac-debian` フォーク（Debian ゲスト、sway、DXMT 既定、
+> 英語・日本語・ロシア語・中国語の各ページは現在の `steamac-debian` フォーク（Debian ゲスト、gamescope DRM セッション、DXMT 既定、
 > クラッシュレポート・ゲーム統計・自動更新なし、新しい表示/ヘルパー機能）を反映しています。翻訳に差がある場合は
 > 英語ページを基準にしてください。
 
@@ -20,5 +20,5 @@
 | [クリップボードと共有フォルダー](clipboard-and-shared-folder.md) | Debian ゲストとテキスト、画像、Mac フォルダーを共有。 |
 | [アップデートとプライバシー](privacy-and-updates.md) | ローカルのみのレポート、手動 rootfs 更新、自動アップロードなし。 |
 | [問題の報告](report-a-problem.md) | ローカルに保存される問題レポートの内容。 |
-| [仕組み](architecture.md) | Debian ゲスト、sway、最小カーネル、ホスト表示/音声パス、ヘルパー。 |
+| [仕組み](architecture.md) | Debian ゲスト、gamescope セッション、最小カーネル、ホスト表示/音声パス、ヘルパー。 |
 | [ステータスと制限事項](status.md) | 検証済みの機能と、実験的または未対応の機能。 |

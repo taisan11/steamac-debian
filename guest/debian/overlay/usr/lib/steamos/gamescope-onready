@@ -1,0 +1,48 @@
+#!/bin/bash
+# steamac-debian: gamescope's primary child. Publish the gamescope display environment to the
+# systemd user manager, notify readiness (gamescope-session.service Type=notify) and start Steam.
+set +e
+
+export DISPLAY="${DISPLAY:-:0}"
+if [[ -z ${GAMESCOPE_WAYLAND_DISPLAY:-} && -n ${XDG_RUNTIME_DIR:-} ]]; then
+    if [[ -S $XDG_RUNTIME_DIR/gamescope-0 ]]; then
+        export GAMESCOPE_WAYLAND_DISPLAY=gamescope-0
+    fi
+fi
+export GAMESCOPE_WAYLAND_DISPLAY="${GAMESCOPE_WAYLAND_DISPLAY:-gamescope-0}"
+export XDG_CURRENT_DESKTOP="${XDG_CURRENT_DESKTOP:-gamescope}"
+export XDG_SESSION_DESKTOP="${XDG_SESSION_DESKTOP:-gamescope}"
+export QT_QPA_PLATFORM=xcb
+export ENABLE_GAMESCOPE_WSI=1
+
+for v in DISPLAY GAMESCOPE_WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_DESKTOP QT_QPA_PLATFORM ENABLE_GAMESCOPE_WSI; do
+    systemctl --user set-environment "$v=${!v}" >/dev/null 2>&1 || true
+done
+systemctl --user unset-environment WAYLAND_DISPLAY XDG_SESSION_TYPE >/dev/null 2>&1 || true
+if [[ -n ${XDG_RUNTIME_DIR:-} ]]; then
+    {
+        printf 'DISPLAY=%s\n' "$DISPLAY"
+        printf 'GAMESCOPE_WAYLAND_DISPLAY=%s\n' "$GAMESCOPE_WAYLAND_DISPLAY"
+        printf 'QT_QPA_PLATFORM=xcb\n'
+        printf 'XDG_CURRENT_DESKTOP=gamescope\n'
+        printf 'ENABLE_GAMESCOPE_WSI=1\n'
+    } > "$XDG_RUNTIME_DIR/gamescope-steam.env" 2>/dev/null || true
+fi
+
+if command -v xhost >/dev/null 2>&1; then xhost + >/dev/null 2>&1 || true; fi
+if command -v xrdb >/dev/null 2>&1; then echo 'Xft.dpi: 144' | xrdb -merge >/dev/null 2>&1 || true; fi
+
+# PipeWire/WirePlumber may be socket-activated on first audio client; start them now so the
+# Steam UI splash has a route.
+systemctl --user start pipewire.service pipewire-pulse.service wireplumber.service >/dev/null 2>&1 || true
+
+if [[ -n ${GAMESCOPE_READY_NOTIFY_SOCKET:-} ]]; then
+    export NOTIFY_SOCKET="$GAMESCOPE_READY_NOTIFY_SOCKET"
+    systemd-notify --ready >/dev/null 2>&1 || true
+    unset NOTIFY_SOCKET
+fi
+
+# The session target also Wants=steam.service (After=gamescope-session.service); start it here
+# too so a standalone gamescope run still brings up Steam.
+systemctl --user start --no-block steam.service >/dev/null 2>&1 || true
+exec sleep infinity

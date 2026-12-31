@@ -19,8 +19,9 @@ PNG + TIFF.
 Транспорт: порт virtio-console `fx.clipboard`, бинарные сообщения в кадрах (`HELLO` / `STATE` / `SET`
 с порядковыми номерами / `ACK`; `host/launcher/Sources/steamac-vm/Clipboard.swift`,
 `guest/progress-agent/src/clipboard.rs`). В госте пользовательская служба `fx-clipboard-agent.service`
-(`fx-progress-agent clipboard`, запускается из `steamac-session`) владеет `CLIPBOARD` на Xwayland-дисплее
-sway и следит за ним (XFixes; TARGETS, UTF8_STRING, text/plain;charset=utf-8, TEXT, STRING, image/png,
+(`fx-progress-agent clipboard`, запускается из `steamac-session`) владеет `CLIPBOARD` на Xwayland-дисплеях
+гостя (gamescope `:0` для Steam / `:1` для игр либо Xwayland старого sway) и следит за ним (XFixes; TARGETS,
+UTF8_STRING, text/plain;charset=utf-8, TEXT, STRING, image/png,
 INCR для данных свыше 256 КиБ). Подавление эха работает по содержимому, поэтому одно копирование — это
 одна передача. Выделение, присутствующее в момент появления дисплея, не отправляется на Mac; вместо
 этого общее содержимое предлагается там. У `--control-fifo` есть команды `chord KEYCODE ctrl` (например,

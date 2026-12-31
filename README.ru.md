@@ -3,8 +3,8 @@
 <h1 align="center">steamac-debian</h1>
 
 <p align="center">
-Форк <a href="https://github.com/fxgl/steamac">steamac</a>: лёгкая VM на Apple Silicon, которая загружает минимальный
-Debian trixie и запускает ARM64-клиент Steam сразу в Steam Big Picture под <code>sway</code>.
+Форк <a href="https://github.com/fxgl/steamac">steamac</a>: лёгкая VM на Apple Silicon, которая загружает
+минимальный Debian trixie и запускает ARM64-клиент Steam от Valve сразу в Steam Big Picture под DRM-сеансом <code>gamescope</code>.
 Графический драйвер хоста: только KosmicKrisp (Metal 4).
 </p>
 
@@ -14,37 +14,55 @@ Debian trixie и запускает ARM64-клиент Steam сразу в Steam
 
 ## Отличия от upstream
 
-- **Только KosmicKrisp**: MoltenVK удалён; требуется **macOS 27+** на Apple silicon.
-- **Гостевая ОС Debian, только Big Picture**: Debian trixie minimal на одном GPT-диске (rootfs + home, ext4).
-  Нет Desktop Mode, Plasma, gamescope, A/B-слотов и initramfs; сессия `sway` запускает Steam Big Picture.
+- **Только KosmicKrisp**: MoltenVK удалён. Требуется **macOS 27 или новее** на Apple silicon.
+- **Гостевая ОС Debian, только Big Picture**: Debian trixie minimal в одном GPT-диске из rootfs + home (ext4).
+  Нет Desktop Mode, Plasma, A/B-слотов и initramfs. DRM-сеанс `gamescope` (3.16.22 из contrib `trixie-backports`)
+  запускает Steam Big Picture с интеграцией `--steam`; старый сеанс `sway` остаётся доступным при `steamac.session=sway`.
 - **DXMT по умолчанию**: Windows-игры используют DXMT (D3D11/10 напрямую в Metal), если профиль игры не выбирает
-  Vulkan или GPTK. Исполнитель хоста — `wmtr` (`libwmtr_host.dylib`).
-- **Лёгкий хост и ядро**: удалены Sentry, игровая статистика и Sparkle/автообновление. Гостевое ядро Linux 7.2.9
-  минимизировано: `CONFIG_MODULES=n`, без драйверов и ФС, нужных только Frame/SteamOS.
-- **Улучшенный вывод изображения**: двойная буферизация scanout и асинхронная загрузка вне главного потока,
-  пропуск загрузки scanout под непрозрачным слоем DXMT-игры, MetalFX super resolution и 2× frame generation,
-  render scale (25–100%), ограничение FPS DXMT (передний/фоновый/скрытый режим).
-- **Помощники совместимости**: GPU identity для игры (`STEAMAC_GPU_VENDOR=amd|nvidia`), отключение микрофона для
-  игры, лаунчер DOOM Eternal, zram swap (по умолчанию 0, LZ4), sysctl/THP-тюнинг, помощники EAC/FEX-EAC
-  (`steam-fex-eac`, `eac-launch`, `fex-eac/`), установщик GE-Proton `steamac-ge-proton` в госте.
-- **Гостевые компоненты скачиваются с GitHub**: `Image`, `debian-rootfs.img`, `gvproxy` не входят в DMG;
-  загружаются из GitHub Releases форка с проверкой SHA-256 в
-  `~/Library/Application Support/es.fxgam.steamac/guest-assets`.
+  Vulkan или GPTK. Исполнитель хоста — `wmtr` (`libwmtr_host.dylib`); DXMT включён как гостевая нагрузка.
+- **Лёгкий хост и ядро**: удалены отчёты о сбоях (Sentry), игровая статистика и Sparkle/автообновление.
+  Гостевое ядро — минимизированная сборка 7.2.9 с `CONFIG_MODULES=n` и без драйверов и ФС, нужных только Frame/SteamOS.
+- **Современный путь вывода изображения**: двойная буферизация загрузки scanout вне главного потока,
+  пропуск загрузки scanout, пока её закрывает непрозрачный слой DXMT-игры, MetalFX super resolution и
+  2× frame generation, render scale (25–100%), хостовые ограничения FPS DXMT (передний/фоновый/скрытый режим),
+  а также настройки более высокой частоты обновления и времени выполнения.
+- **Помощники совместимости**:
+  - GPU identity для игры (`STEAMAC_GPU_VENDOR=amd|nvidia`, патч Mesa Venus) и отключение микрофона для игры;
+  - лаунчер DOOM Eternal и хуки `steam-title-defaults`;
+  - настройка zram swap (по умолчанию 0) с LZ4 в ядре, плюс sysctl/THP-тюнинг;
+  - помощник EAC/FEX-EAC (`steam-fex-eac`, `eac-launch`, скрипты сборки `fex-eac/`) и Experimental game support;
+  - установщик GE-Proton `steamac-ge-proton` в госте.
+- **Гостевые компоненты скачиваются с GitHub**: `Image`, `debian-rootfs.img` и `gvproxy` не входят в приложение/DMG.
+  Приложение загружает их из GitHub Releases этого форка (с проверкой SHA-256) в
+  `~/Library/Application Support/es.fxgam.steamac/guest-assets`. `debian-rootfs.img` скачивается только для
+  установки/пересоздания образа и удаляется после создания/обновления диска.
 
 ## Требования
 
 - Mac на Apple silicon с macOS 27 или новее.
 - Аккаунт Steam.
-- Для сборки: Xcode, Homebrew, Rust, Docker или Apple `container`.
+- Для сборки из исходников: Xcode, Homebrew, Rust, Docker или Apple `container` (сборка гостевого образа).
+
+## Вспомогательные команды (внутри гостя Debian)
+
+- `steamac-ge-proton` — скачать и установить последний GE-Proton в `compatibilitytools.d` Steam.
+- `/usr/lib/steamac/steam-fex-eac status` / `/usr/lib/steamac/steam-fex-eac` — подготовить или проверить среду EAC/FEX-EAC
+  при включённой **Settings → Advanced → Experimental game support**. Для сборки FEX в госте нужны `clang`, `cmake`, `ninja-build`, `lld` и `git`
+  (включены в rootfs).
+- `steam-title-defaults`, `steam-dxmt-tool`, `steam-compat-default`, `steam-gfx-path`, `steam-profiles-wait` запускаются
+  автоматически перед запуском Steam.
 
 ## Документация
 
-- [Manual (English)](manual/README.md)
-- [マニュアル (日本語)](manual/ja/README.md)
-- [Building from source](manual/building.md) · [Settings](manual/settings.md) · [Status](manual/status.md)
+- [Руководство](manual/ru/README.md) ([日本語](manual/ja/README.md))
+- [Сборка из исходников](manual/ru/building.md)
+- [Настройки](manual/ru/settings.md)
+- [Как это устроено](manual/ru/architecture.md)
+- [Статус и ограничения](manual/ru/status.md)
 
-## Лицензия
+## Благодарности и лицензия
 
 Форк FX Steam Launcher (Apache-2.0, © 2026 FX GAMES FZ LLC). Части гостевых помощников и патчей Mesa
-адаптированы из публичных форков StonkGuy/steamac, r-fallingstar/steamac-lite и Ralsei-x64/Stella; см. `NOTICE`.
-Steam, SteamOS, Steam Deck и Steam Frame — товарные знаки Valve Corporation. Проект не связан с Valve.
+адаптированы из публичных форков StonkGuy/steamac, r-fallingstar/steamac-lite и Ralsei-x64/Stella; см. `NOTICE`,
+`LICENSE` и `manual/architecture.md`.
+Steam, SteamOS, Steam Deck и Steam Frame — товарные знаки Valve Corporation. Проект не связан с Valve и не одобрен ею.

@@ -1,0 +1,10 @@
+# steamac-debian: gaming session target (Big Picture under gamescope).
+[Unit]
+Description=Gamescope Session (steamac-debian)
+Requires=gamescope-session.service
+BindsTo=gamescope-session.service
+Wants=steam.service fx-progress-agent.service fx-clipboard-agent.service
+After=gamescope-session.service
+
+[Install]
+WantedBy=default.target

@@ -4,7 +4,7 @@
 
 <p align="center">
 A fork of <a href="https://github.com/fxgl/steamac">steamac</a>: a lightweight VM on Apple Silicon that boots a
-minimal Debian trixie guest and starts Valve's ARM64 Steam client directly in Steam Big Picture under <code>sway</code>.
+minimal Debian trixie guest and starts Valve's ARM64 Steam client directly in Steam Big Picture under a <code>gamescope</code> DRM session.
 Host GPU: KosmicKrisp (Metal 4) only.
 </p>
 
@@ -16,7 +16,8 @@ Host GPU: KosmicKrisp (Metal 4) only.
 
 - **KosmicKrisp only**: MoltenVK is removed. Requires **macOS 27 or newer** on Apple silicon.
 - **Debian guest, Big Picture only**: Debian trixie minimal in a single rootfs + home GPT disk (ext4). No Desktop
-  Mode, no Plasma, no gamescope, no A/B slots or initramfs. A lightweight `sway` session starts Steam Big Picture.
+  Mode, no Plasma, no A/B slots or initramfs. A `gamescope` DRM session (3.16.22 from trixie-backports contrib) runs
+  Steam Big Picture with `--steam` integration; the legacy `sway` session remains available with `steamac.session=sway`.
 - **DXMT on by default**: Windows games use DXMT (D3D11/10 straight to Metal) unless a per-game profile selects
   Vulkan or GPTK. The host executor is `wmtr` (`libwmtr_host.dylib`); DXMT is included as guest payload.
 - **Lean host and kernel**: no crash reporting (Sentry), no game statistics, no Sparkle/auto-update. The guest

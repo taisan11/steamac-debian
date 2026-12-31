@@ -1,8 +1,8 @@
 # Contributing
 
 Thanks for helping. `steamac-debian` is a fork of [fxgl/steamac](https://github.com/fxgl/steamac)
-that runs a minimal Debian trixie guest with `sway` and keeps KosmicKrisp + DXMT (no MoltenVK,
-Sparkle, Sentry, game statistics or Desktop Mode). Contributions, game reports and translations
+that runs a minimal Debian trixie guest with a `gamescope` DRM session (legacy `sway` fallback)
+and keeps KosmicKrisp + DXMT (no MoltenVK, Sparkle, Sentry, game statistics or Desktop Mode). Contributions, game reports and translations
 are welcome.
 
 - [Report a problem](#report-a-problem)
@@ -56,6 +56,7 @@ Pick the checks that cover your change.
 against fixtures, for example:
 
 ```sh
+python3 scripts/test/gamescope-session.py
 python3 scripts/test/audio-layout.py
 python3 scripts/test/steam-title-defaults.py
 python3 scripts/test/steam-compat-default.py
@@ -119,7 +120,7 @@ Each component and its patches are summarized in [How it works](manual/architect
 3. Update docs/translations and tests with the code.
 4. Describe how you tested it (Mac, macOS, graphics path, games/scripts) and call out anything
    that is still experimental or unverified.
-5. Do not include Sparkle, Sentry, game statistics, Desktop Mode/Plasma/gamescope, MoltenVK, or
+5. Do not include Sparkle, Sentry, game statistics, Desktop Mode/Plasma, MoltenVK, or
    large vendored payloads without prior discussion — the fork is deliberately lean.
 
 Commit subjects follow the area style used in the history, e.g.

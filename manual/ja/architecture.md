@@ -4,8 +4,8 @@
 
 ← [マニュアル](README.md)
 
-`steamac-debian` は Apple Silicon 上で最小構成の Debian trixie ゲストを起動し、`sway` の下で Valve の ARM64
-Steam クライアントを Steam Big Picture として直接起動します。ホストは macOS 27 以降が必要で、ホスト用の
+`steamac-debian` は Apple Silicon 上で最小構成の Debian trixie ゲストを起動し、`gamescope` の DRM セッションの下で
+Valve の ARM64 Steam クライアントを Steam Big Picture として直接起動します。ホストは macOS 27 以降が必要で、ホスト用の
 Vulkan ドライバーとして KosmicKrisp (Metal 4) のみを使用します。DXMT が Windows ゲームの既定経路です。
 
 | ディレクトリ | 内容 |
@@ -19,8 +19,8 @@ Vulkan ドライバーとして KosmicKrisp (Metal 4) のみを使用します�
 | `host/launcher/` | `steamac-vm` (Swift/AppKit): Metal ウィンドウ、MetalFX super resolution、任意のフレーム生成、render scale、DXMT フレーム上限、起動/終了オーバーレイ、入力/コントローラー (uinput/HID パススルー)、音声、クリップボード、共有フォルダー、ネットワーク、SSH、サスペンド、設定、ローカルの問題レポート |
 | `host/vrhost/` | `include/vrlink.h` (インターフェースヘッダー) のみ。VR ホストの実装はまだこのフォークに含まれていません。 |
 | `guest/kernel/` | Linux 7.2.9、すべて組み込み (`CONFIG_MODULES=n`)、4K ページ、FEX 用の Apple TSO、uinput/hidraw/hid-playstation、virtio-snd 修正、適応的アイドルポーリング。設定は `config/` と生成された `config-steamac` |
-| `guest/debian/` | Debian trixie 最小オーバーレイ: `sway` + Xwayland セッション、自動ログイン、`steamac-session`、`steamac-steam`、`steamac-steam-bootstrap`、`steamac-prepare-home`、`steamac-mount-share`、`steamac-swap`、networkd/SSH/swap/share ユニット、PipeWire マイクルール、sysctl/THP チューニング、`steamac-ge-proton` |
-| `guest/layer/` | Debian rootfs に焼き込まれるゲストヘルパースクリプトとユニット: `steam-*` フック、`steam-title-defaults`、`steam-fex-eac`、`eac-launch`、`fex-eac/`、`doom-eternal`、`audio-layout`、`mac-clock-format`、progress agent ユニット |
+| `guest/debian/` | Debian trixie 最小オーバーレイ: `gamescope` DRM セッション (`gamescope-session`、`gamescope-onready`、`gamescope-cleanup`、カーソルアセット)、およびフォールバック用のレガシーな `sway` + Xwayland、自動ログイン、`steamac-session`、`steamac-steam`、`steamac-steam-bootstrap`、`steamac-prepare-home`、`steamac-mount-share`、`steamac-swap`、networkd/SSH/swap/share ユニット、PipeWire マイクルール、sysctl/THP チューニング、`steamac-ge-proton` |
+| `guest/layer/` | Debian rootfs に焼き込まれるゲストヘルパースクリプトとユニット: `steam-*` フック、`steam-title-defaults`、`steam-fex-eac`、`eac-launch`、`fex-eac/`、`doom-eternal`、`audio-layout`、`mac-clock-format`、`steam.service` / `gamescope-session` ユーザーユニット、progress agent ユニット |
 | `guest/mesa/` | aarch64 と x86_64/i386 向けの Venus/zink Mesa ICD。`patches/` にローカル Venus/zink パッチ (0003–0010) |
 | `guest/neptune/` | 任意の Neptune / D3DMetal (GPTK) ゲストおよびホストコンポーネント |
 | `guest/progress-agent/` | Rust の `fx-progress-agent`: `fx.progress` 進捗/セッションプロトコル、クリップボード、ゲームパッド HID、スリープ/ウェイク、時計同期、メモリ回収 |
@@ -45,16 +45,31 @@ Vulkan ドライバーとして KosmicKrisp (Metal 4) のみを使用します�
 
 `steamac-prepare-home.service` が初回起動時 (またはランチャーが新しい空のディスクを作成したとき) に home
 パーティションをフォーマットして内容を用意します。`getty@tty1` は `steam` として自動ログインし、シェルが
-`steamac-session` を起動します。`steamac-session` はユーザー用の progress/clipboard エージェントを起動してから
-`sway` (Wayland + Xwayland) を起動します。Sway の autostart が `steamac-steam` を実行します:
+`steamac-session` を起動します。`steamac-session` は既定でユーザー用の `gamescope-session.target` を起動します
+(カーネルコマンドラインに `steamac.session=sway` が含まれる場合はレガシーな `sway` セッションを起動します)。
 
-1. `steamac-steam-bootstrap` が初回実行時に Valve の ARM64 Steam クライアントをダウンロード/検証します。
-2. 開始前フックが旧 `steam.service` と同じ順序で実行されます: `steam-profiles-wait`、
-   `steam-share-library`、`steam-fex-eac`、`steam-gfx-path`、`stage-d3dmetal-tool.py --boot`、
-   `steam-shader-defaults`、`steam-idle-screensaver`、`mac-clock-format`、`steam-title-defaults`。
-3. 選択された Steam クライアントのブランチ (`deck`、`deckbeta`、`frame`) が `-gamepadui`
-   (Frame ではさらに `-deckard`) 付きで起動されます。アカウントが記憶されていない間は、
-   公開 Deck クライアントでのサインインにフォールバックします。
+gamescope モードでは:
+
+- `gamescope-session.service` (`Type=notify`) が `/usr/lib/steamos/gamescope-session` を実行します:
+  `/usr/games/gamescope --backend drm --steam --keep-alive --xwayland-count 2 ... -- /usr/lib/steamos/gamescope-onready`。
+  Gamescope が virtio-gpu の KMS デバイスを所有し、その出力はコネクターの優先モード
+  (ランチャーのウィンドウ/ディスプレイサイズ) を使用します。Steam は Xwayland `:0`、ゲームは `:1` で動きます。
+- `gamescope-onready` は `DISPLAY=:0`、`GAMESCOPE_WAYLAND_DISPLAY=gamescope-0`、
+  `ENABLE_GAMESCOPE_WSI=1`、`QT_QPA_PLATFORM=xcb`、`XDG_CURRENT_DESKTOP=gamescope` を
+  systemd ユーザーマネージャーにエクスポートし、準備完了を通知して `steam.service` を起動します。
+- `steam.service` は `steamac-steam` を実行します。初回実行時に Steam をブートストラップし
+  (`steamac-steam-bootstrap`)、開始前フック (`steam-profiles-wait`、`steam-share-library`、`steam-fex-eac`、
+  `steam-gfx-path`、`stage-d3dmetal-tool.py --boot`、`steam-shader-defaults`、
+  `steam-idle-screensaver`、`mac-clock-format`、`steam-title-defaults`) を実行し、クライアントの
+  ブランチ (`deck`、`deckbeta`、`frame`。アカウントが記憶されていない間は Deck の QR サインインに
+  フォールバック) を選択して、`-gamepadui` (Frame ではさらに `-deckard`) 付きで Steam を起動します。
+- `fx-progress-agent.service` と `fx-clipboard-agent.service` はセッションターゲットから起動され、
+  `DISPLAY=:0` を受け取ります。クリップボードエージェントは両方の gamescope Xwayland サーバーを扱います。
+- `/etc/steamac/gamescope-session.conf` で `STEAMAC_GAMESCOPE_BACKEND`、
+  `STEAMAC_GAMESCOPE_MANGOAPP`、`STEAMAC_GAMESCOPE_EXTRA_ARGS` を上書きできます。
+- レガシーな `sway` 経路 (`steamac.session=sway`) は旧 `sway` 設定を保持し、sway の autostart から
+  `steamac-steam` を起動します。これはロールバック/デバッグ用のフォールバックにすぎません。
+- Desktop Mode は引き続きありません (Plasma などのネストされたデスクトップはありません)。
 
 `steamac-swap.service` は設定で有効にした場合、`steamac.swap_mib=N` に従って zram を設定します。
 
@@ -111,6 +126,7 @@ Vulkan ドライバーとして KosmicKrisp (Metal 4) のみを使用します�
 
 ## 意図的に含まれていないもの
 
-Sparkle 自動アップデート、Sentry クラッシュレポート、ゲーム統計、Desktop Mode/Plasma/gamescope、A/B の
-SteamOS スロットと initramfs、および MoltenVK はこのフォークに含まれていません。VR のホスト/ゲスト
+Sparkle 自動アップデート、Sentry クラッシュレポート、ゲーム統計、Desktop Mode/Plasma、A/B の
+SteamOS スロットと initramfs、および MoltenVK はこのフォークに含まれていません。Gamescope が
+Big Picture セッションのコンポジターで、Desktop Mode は含まれていません。VR のホスト/ゲスト
 ランタイムもまだ実装されていません (共有インターフェースヘッダーのみ存在します)。

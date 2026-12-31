@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>steamac-debian — Debian Steam Big Picture VM on Apple Silicon</title>
-<meta name="description" content="A lean fork of steamac: minimal Debian trixie guest with sway, ARM64 Steam Big Picture, KosmicKrisp (Metal 4), DXMT by default, macOS 27+ on Apple Silicon.">
+<meta name="description" content="A lean fork of steamac: minimal Debian trixie guest with gamescope, ARM64 Steam Big Picture, KosmicKrisp (Metal 4), DXMT by default, macOS 27+ on Apple Silicon.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="steamac-debian">
-<meta property="og:description" content="Minimal Debian trixie guest, ARM64 Steam Big Picture under sway, KosmicKrisp and DXMT on Apple Silicon (macOS 27+).">
+<meta property="og:description" content="Minimal Debian trixie guest, ARM64 Steam Big Picture under gamescope, KosmicKrisp and DXMT on Apple Silicon (macOS 27+).">
 <meta name="theme-color" content="#000000">
 <meta name="color-scheme" content="dark">
 <link rel="icon" type="image/png" href="media/icon.png">
@@ -42,7 +42,7 @@
     <img src="media/icon.png" alt="">
     <div>
       <h1>steamac-debian</h1>
-      <p class="lede">A lean fork of <a href="https://github.com/fxgl/steamac">steamac</a>: a minimal Debian trixie guest running Valve's ARM64 Steam client in Steam Big Picture under <code>sway</code> on Apple Silicon.</p>
+      <p class="lede">A lean fork of <a href="https://github.com/fxgl/steamac">steamac</a>: a minimal Debian trixie guest running Valve's ARM64 Steam client in Steam Big Picture under a <code>gamescope</code> DRM session on Apple Silicon.</p>
     </div>
   </header>
 
@@ -56,7 +56,7 @@
 
   <h2>What is different from upstream</h2>
   <div class="grid">
-    <div class="card"><h3>Debian minimal + sway</h3><p>Debian trixie guest (single rootfs + home GPT disk), <code>sway</code> + Xwayland, Steam Big Picture only. No Plasma, Desktop Mode, gamescope, initramfs or A/B slots.</p></div>
+    <div class="card"><h3>Debian minimal + gamescope</h3><p>Debian trixie guest (single rootfs + home GPT disk), <code>gamescope</code> DRM session (3.16.22 from trixie-backports) with <code>--steam</code> integration and Xwayland; Steam Big Picture only. Legacy <code>sway</code> fallback; no Plasma, Desktop Mode, initramfs or A/B slots.</p></div>
     <div class="card"><h3>KosmicKrisp only</h3><p>MoltenVK is removed. All Vulkan goes through Venus to KosmicKrisp (Metal 4) on macOS 27+.</p></div>
     <div class="card"><h3>DXMT by default</h3><p>D3D11/D3D10 games use DXMT via wmtr and <code>libwmtr_host.dylib</code> (ARM64EC + x86-64 thin Proton tools). Per-game profiles can select Vulkan or GPTK.</p></div>
     <div class="card"><h3>Display &amp; audio</h3><p>Double-buffered async scanout upload, skip scanout under an opaque game layer, MetalFX super resolution / 2× frame generation, render scale (25–100%), host DXMT frame caps, tuned virtio-snd / PipeWire audio layout.</p></div>

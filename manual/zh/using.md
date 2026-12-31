@@ -53,8 +53,9 @@ CI 发行版中的应用为 ad-hoc 签名（本地构建时使用钥匙串中找
 
 引导程序（`steamac-steam-bootstrap`）首次运行时直接下载所选客户端的清单
 （按客户端缓存在 `~/.cache/steamac-client-<client>.zip`）并校验其 SHA-256。之后切换客户端
-会在 Steam 内下载另一个客户端（进度显示在启动覆盖层中）。Debian 客户机没有 `steam.service`；
-`steamac-steam` 在启动 Steam 前运行相同的启动前钩子（`steam-profiles-wait`、
+会在 Steam 内下载另一个客户端（进度显示在启动覆盖层中）。Debian 客户机通过 systemd 用户单元
+`steam.service` 启动 Steam（默认位于 `gamescope-session.target` 内；旧版 `sway` 回退通过
+`steamac.session=sway` 选择）。`steamac-steam` 在启动 Steam 前运行相同的启动前钩子（`steam-profiles-wait`、
 `steam-share-library`、`steam-fex-eac`、`steam-gfx-path`、`stage-d3dmetal-tool.py --boot`、
 `steam-shader-defaults`、`steam-idle-screensaver`、`mac-clock-format`、`steam-title-defaults`）。
 

@@ -78,8 +78,9 @@ sh install-fex-tool.sh status    # which build is installed
 sh install-fex-tool.sh restore   # put Valve's build back
 ```
 
-The optional `guest-tune.sh` was written for SteamOS/gamescope (it writes a gamescope session
-config); it is not needed by this fork's `sway` session.
+The optional `guest-tune.sh` writes `STEAMAC_GAMESCOPE_MANGOAPP=0` to `/etc/steamac/gamescope-session.conf`,
+which the Debian gamescope session reads. It is not needed while using the legacy `sway` fallback
+(`steamac.session=sway`).
 
 ### 3. VRChat launch options
 

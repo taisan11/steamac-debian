@@ -13,9 +13,19 @@ export DEBIAN_FRONTEND=noninteractive
 printf '#!/bin/sh\nexit 101\n' > /usr/sbin/policy-rc.d
 chmod 0755 /usr/sbin/policy-rc.d
 
+# gamescope is packaged in trixie-backports contrib (the trixie release has no gamescope).
+cat > /etc/apt/sources.list.d/steamac-backports.sources <<EOF
+Types: deb
+URIs: $DEBIAN_MIRROR
+Suites: trixie-backports
+Components: main contrib
+Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
+EOF
 apt-get update
 # shellcheck disable=SC2086
 apt-get install -y --no-install-recommends $DEBIAN_PACKAGES
+apt-get install -y --no-install-recommends -t trixie-backports "gamescope=$GAMESCOPE_VERSION"
+ln -sfn /usr/games/gamescope /usr/local/bin/gamescope
 rm -f /usr/sbin/policy-rc.d
 
 # The guest boots straight to Steam: drop package timers, maintenance scrubbers, the
@@ -46,9 +56,9 @@ useradd -m -s /bin/bash steam || true
 usermod -aG video,render,input,audio steam
 echo 'steam:steam' | chpasswd
 
-# --- overlay (autologin, sway session, Steam bootstrap, networkd, mesa env)
+# --- overlay (autologin, gamescope session, fallback sway session, Steam bootstrap, networkd, mesa env)
 cp -a "$REPO/guest/debian/overlay/." /
-chmod 0755 /usr/local/bin/steamac-* 2>/dev/null || true
+chmod 0755 /usr/local/bin/steamac-* /usr/lib/steamos/gamescope-* 2>/dev/null || true
 chmod 0644 /etc/sway/config /etc/systemd/network/20-wired.network
 chown -R 1000:1000 /home/steam
 mkdir -p /usr/share/steamac/home-skel/steam
@@ -145,7 +155,8 @@ for f in fx-clock-sync.service fx-compact-disk.path fx-compact-disk.service fx-m
          fx-pad.service fx-pad@.service fx-reclaim-memory.path fx-reclaim-memory.service; do
     install -m 0644 "$LAYER/lib/systemd/system/$f" /usr/lib/systemd/system/$f
 done
-for f in fx-clipboard-agent.service fx-progress-agent.service steamac-fex-build.service; do
+for f in fx-clipboard-agent.service fx-progress-agent.service steam.service \
+         gamescope-session.service gamescope-session.target steamac-fex-build.service; do
     install -m 0644 "$LAYER/lib/systemd/user/$f" /usr/lib/systemd/user/$f
 done
 ln -sf /usr/lib/systemd/system/fx-compact-disk.path /etc/systemd/system/multi-user.target.wants/fx-compact-disk.path

@@ -5,7 +5,7 @@
 ← [Manual](README.md)
 
 `steamac-debian` boots a minimal Debian trixie guest on Apple Silicon and starts Valve's ARM64
-Steam client directly in Steam Big Picture under `sway`. The host requires macOS 27 or newer and
+Steam client directly in Steam Big Picture under a `gamescope` DRM session. The host requires macOS 27 or newer and
 uses KosmicKrisp (Metal 4) as its only host Vulkan driver. DXMT is the default Windows-game path.
 
 | Directory | Contents |
@@ -19,8 +19,8 @@ uses KosmicKrisp (Metal 4) as its only host Vulkan driver. DXMT is the default W
 | `host/launcher/` | `steamac-vm` (Swift/AppKit): Metal window, MetalFX super resolution, optional frame generation, render scale, DXMT frame cap, boot/shutdown overlay, input/controllers (uinput/HID passthrough), audio, clipboard, shared folder, network, SSH, suspend, settings, local problem reports |
 | `host/vrhost/` | Only `include/vrlink.h` (interface header). The VR host implementation is not part of this fork yet. |
 | `guest/kernel/` | Linux 7.2.9, everything built in (`CONFIG_MODULES=n`), 4K pages, Apple TSO for FEX, uinput/hidraw/hid-playstation, virtio-snd fixes, adaptive idle polling; config in `config/` and generated `config-steamac` |
-| `guest/debian/` | Debian trixie minimal overlay: `sway` + Xwayland session, autologin, `steamac-session`, `steamac-steam`, `steamac-steam-bootstrap`, `steamac-prepare-home`, `steamac-mount-share`, `steamac-swap`, networkd/SSH/swap/share units, PipeWire microphone rule, sysctl/THP tuning, `steamac-ge-proton` |
-| `guest/layer/` | Guest helper scripts and units baked into the Debian rootfs: `steam-*` hooks, `steam-title-defaults`, `steam-fex-eac`, `eac-launch`, `fex-eac/`, `doom-eternal`, `audio-layout`, `mac-clock-format`, progress agent units |
+| `guest/debian/` | Debian trixie minimal overlay: `gamescope` DRM session (`gamescope-session`, `gamescope-onready`, `gamescope-cleanup`, cursor assets) plus legacy `sway` + Xwayland fallback, autologin, `steamac-session`, `steamac-steam`, `steamac-steam-bootstrap`, `steamac-prepare-home`, `steamac-mount-share`, `steamac-swap`, networkd/SSH/swap/share units, PipeWire microphone rule, sysctl/THP tuning, `steamac-ge-proton` |
+| `guest/layer/` | Guest helper scripts and units baked into the Debian rootfs: `steam-*` hooks, `steam-title-defaults`, `steam-fex-eac`, `eac-launch`, `fex-eac/`, `doom-eternal`, `audio-layout`, `mac-clock-format`, `steam.service` / `gamescope-session` user units, progress agent units |
 | `guest/mesa/` | Venus/zink Mesa ICDs for aarch64 and x86_64/i386; local Venus/zink patches in `patches/` (0003–0010) |
 | `guest/neptune/` | Optional Neptune / D3DMetal (GPTK) guest and host components |
 | `guest/progress-agent/` | Rust `fx-progress-agent`: `fx.progress` progress/session protocol, clipboard, gamepad HID, sleep/wake, clock sync, memory reclaim |
@@ -45,17 +45,32 @@ The kernel command line includes `root=PARTLABEL=rootfs rw rootwait`, the tuned 
 `x-systemd.growfs`.
 
 `steamac-prepare-home.service` formats and populates the home partition on first boot (or when a
-new empty disk is created by the launcher). `getty@tty1` autologins as `steam`; the shell starts
-`steamac-session`, which starts the user progress/clipboard agents and then `sway` (Wayland +
-Xwayland). Sway's autostart runs `steamac-steam`:
+new empty disk is created by the launcher). `getty@tty1` autologins as `steam`; the shell runs
+`steamac-session`, which starts the user `gamescope-session.target` by default (or the legacy
+`sway` session when the kernel command line contains `steamac.session=sway`).
 
-1. `steamac-steam-bootstrap` downloads/verifies Valve's ARM64 Steam client on first run.
-2. Pre-start hooks run in the same order as the old `steam.service`: `steam-profiles-wait`,
-   `steam-share-library`, `steam-fex-eac`, `steam-gfx-path`, `stage-d3dmetal-tool.py --boot`,
-   `steam-shader-defaults`, `steam-idle-screensaver`, `mac-clock-format`, `steam-title-defaults`.
-3. The selected Steam client branch (`deck`, `deckbeta` or `frame`) is started with
-   `-gamepadui` (and `-deckard` for Frame), with public Deck-client sign-in fallback while no
-   account is remembered.
+In gamescope mode:
+
+- `gamescope-session.service` (`Type=notify`) runs `/usr/lib/steamos/gamescope-session`:
+  `/usr/games/gamescope --backend drm --steam --keep-alive --xwayland-count 2 ... -- /usr/lib/steamos/gamescope-onready`.
+  Gamescope owns the virtio-gpu KMS device; its output uses the connector's preferred mode
+  (the launcher's window/display size), with Steam on Xwayland `:0` and games on `:1`.
+- `gamescope-onready` exports `DISPLAY=:0`, `GAMESCOPE_WAYLAND_DISPLAY=gamescope-0`,
+  `ENABLE_GAMESCOPE_WSI=1`, `QT_QPA_PLATFORM=xcb` and `XDG_CURRENT_DESKTOP=gamescope` to the
+  systemd user manager, notifies readiness, and starts `steam.service`.
+- `steam.service` runs `steamac-steam`. It bootstraps Steam (`steamac-steam-bootstrap`) on first
+  run, runs the pre-start hooks (`steam-profiles-wait`, `steam-share-library`, `steam-fex-eac`,
+  `steam-gfx-path`, `stage-d3dmetal-tool.py --boot`, `steam-shader-defaults`,
+  `steam-idle-screensaver`, `mac-clock-format`, `steam-title-defaults`), selects the client
+  branch (`deck`, `deckbeta` or `frame`, with Deck QR-sign-in fallback while no account is
+  remembered) and runs Steam with `-gamepadui` (and `-deckard` for Frame).
+- `fx-progress-agent.service` and `fx-clipboard-agent.service` are pulled in by the session
+  target and receive `DISPLAY=:0`; the clipboard agent handles both gamescope Xwayland servers.
+- `/etc/steamac/gamescope-session.conf` can override `STEAMAC_GAMESCOPE_BACKEND`,
+  `STEAMAC_GAMESCOPE_MANGOAPP` or `STEAMAC_GAMESCOPE_EXTRA_ARGS`.
+- The legacy `sway` path (`steamac.session=sway`) keeps the old `sway` config and starts
+  `steamac-steam` from sway's autostart; it is only a rollback/debug fallback.
+- Desktop Mode is still absent (no Plasma or other nested desktop).
 
 `steamac-swap.service` configures zram from `steamac.swap_mib=N` when enabled in Settings.
 
@@ -111,6 +126,7 @@ Xwayland). Sway's autostart runs `steamac-steam`:
 
 ## What is intentionally absent
 
-Sparkle auto-update, Sentry crash reporting, game statistics, Desktop Mode/Plasma/gamescope,
-A/B SteamOS slots and initramfs, and MoltenVK are not part of this fork. The VR host and guest
-runtime are also not implemented yet (only the shared interface headers exist).
+Sparkle auto-update, Sentry crash reporting, game statistics, Desktop Mode/Plasma,
+A/B SteamOS slots and initramfs, and MoltenVK are not part of this fork. Gamescope is the
+Big Picture session compositor; no Desktop Mode is included. The VR host and guest runtime are
+also not implemented yet (only the shared interface headers exist).

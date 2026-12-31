@@ -1,0 +1,84 @@
+#!/bin/bash
+# steamac-debian: gamescope DRM session for Steam Big Picture.
+#
+# gamescope owns the virtio-gpu KMS device (card0, one connector whose preferred mode is the
+# launcher's window/display size). Overrides without rebuilding the overlay:
+#   /etc/steamac/gamescope-session.conf (EnvironmentFile of gamescope-session.service), e.g.
+#     STEAMAC_GAMESCOPE_BACKEND=drm
+#     STEAMAC_GAMESCOPE_EXTRA_ARGS="--prefer-output ... --adaptive-sync"
+#     STEAMAC_GAMESCOPE_MANGOAPP=0|1
+set -u
+
+tmpdir="$([[ -n ${XDG_RUNTIME_DIR+x} ]] && mktemp -p "$XDG_RUNTIME_DIR" -d -t gamescope.XXXXXX)"
+stats="${tmpdir:+$tmpdir/stats.pipe}"
+if [[ -z $tmpdir || -z ${XDG_RUNTIME_DIR+x} ]]; then
+    echo >&2 "!! Failed to find run directory in which to create stats session sockets (is \$XDG_RUNTIME_DIR set?)"
+    exit 1
+fi
+
+export GAMESCOPE_STATS="$stats"
+mkfifo -- "$stats"
+
+# Claim the global stats session if we are the first gamescope running (stock logic).
+linkname="gamescope-stats"
+sessionlink="${XDG_RUNTIME_DIR:+$XDG_RUNTIME_DIR/}${linkname}"
+lockfile="$sessionlink.lck"
+exec 9>"$lockfile"
+if flock -n 9 && rm -f "$sessionlink" && ln -sf "$tmpdir" "$sessionlink"; then
+    echo >&2 "Claimed global gamescope stats session at \"$sessionlink\""
+else
+    echo >&2 "!! Failed to claim global gamescope stats session"
+fi
+
+export GAMESCOPE_READY_NOTIFY_SOCKET="${NOTIFY_SOCKET:-}"
+# Don't allow Xwayland/Steam to notify readiness to systemd instead of gamescope-onready.
+unset NOTIFY_SOCKET
+
+# shellcheck disable=SC1091
+source /usr/lib/steamos/gamescope-cleanup
+
+export XCURSOR_THEME=Adwaita
+export QT_IM_MODULE=xim
+export GTK_IM_MODULE=xim
+
+# Settings > Mouse passes one of these reference heights on the kernel command line.
+cursor_preset=720
+for arg in $(cat /proc/cmdline); do
+    case "$arg" in
+        steamac.cursor_scale_height=0|steamac.cursor_scale_height=30|steamac.cursor_scale_height=240|steamac.cursor_scale_height=360|steamac.cursor_scale_height=720)
+            cursor_preset=${arg#*=} ;;
+        steamac.cursor_scale_height=*)
+            cursor_preset=720 ;;
+    esac
+done
+
+cursor_dir=/usr/share/steamac
+cursor="$cursor_dir/cursor.png"
+cursor_hotspot="5,3"
+cursor_scale_height=720
+case "$cursor_preset" in
+    0) cursor="$cursor_dir/cursor-24.png"; cursor_hotspot="4,2"; cursor_scale_height=0; export XCURSOR_SIZE=24 ;;
+    30) cursor="$cursor_dir/cursor-48.png"; cursor_hotspot="8,5"; cursor_scale_height=0; export XCURSOR_SIZE=48 ;;
+    *) cursor_scale_height=$cursor_preset ;;
+esac
+
+GAMESCOPE_ARGS=(
+    --backend "${STEAMAC_GAMESCOPE_BACKEND:-drm}"
+    -T "$stats"
+    --cursor-hotspot "$cursor_hotspot" --cursor "$cursor"
+    --cursor-scale-height "$cursor_scale_height"
+    --default-touch-mode 4
+    --fade-out-duration 200
+    --hide-cursor-delay 3000
+    --max-scale 2
+    --xwayland-count 2
+    --keep-alive
+    --steam
+)
+if [[ "${STEAMAC_GAMESCOPE_MANGOAPP:-0}" == 1 ]]; then
+    GAMESCOPE_ARGS+=(--mangoapp)
+fi
+# shellcheck disable=SC2206 # intentional word splitting of the override
+GAMESCOPE_ARGS+=(${STEAMAC_GAMESCOPE_EXTRA_ARGS:-})
+
+exec /usr/games/gamescope "${GAMESCOPE_ARGS[@]}" -- /usr/lib/steamos/gamescope-onready

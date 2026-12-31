@@ -19,8 +19,9 @@ VM が動作している間のみ 0.5 秒タイマーで確認し、アクティ
 転送: virtio-console ポート `fx.clipboard` でフレーム化されたバイナリメッセージ (`HELLO` / `STATE` /
 `SET` (シーケンス番号付き) / `ACK`; `host/launcher/Sources/steamac-vm/Clipboard.swift`、
 `guest/progress-agent/src/clipboard.rs`)。ゲストではユーザーサービス `fx-clipboard-agent.service`
-(`fx-progress-agent clipboard`、`steamac-session` が起動) が sway の Xwayland ディスプレイ上の
-`CLIPBOARD` を所有・監視します (XFixes、TARGETS、UTF8_STRING、text/plain;charset=utf-8、TEXT、STRING、
+(`fx-progress-agent clipboard`、`steamac-session` が起動) がゲストの Xwayland ディスプレイ上の
+`CLIPBOARD` を所有・監視します (gamescope では `:0` の Steam / `:1` のゲーム、またはレガシーな sway の
+Xwayland。XFixes、TARGETS、UTF8_STRING、text/plain;charset=utf-8、TEXT、STRING、
 image/png、256 KiB 超は INCR)。エコー抑止は内容ベースなので、1 回のコピーは 1 回の転送になります。
 ディスプレイが現れた時点の選択内容是 Mac には送られず、代わりに共有内容がそちらで提供されます。
 `--control-fifo` には `chord KEYCODE ctrl` (例: `chord 9 ctrl` = ゲストで Ctrl+V) と

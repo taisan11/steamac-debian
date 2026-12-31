@@ -4,7 +4,7 @@
 
 ← [README](../README.md)
 
-> All four language editions describe the current `steamac-debian` fork (Debian guest, sway, DXMT default,
+> All four language editions describe the current `steamac-debian` fork (Debian guest, gamescope DRM session, DXMT default,
 > removed crash reports/statistics/auto-update, new display/helper features). English is the reference if a
 > translation differs.
 
@@ -20,5 +20,5 @@
 | [Clipboard and shared folder](clipboard-and-shared-folder.md) | Sharing text, images and a Mac folder with the Debian guest. |
 | [Updates and privacy](privacy-and-updates.md) | Local-only reports, manual rootfs updates, no automatic uploads. |
 | [Report a Problem](report-a-problem.md) | What a local problem report contains and how to save one. |
-| [How it works](architecture.md) | Debian guest, sway, minimal kernel, host display/audio path and helper scripts. |
+| [How it works](architecture.md) | Debian guest, gamescope session, minimal kernel, host display/audio path and helper scripts. |
 | [Status and limitations](status.md) | What has been verified and what is experimental or not supported. |

@@ -90,9 +90,10 @@ scripts/debian/build-mesa.sh    # Mesa Venus + zink (needs Docker; also used by 
 
 `scripts/debian/build.sh` runs `scripts/debian/in-container.sh` in an arm64 Debian trixie
 container (Docker or Apple `container`; `STEAMAC_RUNNER=container|docker`). It installs the
-package list from `scripts/debian/config.env` (kept minimal: systemd, sway/Xwayland, PipeWire/
-WirePlumber, SSH, Steam runtime libs, and build tools `clang cmake ninja-build lld git
-pkg-config` for FEX), applies `guest/debian/overlay`, installs the helper scripts/units from
+package list from `scripts/debian/config.env` (kept minimal: systemd, gamescope from
+`trixie-backports` contrib, Xwayland, PipeWire/WirePlumber, SSH, Steam runtime libs, legacy
+`sway` fallback, and build tools `clang cmake ninja-build lld git pkg-config` for FEX),
+applies `guest/debian/overlay`, installs the helper scripts/units from
 `guest/layer/usr`, adds the Venus Mesa tree and DXMT payload when available, then writes:
 
 - `work/out/debian-rootfs.img` — ext4 rootfs for p1 (3 GiB), used to create/re-image disks;
@@ -122,6 +123,7 @@ Useful debug flags include `--perf-stats`, `--log FILE`, `--frame-dump PNG`, `--
 Run the checks relevant to your change:
 
 ```sh
+python3 scripts/test/gamescope-session.py
 python3 scripts/test/audio-layout.py
 python3 scripts/test/steam-title-defaults.py
 python3 scripts/test/steam-compat-default.py

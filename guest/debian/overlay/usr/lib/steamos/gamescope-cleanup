@@ -1,0 +1,3 @@
+# steamac-debian: clear session variables that could confuse gamescope/Xwayland when a session
+# starts after another compositor or a restart.
+unset DISPLAY WAYLAND_DISPLAY GAMESCOPE_WAYLAND_DISPLAY ENABLE_GAMESCOPE_WSI XDG_SESSION_TYPE QT_QPA_PLATFORM

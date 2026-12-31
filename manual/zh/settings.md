@@ -38,8 +38,9 @@
 ## 鼠标
 
 - 在游戏中捕获鼠标；按游戏覆盖自动捕获设置及游戏列表（重命名/移除）。
-- **光标大小**：小、中、标准/默认、大、超大。映射到 `steamac.cursor_scale_height`
-  与 sway 下的 `XCURSOR_SIZE`（软件光标，`WLR_NO_HARDWARE_CURSORS=1`）。
+- **光标大小**：小、中、标准/默认、大、超大。映射到 `steamac.cursor_scale_height`，
+  gamescope 使用对应的 `--cursor-scale-height` / 光标 PNG；旧版 sway 回退将其映射为
+  `XCURSOR_SIZE`（`WLR_NO_HARDWARE_CURSORS=1`）。
 
 ## 控制器
 

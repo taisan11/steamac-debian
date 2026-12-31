@@ -2,15 +2,18 @@
 # Reports session -> Steam client update -> Steam UI ready, and the shutdown
 # kind, over /dev/virtio-ports/fx.progress (see
 # guest/progress-agent/src/main.rs for the protocol and lifecycle).
-# Started by the session script (steamac-session) before sway; receives SIGTERM
-# when the session is torn down.
+# Pulled in by gamescope-session.target; receives SIGTERM when the session is torn down.
 [Unit]
 Description=FX Steam Launcher progress reporter
+PartOf=gamescope-session.target
+After=gamescope-session.service
 
 [Service]
 Type=simple
 Slice=session.slice
 ExecStart=/usr/lib/steamac/fx-progress-agent
+Environment=DISPLAY=:0
+Environment=GAMESCOPE_WAYLAND_DISPLAY=gamescope-0
 # Exits 0 by itself when the launcher has no fx.progress port.
 Restart=on-failure
 RestartSec=2

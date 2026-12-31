@@ -32,13 +32,18 @@ MIT (LICENSES/MIT.txt) - host/virglrenderer/d3dmetal-patches/:
   recorded in each patch. The patched upstream project is Copyright 2026 Turing Software LLC.
 
 MIT (LICENSES/MIT.txt) - derived from Valve Corporation's deckard-steamvr-session package
-(SteamOS for Steam Frame; MIT according to its package metadata):
-  guest/layer/usr/lib/steamos/gamescope-session
+(SteamOS for Steam Frame; MIT according to its package metadata) and SteamOS session helpers:
+  guest/debian/overlay/usr/lib/steamos/gamescope-session
+  guest/debian/overlay/usr/lib/steamos/gamescope-onready
+  guest/debian/overlay/usr/lib/steamos/gamescope-cleanup
   guest/layer/usr/lib/systemd/user/gamescope-session.service
   guest/layer/usr/lib/systemd/user/gamescope-session.target
-  guest/layer/usr/lib/systemd/user/plasma-session.target
-  guest/layer/usr/share/deckard/mesavars.sh
   Copyright (c) Valve Corporation; changes Copyright 2026 FX GAMES FZ LLC
+
+MIT (LICENSES/MIT.txt) - gamescope (https://github.com/ValveSoftware/gamescope, Copyright (c)
+Valve Corporation and contributors), installed in the guest Debian rootfs as the unmodified
+Debian package gamescope 3.16.22+ds-1~bpo13+1 from trixie-backports contrib. Source and licence
+are available from Debian (https://packages.debian.org/trixie-backports/gamescope).
 
 MIT (LICENSES/MIT.txt) - anime.js, vendored for the website:
   docs/assets/vendor/anime-4.5.0.umd.min.js
