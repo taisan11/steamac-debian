@@ -1,6 +1,6 @@
 # ネットワークとリモートプレイ
 
-[English](../streaming.md) · [Русский](../ru/streaming.md) · [简体中文](../zh/streaming.md) · **日本語**
+[English](../streaming.md) · **日本語**
 
 ← [マニュアル](README.md)
 

@@ -158,7 +158,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         }
     }
 
-    /// Tabs with their Russian titles ("Дополнительно") fit the toolbar without its overflow menu
+    /// Tabs with their Japanese titles fit the toolbar without its overflow menu
     static let width: CGFloat = 690
     let window: NSWindow
     private let tabs: SettingsTabController

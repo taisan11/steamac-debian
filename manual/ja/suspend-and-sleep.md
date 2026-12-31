@@ -1,6 +1,6 @@
 # サスペンドとスリープ
 
-[English](../suspend-and-sleep.md) · [Русский](../ru/suspend-and-sleep.md) · [简体中文](../zh/suspend-and-sleep.md) · **日本語**
+[English](../suspend-and-sleep.md) · **日本語**
 
 ← [マニュアル](README.md)
 

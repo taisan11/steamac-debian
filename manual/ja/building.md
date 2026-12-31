@@ -1,6 +1,6 @@
 # ソースからのビルド
 
-[English](../building.md) · [Русский](../ru/building.md) · [简体中文](../zh/building.md) · **日本語**
+[English](../building.md) · **日本語**
 
 ← [マニュアル](README.md)
 
@@ -142,7 +142,7 @@ work/out/steamac-vm --selftest-remote-play
 起動済みの VM がある場合、`--input-selftest`、`--resize-selftest`、`--frame-dump`、`--control-fifo` で
 実際のゲスト操作をテストできます。新しい UI 文字列は `Localizable.xcstrings` で翻訳してください:
 `host/launcher/l10n.py sync` がカタログを更新し、`check --strict` は翻訳の完全性を要求します
-(リリースではロシア語/簡体字中国語、日本語はこのフォークで管理)。
+(日本語はこのフォークで管理)。
 
 ## CI とリリース
 

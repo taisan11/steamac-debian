@@ -1,6 +1,6 @@
 # How it works
 
-**English** · [Русский](ru/architecture.md) · [简体中文](zh/architecture.md) · [日本語](ja/architecture.md)
+**English** · [日本語](ja/architecture.md)
 
 ← [Manual](README.md)
 

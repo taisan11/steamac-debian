@@ -1,6 +1,6 @@
 # Status and limitations
 
-**English** · [Русский](ru/status.md) · [简体中文](zh/status.md) · [日本語](ja/status.md)
+**English** · [日本語](ja/status.md)
 
 ← [Manual](README.md)
 

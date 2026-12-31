@@ -1,6 +1,6 @@
 # アップデートとプライバシー
 
-[English](../privacy-and-updates.md) · [Русский](../ru/privacy-and-updates.md) · [简体中文](../zh/privacy-and-updates.md) · **日本語**
+[English](../privacy-and-updates.md) · **日本語**
 
 ← [マニュアル](README.md)
 

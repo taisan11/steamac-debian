@@ -1,6 +1,6 @@
 # 設定
 
-[English](../settings.md) · [Русский](../ru/settings.md) · [简体中文](../zh/settings.md) · **日本語**
+[English](../settings.md) · **日本語**
 
 ← [マニュアル](README.md)
 

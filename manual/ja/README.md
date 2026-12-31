@@ -1,10 +1,10 @@
 # マニュアル
 
-[English](../README.md) · [Русский](../ru/README.md) · [简体中文](../zh/README.md) · **日本語**
+[English](../README.md) · **日本語**
 
 ← [README](../../README.ja.md)
 
-> 英語・日本語・ロシア語・中国語の各ページは現在の `steamac-debian` フォーク（Debian ゲスト、gamescope DRM セッション、DXMT 既定、
+> 英語・日本語の各ページは現在の `steamac-debian` フォーク（Debian ゲスト、gamescope DRM セッション、DXMT 既定、
 > クラッシュレポート・ゲーム統計・自動更新なし、新しい表示/ヘルパー機能）を反映しています。翻訳に差がある場合は
 > 英語ページを基準にしてください。
 

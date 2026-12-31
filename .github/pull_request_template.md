@@ -19,6 +19,6 @@ Addresses: <!-- #123, STEAMAC-XX, or "none" -->
 
 - [ ] Commit subjects start with the area (`launcher: …`, `KosmicKrisp NNNN (STEAMAC-XX): …`) and the bodies say why
 - [ ] New launcher strings are translated: `python3 host/launcher/l10n.py check --strict` passes, catalogs committed
-- [ ] README and manual updated in English, Japanese, Russian and Simplified Chinese, or the missing translations are named here
+- [ ] README and manual updated in English and Japanese, or the missing translations are named here
 - [ ] Website (`docs/index.html`) updated if the feature list or links changed
 - [ ] New third-party files are listed in `NOTICE`

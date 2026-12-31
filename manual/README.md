@@ -1,11 +1,11 @@
 # Manual
 
-**English** · [Русский](ru/README.md) · [简体中文](zh/README.md) · [日本語](ja/README.md)
+**English** · [日本語](ja/README.md)
 
 ← [README](../README.md)
 
-> All four language editions describe the current `steamac-debian` fork (Debian guest, gamescope DRM session, DXMT default,
-> removed crash reports/statistics/auto-update, new display/helper features). English is the reference if a
+> The English and Japanese editions describe the current `steamac-debian` fork (Debian guest, gamescope DRM session, DXMT default,
+> removed crash reports/statistics/auto-update, new display/helper features). English is the reference if the
 > translation differs.
 
 | Topic | What's inside |

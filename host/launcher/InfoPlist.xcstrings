@@ -1,66 +1,42 @@
 {
-  "sourceLanguage": "en",
-  "version": "1.0",
-  "strings": {
-    "NSMicrophoneUsageDescription": {
-      "comment": "Microphone permission prompt",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The SteamOS virtual machine records from the microphone while a game or Steam voice chat in it uses one."
+  "sourceLanguage" : "en",
+  "strings" : {
+    "NSLocalNetworkUsageDescription" : {
+      "comment" : "Local network permission prompt",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Discover and connect Steam Link and Remote Play devices to SteamOS when LAN Remote Play is enabled."
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Виртуальная машина SteamOS записывает звук с микрофона, когда он нужен игре или голосовому чату Steam внутри неё."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "SteamOS 虚拟机在其中的游戏或 Steam 语音聊天使用麦克风时进行录音。"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Microphone permission prompt"
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LAN Remote Play が有効なとき、Steam Link と Remote Play のデバイスを検出して SteamOS に接続します。"
           }
         }
       }
     },
-    "NSLocalNetworkUsageDescription": {
-      "comment": "Local network permission prompt",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Discover and connect Steam Link and Remote Play devices to SteamOS when LAN Remote Play is enabled."
+    "NSMicrophoneUsageDescription" : {
+      "comment" : "Microphone permission prompt",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The SteamOS virtual machine records from the microphone while a game or Steam voice chat in it uses one."
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Находить и подключать устройства Steam Link и Remote Play к SteamOS, когда включён Remote Play по локальной сети."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "启用局域网 Remote Play 时，发现并将 Steam Link 和 Remote Play 设备连接到 SteamOS。"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "LAN Remote Play が有効なとき、Steam Link と Remote Play のデバイスを検出して SteamOS に接続します。"
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Microphone permission prompt"
           }
         }
       }
     }
-  }
+  },
+  "version" : "1.0"
 }

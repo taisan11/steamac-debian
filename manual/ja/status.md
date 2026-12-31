@@ -1,6 +1,6 @@
 # ステータスと制限事項
 
-[English](../status.md) · [Русский](../ru/status.md) · [简体中文](../zh/status.md) · **日本語**
+[English](../status.md) · **日本語**
 
 ← [マニュアル](README.md)
 

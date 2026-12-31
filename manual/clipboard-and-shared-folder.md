@@ -1,6 +1,6 @@
 # Clipboard and shared folder
 
-**English** · [Русский](ru/clipboard-and-shared-folder.md) · [简体中文](zh/clipboard-and-shared-folder.md) · [日本語](ja/clipboard-and-shared-folder.md)
+**English** · [日本語](ja/clipboard-and-shared-folder.md)
 
 ← [Manual](README.md)
 

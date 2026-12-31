@@ -1,6 +1,6 @@
 # Controllers
 
-**English** · [Русский](ru/controllers.md) · [简体中文](zh/controllers.md)
+**English** · [日本語](ja/controllers.md)
 
 ← [Manual](README.md)
 

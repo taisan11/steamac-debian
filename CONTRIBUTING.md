@@ -80,15 +80,15 @@ Every language keeps the same manual files and sections:
 
 | What | Languages | Files |
 |---|---|---|
-| README | English, Japanese, Russian, Simplified Chinese | `README.md`, `README.ja.md`, `README.ru.md`, `README.zh.md` |
-| Manual | English, Japanese, Russian, Simplified Chinese | `manual/`, `manual/ja/`, `manual/ru/`, `manual/zh/` |
-| Launcher UI | English source; Russian, Simplified Chinese required for release; Japanese maintained in this fork | `host/launcher/Localizable.xcstrings`, `host/launcher/InfoPlist.xcstrings` |
+| README | English, Japanese | `README.md`, `README.ja.md` |
+| Manual | English, Japanese | `manual/`, `manual/ja/` |
+| Launcher UI | English source, Japanese translation | `host/launcher/Localizable.xcstrings`, `host/launcher/InfoPlist.xcstrings` |
 | Website | English/Japanese lean fork page | `docs/index.html` |
 
 If you change behavior, update the English manual and `README.md`, and translate the change to the
 other languages where possible (or say which translations are still needed in the pull request).
 For new Swift UI strings, run `python3 host/launcher/l10n.py sync` and translate the added keys;
-`host/launcher/l10n.py check --strict` must pass for Russian and Simplified Chinese before release.
+`host/launcher/l10n.py check --strict` must pass for Japanese before release.
 `docs/index.html` is a static fork landing page; keep it in sync with the feature list and links.
 
 ## Where things live

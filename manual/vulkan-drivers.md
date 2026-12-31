@@ -1,6 +1,6 @@
 # Vulkan drivers, DXMT and compatibility
 
-**English** · [Русский](ru/vulkan-drivers.md) · [简体中文](zh/vulkan-drivers.md) · [日本語](ja/vulkan-drivers.md)
+**English** · [日本語](ja/vulkan-drivers.md)
 
 ← [Manual](README.md)
 

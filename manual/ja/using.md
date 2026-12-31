@@ -1,6 +1,6 @@
 # ランチャーの使い方
 
-[English](../using.md) · [Русский](../ru/using.md) · [简体中文](../zh/using.md) · **日本語**
+[English](../using.md) · **日本語**
 
 ← [マニュアル](README.md)
 
@@ -77,7 +77,6 @@ Frame クライアントの VR サインイン画面は 2D の VM では使え�
 
 ## 言語
 
-ランチャーは macOS の言語に追従します (英語、ロシア語、簡体字中国語。日本語カタログはこのフォークに
-含まれます)。ログと CLI 出力は英語のままです。文字列カタログは
+ランチャーは macOS の言語に追従します (英語、日本語)。ログと CLI 出力は英語のままです。文字列カタログは
 `host/launcher/Localizable.xcstrings` と `InfoPlist.xcstrings` にあり、`host/launcher/l10n.py` が
 同期/チェック/コンパイルを行います (リリースでは `check --strict`、翻訳者向けに `export`/`import`)。

@@ -1,6 +1,6 @@
 # Using the launcher
 
-**English** · [Русский](ru/using.md) · [简体中文](zh/using.md) · [日本語](ja/using.md)
+**English** · [日本語](ja/using.md)
 
 ← [Manual](README.md)
 
@@ -75,7 +75,6 @@ reconnects before an account is signed in.
 
 ## Languages
 
-The launcher follows the macOS language (English, Russian, Simplified Chinese; Japanese catalog is included
-in this fork); logs and CLI output stay in English. String Catalogs are in
+The launcher follows the macOS language (English or Japanese); logs and CLI output stay in English. String Catalogs are in
 `host/launcher/Localizable.xcstrings` and `InfoPlist.xcstrings`; `host/launcher/l10n.py` syncs/checks/compiles
 them (`check --strict` for releases, `export`/`import` for translators).

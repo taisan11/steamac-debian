@@ -1,6 +1,6 @@
 # コントローラー
 
-[English](../controllers.md) · [Русский](../ru/controllers.md) · [简体中文](../zh/controllers.md) · **日本語**
+[English](../controllers.md) · **日本語**
 
 ← [マニュアル](README.md)
 

@@ -260,7 +260,7 @@ struct Options {
                            this DPI (physical size = new size x the same mm per pixel).
       --headless           no window and no input devices; SIGUSR1 dumps the latest frame
       --log FILE           also append the hvc0 console to FILE
-      -AppleLanguages '(L)' UI language for this run: en, ru or zh-Hans (default: the macOS language)
+      -AppleLanguages '(L)' UI language for this run: en or ja (default: the macOS language)
       --no-net             no virtio-net / gvproxy
       --lan-remote-play    expose Steam Remote Play on the LAN (Settings > Advanced; off by default)
       --no-lan-remote-play disable the LAN discovery relay and Remote Play forwards for this boot

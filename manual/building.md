@@ -1,6 +1,6 @@
 # Building from source
 
-**English** · [Русский](ru/building.md) · [简体中文](zh/building.md) · [日本語](ja/building.md)
+**English** · [日本語](ja/building.md)
 
 ← [Manual](README.md)
 
@@ -142,7 +142,7 @@ work/out/steamac-vm --selftest-remote-play
 With a booted VM, `--input-selftest`, `--resize-selftest`, `--frame-dump` and `--control-fifo`
 exercise real guest interaction. Keep new UI strings translated in `Localizable.xcstrings`:
 `host/launcher/l10n.py sync` updates the catalog and `check --strict` requires complete
-translations (Russian/Simplified Chinese in releases; Japanese is maintained in this fork).
+translations (Japanese is maintained in this fork).
 
 ## CI and releases
 

@@ -1,6 +1,6 @@
 # クリップボードと共有フォルダー
 
-[English](../clipboard-and-shared-folder.md) · [Русский](../ru/clipboard-and-shared-folder.md) · [简体中文](../zh/clipboard-and-shared-folder.md) · **日本語**
+[English](../clipboard-and-shared-folder.md) · **日本語**
 
 ← [マニュアル](README.md)
 

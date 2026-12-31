@@ -1,6 +1,6 @@
 # 仕組み
 
-[English](../architecture.md) · [Русский](../ru/architecture.md) · [简体中文](../zh/architecture.md) · **日本語**
+[English](../architecture.md) · **日本語**
 
 ← [マニュアル](README.md)
 

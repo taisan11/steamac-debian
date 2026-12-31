@@ -5,7 +5,7 @@
 # GitHub) and assembles work/out/FX Steam Launcher.app (bundle.sh; skipped with STEAMAC_NO_BUNDLE=1).
 # Debug symbols for crash reports go to work/out/dSYMs (see dist.sh).
 #
-# Localizations (English source, ru, zh-Hans): the compiler extracts the UI strings
+# Localizations (English source, Japanese): the compiler extracts the UI strings
 # (-emit-localized-strings: SwiftUI literals, String(localized:)) and l10n.py syncs them into
 # Localizable.xcstrings (new keys added, removed ones marked stale, as Xcode does: commit the
 # catalog with the code), reports untranslated keys and compiles both catalogs to
