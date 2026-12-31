@@ -797,28 +797,6 @@
         }
       }
     },
-    "Additional controllers" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Additional controllers"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Дополнительные контроллеры"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "更多控制器"
-          }
-        }
-      }
-    },
     "Advanced" : {
       "localizations" : {
         "ja" : {
@@ -3692,28 +3670,6 @@
         }
       }
     },
-    "Further connected controllers are players 2 to 4 in SteamOS, each with a gamepad of its own, for local co-op. A player keeps their controller until it disconnects. Off: only one controller is used." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Further connected controllers are players 2 to 4 in SteamOS, each with a gamepad of its own, for local co-op. A player keeps their controller until it disconnects. Off: only one controller is used."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Остальные подключённые контроллеры становятся игроками 2–4 в SteamOS, у каждого свой геймпад — для совместной игры на одном экране. Контроллер остаётся за игроком, пока не отключится. Выключено: используется только один контроллер."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "其余已连接的控制器在 SteamOS 中成为玩家 2 到 4，各有自己的手柄，用于本地合作。玩家的控制器在断开前保持不变。关闭：只使用一个控制器。"
-          }
-        }
-      }
-    },
     "GPU budget: %lld MiB. macOS and driver reserve: %lld MiB." : {
       "localizations" : {
         "en" : {
@@ -5498,6 +5454,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "此 Mac 的 GPU 不支持。"
+          }
+        }
+      }
+    },
+    "Number of virtual gamepads (fx.pad ports) SteamOS gets: Off = none, 1 = one controller, 2-4 = local co-op players. Each port starts a guest pad service. Applies on next start." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SteamOS に渡す仮想ゲームパッド(fx.pad ポート)の数: Off = なし、1 = コントローラー 1 台、2〜4 = ローカル協力プレイのプレイヤー数。ポートごとにゲストのパッドサービスが起動します。次回起動時に適用。"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Число виртуальных геймпадов (портов fx.pad) для SteamOS: Выкл. — ни одного, 1 — один контроллер, 2–4 — игроки локальной игры. Для каждого порта запускается гостевая служба геймпада. Применяется при следующем запуске."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "提供给 SteamOS 的虚拟手柄（fx.pad 端口）数量：关闭 = 不提供，1 = 一个手柄，2–4 = 本地多人玩家。每个端口会启动一个客户机手柄服务。下次启动时生效。"
           }
         }
       }
@@ -8111,28 +8089,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "SteamOS 磁盘已缩小"
-          }
-        }
-      }
-    },
-    "SteamOS gets a gamepad while a controller is connected." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "SteamOS gets a gamepad while a controller is connected."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "SteamOS получает геймпад, когда подключён контроллер."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "连接控制器时，SteamOS 会获得一个游戏手柄。"
           }
         }
       }

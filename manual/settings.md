@@ -41,8 +41,8 @@ Command-line flags override saved values for one launch.
 - Release the mouse with Ctrl+Option (Ctrl+Cmd+G toggles); in a focused game a click captures the pointer.
 - **Cursor size**: Small, Medium, Standard/Default, Large, Extra large; Small is the default. Maps to `steamac.cursor_scale_height`;
   gamescope uses the matching `--cursor-scale-height` / cursor PNG.
-- Virtual controller on/off; physical controller selection; per-controller player badge; additional
-  controllers as players 2–4; A/B and X/Y swap; dead zone; live input test.
+- Virtual controller count 0 (Off) to 4 (fx.pad ports, next start); physical controller selection;
+  per-controller player badge; A/B and X/Y swap; dead zone; live input test.
 - DualSense passthrough as a real HID device (touchpad, motion, lights, rumble) when supported.
 
 ## Sound

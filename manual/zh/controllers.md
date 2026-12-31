@@ -63,10 +63,10 @@ Steam/Steam Input 中配置设备，而不是启动器的实时 GameController �
 需要带有 `caps hid` 的当前客户机层。多轴控制器（8），如 SpaceMouse，默认刻意不匹配。
 
 每个设备占用最低的、空闲且客户机服务支持 HID 的可用玩家，与 GameController 和 Steam Controller
-共享四个玩家位置（为玩家 2–4 启用 **更多控制器**）。空闲时保持其玩家位，但会让位给
+共享四个玩家位置（将 **Virtual controller** 设为 2–4 以启用玩家 2–4）。空闲时保持其玩家位，但会让位给
 GameController 控制器并移到下一个空闲玩家，若无可用玩家则等待。BLE Steam Controller
 的预留保持粘性，不会被挤走。通用设备无法在没有 `caps hid` 的旧客户机上预留玩家，也无法
-唤醒挂起的虚拟机。关闭 **虚拟控制器**（`--no-gamepad`）或选择明确的 **在 SteamOS 中显示为**
+唤醒挂起的虚拟机。将 **Virtual controller** 设为 Off（`--gamepads 0` / `--no-gamepad`），或选择明确的 **在 SteamOS 中显示为**
 类型可停止通用发现和直通。`pad state` 列出每个通用控制器的名称、VID/PID、注册表 ID 和
 预留玩家。
 
@@ -86,7 +86,7 @@ GameController 控制器并移到下一个空闲玩家，若无可用玩家则�
 
 **Steam Controller 直通。** 当 **在 SteamOS 中显示为** 为自动或 Steam Controller 时，
 Steam Controller（2026）通过相同的 uhid 路径以本身身份进入客户机，因此 Steam 用自己的驱动
-驱动其触摸板、陀螺仪、背键和触觉反馈。单独使用时它是玩家 1；开启 **更多控制器** 时，
+驱动其触摸板、陀螺仪、背键和触觉反馈。单独使用时它是玩家 1；将 **Virtual controller** 设为 2 或以上时，
 Steam Controller 紧邻另一个控制器（例如玩家 1 的 DualSense）会占据下一个空闲玩家，而不是被丢弃：
 - 通过蓝牙 LE 连接到 Mac（`28de:1303`）：以自身 ID 和蓝牙总线直通。GameController 不显示它，
   因此不需要 GameController 控制器，也无法唤醒睡眠中的客户机（虚拟机挂起时 HID 输入会被丢弃）；
@@ -128,8 +128,9 @@ macOS 返回蓝牙 LE Steam Controller 的 64 字节功能报告 1（Steam 的�
 在客户机中通过 Steam 更新直通 Steam Controller 的固件不会完成（在 Puck 和 USB 上均可见）。
 请在虚拟机未运行时在 Mac 上用 Steam 更新。
 
-**多个控制器。** 开启 设置 → 操控 → 控制器 → **更多控制器**（默认开，立即生效）后，
-更多已连接的控制器成为玩家 2–4，各自在客户机中拥有自己的手柄，用于本地合作。每个玩家都有
+**多个控制器。** 设置 → 操控 → 控制器 → **Virtual controller** 可选择 0（Off）到 4 个虚拟手柄，
+即在下次启动时创建相应数量的 `fx.pad` 端口（默认 1）。每个端口会启动一个客户机手柄服务，因此端口越少，
+客户机进程也越少。设为 2–4 后，更多已连接的控制器成为玩家 2–4，各自在客户机中拥有自己的手柄，用于本地合作。每个玩家都有
 一个 virtio-console 端口：玩家 1 使用 `fx.pad`（如上），以及 `fx.pad2` … `fx.pad4`，
 各自由以其端口命名的 `fx-pad@.service` 实例提供（相同的 `fx-progress-agent pad`，带
 `FX_PAD_PORT`，由 udev 启动），因此每个端口上的协议对每个玩家都相同，手柄的振动在驱动它的
@@ -143,7 +144,7 @@ macOS 返回蓝牙 LE Steam Controller 的 64 字节功能报告 1（Steam 的�
 A/B 互换和死区仍为全局共享。只有物理 DualSense 显示直通复选框。只有玩家 1 的 DualSense 会被
 直通，且当其他玩家的控制器也是 DualSense 时不会直通（GameController 不会说明哪个 HID 设备
 属于谁）：此时两者都获得 uinput 手柄。Steam Controller 会在任何空闲可用玩家上直通（见上文）。
-关闭：仅使用玩家 1；BLE Steam Controller 不会挤走已有的 GameController 控制器，新的
+**Virtual controller** 为 1 时：仅使用玩家 1；BLE Steam Controller 不会挤走已有的 GameController 控制器，新的
 GameController 控制器在 BLE 已占据该玩家时会等待。
 
 `--control-fifo` 测试命令：`pad on`（没有控制器的手柄，`--input-selftest` 使用）、

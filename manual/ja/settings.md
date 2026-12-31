@@ -47,8 +47,8 @@
   キャプチャします。
 - **Cursor size**: Small、Medium、Standard/Default、Large、Extra large（既定は Small）。`steamac.cursor_scale_height` に対応し、
   gamescope は対応する `--cursor-scale-height` / カーソル PNG を使います。
-- 仮想コントローラーのオン/オフ、使用する物理コントローラーの選択、コントローラーごとのプレイヤー
-  バッジ、追加コントローラーをプレイヤー 2–4 として使用、A/B と X/Y の入れ替え、デッドゾーン、ライブ
+- 仮想コントローラー数 0(Off)〜4(fx.pad ポート、次回起動時)、使用する物理コントローラーの選択、
+  コントローラーごとのプレイヤーバッジ、A/B と X/Y の入れ替え、デッドゾーン、ライブ
   入力テスト。
 - 対応時は DualSense を実際の HID デバイスとしてパススルー (タッチパッド、モーション、ライト、ランブル)。
 

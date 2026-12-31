@@ -395,7 +395,9 @@ do {
     // Guest sleep needs the window (overlay, wake input): headless, the guest's sleep fails instead.
     let sleepPort = options.headless ? nil : try SleepPort()
     // The guest's gamepads follow the Mac's controllers (GamepadBridge): need the window too.
-    let padPorts = options.headless || !options.gamepad ? [] : try (0..<GamepadBridge.maxPads).map { try PadPort(player: $0) }
+    // Each configured player gets a port; udev starts the guest's fx-pad service only for these.
+    let padCount = options.headless ? 0 : min(GamepadBridge.maxPads, max(0, options.gamepadCount))
+    let padPorts = try (0..<padCount).map { try PadPort(player: $0) }
     // Clipboard sharing follows the app's activation (ClipboardSync): window only.
     let clipboardPort = options.headless ? nil : try ClipboardPort()
     let openURLPort = try OpenURLPort()

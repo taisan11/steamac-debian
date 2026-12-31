@@ -71,11 +71,11 @@ A/B swap or deadzone. A current guest layer with `caps hid` is required.
 Multi-axis Controller (8), such as SpaceMouse, is deliberately not matched by default.
 
 Each device takes the lowest free usable player whose guest service supports HID, sharing the
-four players with GameController and Steam Controllers (enable **Additional controllers** for
+four players with GameController and Steam Controllers (set **Virtual controller** to 2–4 for
 players 2–4). It keeps its player while free, but yields to a GameController controller and moves
 to the next free player, or waits if none is available. BLE Steam Controller reservations remain
 sticky and are not displaced. Generic devices cannot reserve a player on an older guest without
-`caps hid`, and cannot wake a paused VM. Turn off **Virtual controller** (`--no-gamepad`) or
+`caps hid`, and cannot wake a paused VM. Set **Virtual controller** to Off (`--gamepads 0` / `--no-gamepad`) or
 choose an explicit **Appears in SteamOS as** kind to stop generic discovery and passthrough.
 `pad state` lists each generic controller's name, VID/PID, registry ID and reserved player.
 
@@ -101,7 +101,7 @@ requests access on open, not on usage matching.
 **Steam Controller passthrough.** With **Appears in SteamOS as** Automatic or Steam Controller, a
 Steam Controller (2026) goes to the guest as itself through the same uhid path, so Steam drives its
 trackpads, gyro, back buttons and haptics with its own driver. Alone it is player 1; with
-**Additional controllers** on, a Steam Controller next to another controller (for example a
+**Virtual controller** at 2 or more, a Steam Controller next to another controller (for example a
 DualSense on player 1) becomes the next free player instead of being dropped:
 - connected to the Mac over Bluetooth LE (`28de:1303`): passed through with its own IDs and the
   Bluetooth bus. GameController does not show it, so it does not need a GameController controller,
@@ -154,9 +154,11 @@ callback crashed the VM).
 Updating a passed-through Steam Controller's firmware from Steam in the guest does not complete (seen
 over the Puck and over USB). Update it with Steam on the Mac while the VM is not running.
 
-**Several controllers.** With Settings → Controls → Controller → **Additional controllers** (on by default,
-applies now) further connected controllers are players 2–4, each with a gamepad of its own in
-the guest, for local co-op. Every player has a virtio-console port: `fx.pad` for player 1, as above,
+**Several controllers.** Settings → Controls → Controller → **Virtual controller** selects 0 (Off)
+to 4 virtual gamepads, i.e. that many `fx.pad` ports created at the next start (default 1).
+Each port starts one guest pad service, so fewer ports mean fewer guest processes. With 2–4,
+further connected controllers are players 2–4, each with a gamepad of its own in the guest, for
+local co-op. Every player has a virtio-console port: `fx.pad` for player 1, as above,
 and `fx.pad2` … `fx.pad4`, each served by an instance of `fx-pad@.service` named after its port
 (the same `fx-progress-agent pad` with `FX_PAD_PORT`, started by udev), so the protocol on a port
 is the same for every player, and a pad's rumble plays on the controller that drives it. A player
@@ -170,7 +172,7 @@ controller frees its player; reconnecting it takes the lowest free usable player
 **Appears in SteamOS as** sets the default. In each player card you can test the buttons, sticks and triggers and choose a different guest pad type until that controller disconnects. **Default** restores the shared setting. `--pad` fixes the type for the session. Swap A/B and dead zone remain shared. Only a physical DualSense shows the passthrough checkbox. Only player 1's
 DualSense is passed through, and not while another player's controller is a DualSense too
 (GameController does not say which HID device is whose): both get uinput pads then. A Steam
-Controller is passed through on any free usable player (see above). Off: only player 1 is used; a BLE Steam Controller does not displace an existing
+Controller is passed through on any free usable player (see above). With **Virtual controller** at 1, only player 1 is used; a BLE Steam Controller does not displace an existing
 GameController controller, and a new GameController controller waits if BLE already owns that player.
 
 `--control-fifo` test commands: `pad on` (a pad without a controller, as `--input-selftest` uses),

@@ -184,7 +184,7 @@ enum SettingsSelfTest {
         let app = NSApplication.shared
         app.setActivationPolicy(.regular)
         let context = SettingsContext(settings: settings, sound: nil, restart: { log("selftest: Restart VM pressed") },
-                                      vmHasPad: o.gamepad, vmHasSound: o.sound)
+                                      vmHasPad: o.gamepadCount > 0, vmHasSound: o.sound)
         let sw = SettingsWindowController(context: context)
         final class Target: NSObject { var sw: SettingsWindowController?; @objc func open() { sw?.show() } }
         let target = Target()
@@ -211,10 +211,10 @@ enum SettingsSelfTest {
             || edid.millimetres(8000, 8192) != (4064, 4095) {
             failures.append("50 DPI: EDID must clamp each side to 4095 mm at boot and on resize")
         }
-        let savedVirtualPad = settings.virtualPad
+        let savedPadCount = settings.padCount
         let savedPadType = settings.padType
         context.needsInputMonitoring = true
-        settings.virtualPad = true
+        settings.padCount = 1
         for type in [LauncherSettings.PadType.auto, .steamController, .dualSense, .dualShock4, .xbox360] {
             settings.padType = type
             let expected = type == .auto || type == .steamController
@@ -223,12 +223,12 @@ enum SettingsSelfTest {
             }
         }
         settings.padType = .auto
-        settings.virtualPad = false
+        settings.padCount = 0
         if context.showsInputMonitoringWarning { failures.append("Input Monitoring warning: passthrough disabled") }
-        settings.virtualPad = true
+        settings.padCount = 1
         context.needsInputMonitoring = false
         if context.showsInputMonitoringWarning { failures.append("Input Monitoring warning: permission not needed") }
-        settings.virtualPad = savedVirtualPad
+        settings.padCount = savedPadCount
         settings.padType = savedPadType
         var tabs = SettingsWindowController.Tab.allCases[...]
 

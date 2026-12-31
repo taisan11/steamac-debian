@@ -72,10 +72,10 @@ ID、レポートを保持し、ゲストの `hid-generic`、SDL、Steam がレ�
 
 各デバイスは HID をサポートするゲストサービスを持つ、空いている最小の使用可能プレイヤーを取ります。
 GameController と Steam Controller と 4 プレイヤーを共有します (プレイヤー 2–4 には
-**Additional controllers** を有効にしてください)。空いている間はプレイヤーを保持しますが、GameController の
+**Virtual controller** を 2–4 にしてください)。空いている間はプレイヤーを保持しますが、GameController の
 コントローラーに譲って次の空きプレイヤーへ移り、空きがなければ待機します。BLE Steam Controller の予約は
 粘着的で、追い出されません。汎用デバイスは `caps hid` のない古いゲストではプレイヤーを予約できず、
-一時停止中の VM を起こせません。**Virtual controller** をオフにする (`--no-gamepad`)、または明示的な
+一時停止中の VM を起こせません。**Virtual controller** を Off にする (`--gamepads 0` / `--no-gamepad`)、または明示的な
 **Appears in SteamOS as** の種類を選ぶと、汎用ディスカバリーとパススルーを止められます。`pad state` は
 各汎用コントローラーの名前、VID/PID、レジストリ ID、予約されたプレイヤーを一覧します。
 
@@ -99,7 +99,7 @@ true (HID レジストリ ID ごとにキャッシュ) **かつ** 公開され�
 **Steam Controller パススルー。** **Appears in SteamOS as** が Automatic または Steam Controller の場合、
 Steam Controller (2026) は同じ uhid 経路でそれ自身としてゲストへ渡されるため、Steam は独自のドライバーで
 トラックパッド、ジャイロ、背面ボタン、ハプティクスを制御します。単独ではプレイヤー 1 です。
-**Additional controllers** がオンの場合、別のコントローラー (例: プレイヤー 1 の DualSense) の隣にある
+**Virtual controller** が 2 以上の場合、別のコントローラー (例: プレイヤー 1 の DualSense) の隣にある
 Steam Controller は破棄されず次の空きプレイヤーになります:
 - Mac に Bluetooth LE で接続 (`28de:1303`): 固有の ID と Bluetooth バスでパススルーされます。
   GameController には表示されないため GameController コントローラーは不要で、スリープ中のゲストを
@@ -150,9 +150,11 @@ IOHIDDevice はクローズ後もコールバックを保持し、GameController
 パススルーされた Steam Controller のファームウェアをゲストの Steam から更新しても完了しません (Puck 経由
 でも USB 経由でも確認)。VM が動作していないときに Mac の Steam で更新してください。
 
-**複数のコントローラー。** Settings → Controls → Controller → **Additional controllers** (既定オン、
-即時反映) により、追加のコントローラーはプレイヤー 2–4 になり、それぞれゲスト内に独自のゲームパッドを
-持ち、ローカル協力プレイができます。各プレイヤーは virtio-console ポートを持ちます: プレイヤー 1 は上記の
+**複数のコントローラー。** Settings → Controls → Controller → **Virtual controller** で 0 (Off)〜4 個の
+仮想ゲームパッド (次回起動時に作成する `fx.pad` ポート数、既定 1) を選べます。ポートごとにゲストの
+パッドサービスが 1 本起動するため、ポートを減らすとゲストのプロセスも減ります。2〜4 にすると追加の
+コントローラーがプレイヤー 2–4 になり、それぞれゲスト内に独自のゲームパッドを持ち、ローカル協力プレイが
+できます。各プレイヤーは virtio-console ポートを持ちます: プレイヤー 1 は上記の
 `fx.pad`、プレイヤー 2–4 は `fx.pad2` … `fx.pad4` で、それぞれポート名にちなんだ `fx-pad@.service` の
 インスタンス (同じ `fx-progress-agent pad` を `FX_PAD_PORT` 付きで実行し、udev が起動) が処理します。
 したがってポート上のプロトコルはどのプレイヤーでも同じで、パッドのランブルはそれを操作している
@@ -170,7 +172,7 @@ Controller もプレイヤーを保持します: 下位プレイヤーの切断�
 パススルーされるのはプレイヤー 1 の DualSense のみで、他のプレイヤーのコントローラーも DualSense の間は
 行われません (GameController はどの HID デバイスが誰のものかを示しません): その場合は両方とも uinput
 パッドになります。Steam Controller は任意の空き使用可能プレイヤーでパススルーされます (上記参照)。
-オフの場合: プレイヤー 1 のみ使用します。BLE Steam Controller は既存の GameController コントローラーを
+**Virtual controller** が 1 の場合: プレイヤー 1 のみ使用します。BLE Steam Controller は既存の GameController コントローラーを
 追い出さず、新しい GameController コントローラーは BLE がすでにそのプレイヤーを所有している場合は
 待機します。
 

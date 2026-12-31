@@ -28,7 +28,7 @@ final class LauncherSettings: ObservableObject {
         // Controls
         case cursorSize, gameNames
         // Controller
-        case virtualPad, padType, dualSensePassthrough, controllerID, additionalPads, swapABXY, stickDeadzone
+        case padCount, padType, dualSensePassthrough, controllerID, swapABXY, stickDeadzone
         // Sound
         case soundEnabled, soundOutputUID, soundVolume, soundMute, soundLatency
         // Advanced
@@ -41,7 +41,7 @@ final class LauncherSettings: ObservableObject {
             switch self {
             case .openFullscreen, .dpiSource, .fixedDPI, .fixedWidthMM, .fixedHeightMM, .refreshRate,
                  .windowWidth, .windowHeight, .windowSizePreset, .retinaResolution, .metalHUD, .soundEnabled, .cpus, .memMiB, .swapMiB, .sshEnabled,
-                 .sshPort, .network, .lanRemotePlay,
+                 .sshPort, .network, .lanRemotePlay, .padCount,
                  .diskImage, .sharedFolder, .sharedMount, .sharedLibrary, .steamClient, .vulkanDriver, .wmtr, .wmtrLibrary,
                  .renderScale, .experimentalGameSupport, .asyncShaderCompile, .cursorSize:
                 return true
@@ -349,16 +349,17 @@ final class LauncherSettings: ObservableObject {
     /// SteamOS cursor preset; Small by default.
     @Published var cursorSize = CursorSize.small { didSet { save(.cursorSize, cursorSize.rawValue) } }
     @Published private(set) var games: [Game] = []
-    /// SteamOS gets a gamepad while a controller is connected.
-    @Published var virtualPad = true { didSet { save(.virtualPad, virtualPad) } }
+    /// Number of virtual gamepads (fx.pad ports) the guest gets at next start: 0 = off, 1...4 players.
+    static let padCountChoices = 0...GamepadBridge.maxPads
+    @Published var padCount = 1 { didSet { save(.padCount, padCount) } }
+    /// Live routing shorthand (the ports themselves are created at VM start from padCount).
+    var virtualPad: Bool { padCount > 0 }
     @Published var padType = PadType.auto { didSet { save(.padType, padType.rawValue) } }
     /// A DualSense that SteamOS gets as a DualSense is passed through as itself (HIDPassthrough):
     /// touchpad, motion, lights, mute button, rumble and triggers handled in SteamOS.
     @Published var dualSensePassthrough = true { didSet { save(.dualSensePassthrough, dualSensePassthrough) } }
     /// "" = first connected controller, else GamepadBridge.identifier(of:).
     @Published var controllerID = "" { didSet { save(.controllerID, controllerID) } }
-    /// Further connected controllers are players 2…GamepadBridge.maxPads, each with a pad of its own.
-    @Published var additionalPads = true { didSet { save(.additionalPads, additionalPads) } }
     @Published var swapABXY = false { didSet { save(.swapABXY, swapABXY) } }
     /// Radial stick deadzone in percent (0 = GameController's own only).
     @Published var stickDeadzone = 0 { didSet { save(.stickDeadzone, stickDeadzone) } }
@@ -472,11 +473,19 @@ final class LauncherSettings: ObservableObject {
         bool(.fullscreenBehindNotch, &fullscreenBehindNotch)
         if let height = d.object(forKey: Key.cursorSize.rawValue) as? Int,
            let size = CursorSize(rawValue: height) { cursorSize = size }
-        bool(.virtualPad, &virtualPad)
+        if let n = d.object(forKey: Key.padCount.rawValue) as? Int, Self.padCountChoices.contains(n) {
+            padCount = n
+        } else if let virtualPad = d.object(forKey: "virtualPad") as? Bool {
+            // Pre-padCount preference: derive and persist the port count once, then drop the old keys.
+            let additionalPads = (d.object(forKey: "additionalPads") as? Bool) ?? true
+            padCount = virtualPad ? (additionalPads ? GamepadBridge.maxPads : 1) : 0
+            d.set(padCount, forKey: Key.padCount.rawValue)
+            d.removeObject(forKey: "virtualPad")
+            d.removeObject(forKey: "additionalPads")
+        }
         if let s = d.string(forKey: Key.padType.rawValue).flatMap(PadType.init(rawValue:)) { padType = s }
         bool(.dualSensePassthrough, &dualSensePassthrough)
         string(.controllerID, &controllerID)
-        bool(.additionalPads, &additionalPads)
         bool(.swapABXY, &swapABXY)
         int(.stickDeadzone, &stickDeadzone)
         int(.shaderCacheGiB, &shaderCacheGiB)
@@ -560,11 +569,10 @@ final class LauncherSettings: ObservableObject {
             guard let i, let size = CursorSize(rawValue: i) else { return false }
             cursorSize = size
         case .gameNames: return false
-        case .virtualPad: guard let b else { return false }; virtualPad = b
+        case .padCount: guard let n = i, Self.padCountChoices.contains(n) else { return false }; padCount = n
         case .padType: guard let v = PadType(rawValue: text) else { return false }; padType = v
         case .dualSensePassthrough: guard let b else { return false }; dualSensePassthrough = b
         case .controllerID: controllerID = text
-        case .additionalPads: guard let b else { return false }; additionalPads = b
         case .swapABXY: guard let b else { return false }; swapABXY = b
         case .stickDeadzone: guard let i else { return false }; stickDeadzone = i
         case .shaderCacheGiB: guard let i, ShaderStore.budgetChoices.contains(i) else { return false }; shaderCacheGiB = i
@@ -601,6 +609,8 @@ final class LauncherSettings: ObservableObject {
         where Key(rawValue: k) != nil || k.hasPrefix("autoCapture.") || k.hasPrefix("profile.") {
             defaults.removeObject(forKey: k)
         }
+        defaults.removeObject(forKey: "virtualPad")
+        defaults.removeObject(forKey: "additionalPads")
         let fresh = LauncherSettings(blank: ())
         loading = true
         showOverlay = fresh.showOverlay; showStallIndicator = fresh.showStallIndicator
@@ -619,8 +629,8 @@ final class LauncherSettings: ObservableObject {
         metalHUD = fresh.metalHUD; superResolution = fresh.superResolution; frameGeneration = fresh.frameGeneration
         fullscreenBehindNotch = fresh.fullscreenBehindNotch
         cursorSize = fresh.cursorSize
-        virtualPad = fresh.virtualPad; padType = fresh.padType; dualSensePassthrough = fresh.dualSensePassthrough
-        controllerID = fresh.controllerID; additionalPads = fresh.additionalPads; swapABXY = fresh.swapABXY
+        padCount = fresh.padCount; padType = fresh.padType; dualSensePassthrough = fresh.dualSensePassthrough
+        controllerID = fresh.controllerID; swapABXY = fresh.swapABXY
         stickDeadzone = fresh.stickDeadzone; soundEnabled = fresh.soundEnabled; soundOutputUID = fresh.soundOutputUID
         shaderCacheGiB = fresh.shaderCacheGiB
         soundVolume = fresh.soundVolume; soundMute = fresh.soundMute; soundLatency = fresh.soundLatency
@@ -654,7 +664,7 @@ final class LauncherSettings: ObservableObject {
     /// Effective next-start values (keys the command line overrides do not count).
     private func nextStartSnapshot() -> [Key: String] {
         let values: [Key: Any] = [
-            .openFullscreen: openFullscreen, .dpiSource: dpiSource.rawValue,
+            .openFullscreen: openFullscreen, .padCount: padCount, .dpiSource: dpiSource.rawValue,
             .fixedDPI: dpiSource == .dpi ? fixedDPI : 0,
             .fixedWidthMM: dpiSource == .mm ? fixedWidthMM : 0, .fixedHeightMM: dpiSource == .mm ? fixedHeightMM : 0,
             .refreshRate: refreshRate, .windowWidth: windowWidth, .windowHeight: windowHeight,

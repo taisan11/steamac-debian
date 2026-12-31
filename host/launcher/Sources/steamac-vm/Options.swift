@@ -153,8 +153,8 @@ struct Options {
         return LauncherSettings.CursorSize(rawValue: height) ?? .small
     }
     var controlFifo: String?
-    /// The guest gets gamepads over fx.pad, fx.pad2, … (`--no-gamepad`: no ports, no pads this run).
-    var gamepad = true
+    /// Number of virtual gamepads (fx.pad ports) this run: 0 = none, 1...4 = fx.pad, fx.pad2, …
+    var gamepadCount = 1
     /// `--pad`: what the guest's gamepad is this run (instead of Settings > Controller).
     var padType: LauncherSettings.PadType?
     var krunLogLevel: UInt32 = 2
@@ -197,7 +197,7 @@ struct Options {
                       [--cpus N] [--mem MiB] [--display WxH] [--refresh HZ] [--headless]
                       [--log FILE] [--no-net] [--no-sound] [--ssh-port PORT | --no-ssh] [--shm-mib MiB]
                       [--gpu-flags HEX] [--gvproxy PATH] [--frame-dump PNG]
-                      [--mouse auto|tablet|capture] [--no-gamepad] [--pad auto|xbox360|dualsense|dualshock4|steamcontroller]
+                      [--mouse auto|tablet|capture] [--gamepads 0...4 | --no-gamepad] [--pad auto|xbox360|dualsense|dualshock4|steamcontroller]
                       [--krun-log-level 0-5] [--perf-stats]
                       [--steam-client frame|deck|deckbeta]
                       [--lan-remote-play | --no-lan-remote-play]
@@ -279,8 +279,9 @@ struct Options {
                            while a game has focus a click captures the mouse (relative, for mouse-look),
                            Ctrl+Option releases. tablet: absolute virtio tablet (ignored by gamescope, so
                            only for other guest compositors). capture: always click-to-capture.
-      --no-gamepad         no virtual gamepad this run (default: Settings > Controller "Virtual
-                           controller", which applies while the VM runs)
+      --gamepads N         virtual gamepads (fx.pad ports) this run, 0 (off) to 4 (default:
+                           Settings > Controller "Virtual controller"; 0 also excludes pads)
+      --no-gamepad         no virtual gamepad this run (same as --gamepads 0)
       --pad TYPE           what the virtual gamepad is in SteamOS this run (default: Settings >
                            Controller): auto: the same kind as the controller that drives it
                            (DualSense, DualShock 4, else Xbox 360), with a Steam Controller passed
@@ -472,7 +473,13 @@ struct Options {
                 guard let m = MouseMode(rawValue: v) else { throw OptionError("--mouse: auto, tablet or capture") }
                 o.mouseMode = m
             case "--control-fifo": o.controlFifo = try value(a)
-            case "--no-gamepad": o.gamepad = false
+            case "--gamepads":
+                let v = try value(a)
+                guard let n = Int(v), LauncherSettings.padCountChoices.contains(n) else {
+                    throw OptionError("--gamepads: 0 (off) to 4")
+                }
+                o.gamepadCount = n
+            case "--no-gamepad": o.gamepadCount = 0
             case "--pad":
                 let v = try value(a)
                 guard let t = LauncherSettings.PadType(rawValue: v) else {
@@ -658,7 +665,15 @@ struct Options {
         } else {
             shareLibrary = s.sharedLibrary
         }
-        if given("--no-gamepad") { ov[.virtualPad] = "--no-gamepad" }
+        if given("--no-gamepad") {
+            gamepadCount = 0
+            ov[.padCount] = "--no-gamepad"
+        } else if given("--gamepads") {
+            ov[.padCount] = "--gamepads \(gamepadCount)"
+        } else {
+            gamepadCount = min(LauncherSettings.padCountChoices.upperBound,
+                               max(0, s.padCount))
+        }
         if let padType { ov[.padType] = "--pad \(padType.rawValue)" }
         if given("--refresh") { ov[.refreshRate] = "--refresh \(refreshRate)" } else { refreshRate = min(240, max(24, s.refreshRate)) }
         if given("--display") {

@@ -189,7 +189,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         window.delegate = self
         tabs.didSelect = { [weak self] tab in self?.fit(tab) }
         for changes in [context.$needsInputMonitoring.map { _ in () }.eraseToAnyPublisher(),
-                        context.settings.$virtualPad.map { _ in () }.eraseToAnyPublisher(),
+                        context.settings.$padCount.map { _ in () }.eraseToAnyPublisher(),
                         context.settings.$padType.map { _ in () }.eraseToAnyPublisher()] {
             subscriptions.append(changes.dropFirst().receive(on: DispatchQueue.main).sink { [weak self] in
                 guard let self, self.tabs.selectedTabViewItemIndex == Tab.controls.rawValue else { return }
@@ -663,10 +663,15 @@ private struct ControlsTab: View {
                         }
                     }
                 }
-                Toggle(isOn: $settings.virtualPad) {
+                Picker(selection: $settings.padCount) {
+                    Text("Off").tag(0)
+                    ForEach(1...GamepadBridge.maxPads, id: \.self) { n in
+                        Text(verbatim: "\(n)").tag(n)
+                    }
+                } label: {
                     Label2(title: "Virtual controller",
-                           detail: String(localized: "SteamOS gets a gamepad while a controller is connected."),
-                           now: true, key: .virtualPad)
+                           detail: String(localized: "Number of virtual gamepads (fx.pad ports) SteamOS gets: Off = none, 1 = one controller, 2-4 = local co-op players. Each port starts a guest pad service. Applies on next start."),
+                           now: false, key: .padCount)
                 }
                 Picker(selection: $settings.padType) {
                     Text("Automatic").tag(LauncherSettings.PadType.auto)
@@ -699,12 +704,6 @@ private struct ControlsTab: View {
                 } label: {
                     Label2(title: "Controller that drives it", now: true)
                 }
-                Toggle(isOn: $settings.additionalPads) {
-                    Label2(title: "Additional controllers",
-                           detail: String(localized: "Further connected controllers are players 2 to 4 in SteamOS, each with a gamepad of its own, for local co-op. A player keeps their controller until it disconnects. Off: only one controller is used."),
-                           now: true)
-                }
-                .disabled(!settings.virtualPad)
                 Toggle(isOn: $settings.swapABXY) {
                     Label2(title: "Swap A/B and X/Y", detail: String(localized: "For Nintendo-style button layouts."), now: true)
                 }

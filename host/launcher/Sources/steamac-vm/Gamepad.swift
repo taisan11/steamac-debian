@@ -971,7 +971,7 @@ enum GenericHIDRouting {
 /// as"; Automatic = the controller's own kind), whether a DualSense is passed through, swaps A/B
 /// and X/Y for Nintendo-style layouts and applies a radial stick deadzone, all while the VM runs.
 ///
-/// Further controllers are players 2…`maxPads` ("Additional controllers"), each on a port of its
+/// Further controllers are players 2…`maxPads` (Virtual controller count), each on a port of its
 /// own (`fx.pad2`, …) once the guest's service of that port said `hello`: a guest layer without
 /// those services keeps the one pad, driven as before. A player keeps their controller until it
 /// disconnects (the others do not move up), and a reconnected controller takes the first free
@@ -1115,6 +1115,9 @@ final class GamepadBridge {
     }
 
     static func assignmentSelfCheck(settings: LauncherSettings) -> [String] {
+        let savedPadCount = settings.padCount
+        settings.padCount = maxPads
+        defer { settings.padCount = savedPadCount }
         do {
             let ports = try (0..<maxPads).map { try PadPort(player: $0) }
             let bridge = GamepadBridge(ports: ports, settings: settings, typeOverride: nil)
@@ -1236,10 +1239,7 @@ final class GamepadBridge {
         subscriptions.append(settings.$controllerID.dropFirst().receive(on: DispatchQueue.main).sink { [weak self] _ in
             self?.resetAssignments()
         })
-        subscriptions.append(settings.$additionalPads.dropFirst().receive(on: DispatchQueue.main).sink { [weak self] _ in
-            self?.assignControllers()
-        })
-        for p in [settings.$padType.map { _ in () }.eraseToAnyPublisher(), settings.$virtualPad.map { _ in () }.eraseToAnyPublisher()] {
+        for p in [settings.$padType.map { _ in () }.eraseToAnyPublisher(), settings.$padCount.map { _ in () }.eraseToAnyPublisher()] {
             subscriptions.append(p.dropFirst().receive(on: DispatchQueue.main).sink { [weak self] _ in
                 guard let self else { return }
                 self.hid.matchSteamControllers = self.matchesValveControllers
@@ -1294,10 +1294,11 @@ final class GamepadBridge {
         hid.stopGuest()
     }
 
-    /// Player `i` can have a controller: player 1 always (before the guest runs too: a button
-    /// wakes it), the others with "Additional controllers" on and their guest service up.
+    /// Player `i` can have a controller: inside the configured port count, and player 1 always
+    /// (before the guest runs too: a button wakes it), the others once their guest service is up.
     private func usable(_ i: Int) -> Bool {
-        i == 0 || (settings.additionalPads && slots[i].serviceReady)
+        i >= 0 && i < slots.count && i < settings.padCount
+            && (i == 0 || slots[i].serviceReady)
     }
 
     /// Whether Valve's Steam Controllers are matched (and passed through as themselves).
