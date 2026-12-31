@@ -1,106 +1,116 @@
 # How it works
 
-**English** · [Русский](ru/architecture.md) · [简体中文](zh/architecture.md)
+**English** · [Русский](ru/architecture.md) · [简体中文](zh/architecture.md) · [日本語](ja/architecture.md)
 
 ← [Manual](README.md)
 
+`steamac-debian` boots a minimal Debian trixie guest on Apple Silicon and starts Valve's ARM64
+Steam client directly in Steam Big Picture under `sway`. The host requires macOS 27 or newer and
+uses KosmicKrisp (Metal 4) as its only host Vulkan driver. DXMT is the default Windows-game path.
+
 | Directory | Contents |
 |---|---|
-| `host/moltenvk/` | MoltenVK utmapp `geometry-shaders` @05604465 + patches: depth_clip_enable, YCbCr arrays, null descriptors, geometry shader emulation for zink/DXVK (vertex stride, instancing, adjacency, fans, SCALED formats, packed vertex formats: 10-10-10-2, RG11B10F, RGB9E5, BGRA8, `gl_in`), transform feedback (DXVK stream output) and its queries (SO statistics), query result availability on copy (DXVK occlusion queries via Venus), atomics on vector components at buffer addresses (BDA, vkd3d-proton), component-packed vertex outputs under tessellation (dxil-spirv, Rift Apart), texel buffers with offsets at any texel (vkd3d-proton), writes to small push-descriptor buffers with robustness2, variable-count descriptor arrays as runtime arrays (Metal kept 32 MB per vkd3d-proton heap array and program), allocation of auxiliary buffers, deferred release of Metal resources, patch hash in the pipeline cache UUID, `VK_NULL_HANDLE` descriptor sets in binds, fragment outputs converted to their color attachment's numeric type, zeros for vertex shader inputs without a vertex attribute, integer vertex inputs read through float formats, null-checked YCbCr helper samplers, unsupported texel buffer formats rejected; tests in `repro/` run under Metal validation (also on KosmicKrisp: `REPRO_DRIVER=kosmickrisp`); `bench/run.sh <libdir>…` compares performance of changes between builds; `bench/shaders.sh <dump or pack>` measures a game's shader compilation (SPIR-V → MSL, MSL → Metal library, pipeline states; cold/warm, threads) from a MoltenVK shader dump or a 10% sample made with `bench/pack.py` |
-| `host/kosmickrisp/` | KosmicKrisp (Mesa 26.3.2 @959338a) + open Mesa MRs and steamac patches (see [Vulkan drivers](vulkan-drivers.md#vulkan-drivers)), built without LLVM at runtime (`-Dllvm=disabled`, `mesa_clc` from a first build), `-Db_ndebug=true`; macOS 26+ only |
-| `host/dxmt/` | Pinned DXMT + patches, static LLVM 15, native airconv, Windows DLL cross-build and guest payload; `build.sh fetch llvm native host pe client payload` |
-| `wmtr/` | BSD-3-Clause winemetal remoting: guest `winemetal.so` over virtio-gpu to `libwmtr_host.dylib` (DXMT/LLVM linked in), presenting a CAMetalLayer inside the VM view |
-| `host/libepoxy/` | libepoxy 1.5.10, upstream macOS Meson options, built for macOS 15.0 instead of copying a Homebrew bottle |
-| `host/virglrenderer/` | virglrenderer UTM `macos-next` + merge with upstream main (venus-protocol 1.1.3) + LINEAR modifier, shm import as host memory, stubs for failed pipelines (draws dropped in virglrenderer), recreation of rejected cache, deferred shm unmap, thread QoS, Vulkan driver opened at runtime (`VKR_VULKAN_DRIVER`) |
-| `host/libkrun/` | libkrun v2.0.0 and rutabaga_gfx 0.1.90 with SteamAC patches for macOS guest memory, blob scanout, live display resize, CoreAudio, pause and resume, WMTR and Neptune |
-| `host/launcher/` | `steamac-vm` (Swift/AppKit): Metal window (optional MetalFX super resolution), plain boot/shutdown progress overlay, guest resolution = window size (× the screen's backing scale with Retina resolution) at constant DPI (EDID from the physical screen size), keyboard/mouse/tablet, the guest's Xbox 360 / DualSense / DualShock 4 pad from GameController.framework with rumble or a DualSense passed through as raw HID (`fx.pad`), network via gvproxy, VM restart on guest reboot, `--perf-stats` |
-| `guest/kernel/` | Linux 7.2.9, everything built in, 4K pages, 16K blob-node alignment, Apple TSO for FEX; uhid, hidraw and `hid-playstation` (with the LED classes it needs) for the passed-through DualSense; opt-in adaptive idle polling (`idle_poll_us`, `idle_poll_cpus`; see [CPU-side tuning](building.md#experimental-cpu-side-tuning-for-games-bound-by-one-thread)) |
-| `guest/proton-fx/` | Experimental, installed separately: [Proton FX](building.md#proton-fx-experimental) builds a second compatibility tool from Proton Experimental (ARM64) with x64 code for the `GetCurrentThreadId` and `TlsGetValue` entry stubs |
-| `guest/mesa/` | Mesa 26.3.2 builds the Venus ICD for aarch64 (Proton, gamescope, zink) and x86_64/i386 (FEX graphics provider). The zink GL stack (libgallium, GLX/EGL/GBM) replaces the stock stack in both. Local Venus and zink fixes are in `guest/mesa/patches/`. Includes the x86_64 fault reporter for emulated games (`/usr/lib/steamac/x86_64/fault-report.so`). |
-| `guest/initramfs/` | boot stage = “bootloader”: A/B slot selection with attempt counter, partsets, overlays for `/etc` and `/usr`; initial provisioning of the launcher-created disk (`steamac.provision=1`: static mkfs.fat, mke2fs, btrfstune in initramfs); `steamac.ssh=0` — no SSH server; launcher config payload (`steamac.config=1`) — new `steamos` password; `steamac.tz=` — the Mac's time zone in `/etc/localtime`; untouched procfs at `/run/steamac/proc` for Flatpak sandboxes; `steamac.share=` — runtime mount unit for the shared folder (virtio-fs `macshare`, see [Shared folder](clipboard-and-shared-folder.md#shared-folder)) |
-| `guest/layer/` | VM layer over `/usr` (read-only erofs): file-based `splctl`, safe post-install for RAUC, `VARIANT_ID=steamdeck`, gamescope session on DRM, Desktop Mode (Plasma nested in gamescope), masks for Frame hardware services, `fx-progress-agent` progress agent (Rust, `guest/progress-agent/`, `fx.progress` virtio-console port) and its root services (`fx.clock`, `fx.sleep`, the uinput or uhid gamepad on `fx.pad`), short shutdown timeouts, QR-code Steam sign-in mode (Steam Deck client, while there is no remembered account), optional Steam client branch (`/etc/steamac/steam-client-branch`), Steam's background shader processing on by default (`steam-shader-defaults`), Steam's idle screensaver off by default (`steam-idle-screensaver`), reset of fixed system/user manager CPU affinity masks so services inherit the VM’s available vCPUs on the next layer boot |
-| `scripts/` | build of `work/out/steamos.img`: GPT with Valve's partition layout (esp, efi-A/B, rootfs-A/B, var-A/B, home); `scripts/test/provision-test-disk.sh` — dev test of provisioning against a disk from Docker; `scripts/test/vkd3d-tiled.sh` — dev end-to-end check of D3D12 tiled resources and the feature level (vkd3d-proton tests of Proton 11.0, `d3d12-caps`, `vk-minmax`) in a throwaway VM |
+| `host/kosmickrisp/` | KosmicKrisp (Mesa 26.3.2 @ `959338a` plus patches), built without LLVM at runtime, `-Db_ndebug=true`; macOS 26+ / 27+ only |
+| `host/libepoxy/` | libepoxy 1.5.10, built from pinned sources for macOS 15.0 |
+| `host/virglrenderer/` | virglrenderer with Venus, `neptune`, blob scanout, shared memory and KosmicKrisp integration patches; opens the Vulkan driver at runtime (`VKR_VULKAN_DRIVER`) |
+| `host/libkrun/` | libkrun v2.0.0 and rutabaga_gfx with SteamAC patches (macOS guest memory, blob scanout, display resize, CoreAudio, pause/resume, wmtr, Neptune) |
+| `host/dxmt/`, `wmtr/` | Pinned DXMT + patches, static LLVM 15, airconv, x86-64 and ARM64EC payloads; `wmtr` is the winemetal remoting layer (`libwmtr_host.dylib` inside the VM process, guest `winemetal.so` over virtio-gpu) |
+| `host/shader-store/` | Shader disk cache helper used by the host graphics stack |
+| `host/launcher/` | `steamac-vm` (Swift/AppKit): Metal window, MetalFX super resolution, optional frame generation, render scale, DXMT frame cap, boot/shutdown overlay, input/controllers (uinput/HID passthrough), audio, clipboard, shared folder, network, SSH, suspend, settings, local problem reports |
+| `host/vrhost/` | Only `include/vrlink.h` (interface header). The VR host implementation is not part of this fork yet. |
+| `guest/kernel/` | Linux 7.2.9, everything built in (`CONFIG_MODULES=n`), 4K pages, Apple TSO for FEX, uinput/hidraw/hid-playstation, virtio-snd fixes, adaptive idle polling; config in `config/` and generated `config-steamac` |
+| `guest/debian/` | Debian trixie minimal overlay: `sway` + Xwayland session, autologin, `steamac-session`, `steamac-steam`, `steamac-steam-bootstrap`, `steamac-prepare-home`, `steamac-mount-share`, `steamac-swap`, networkd/SSH/swap/share units, PipeWire microphone rule, sysctl/THP tuning, `steamac-ge-proton` |
+| `guest/layer/` | Guest helper scripts and units baked into the Debian rootfs: `steam-*` hooks, `steam-title-defaults`, `steam-fex-eac`, `eac-launch`, `fex-eac/`, `doom-eternal`, `audio-layout`, `mac-clock-format`, progress agent units |
+| `guest/mesa/` | Venus/zink Mesa ICDs for aarch64 and x86_64/i386; local Venus/zink patches in `patches/` (0003–0010) |
+| `guest/neptune/` | Optional Neptune / D3DMetal (GPTK) guest and host components |
+| `guest/progress-agent/` | Rust `fx-progress-agent`: `fx.progress` progress/session protocol, clipboard, gamepad HID, sleep/wake, clock sync, memory reclaim |
+| `guest/vr/` | Only `include/steamac_vr_guest.h` (interface header); no VR runtime is included yet. |
+| `scripts/debian/` | Builds the Debian rootfs and GPT disk with Docker/Apple `container`; `config.env` holds packages and image settings |
+| `scripts/test/` | Host-side checks for guest helpers (title defaults, audio layout, DXMT tools, clock format, HID, Remote Play, etc.) |
 
-### Cursor on the DXMT path
+## Boot and session
 
-On wmtr, DXMT presents the game as a `CAMetalLayer` inside the VM process on the Mac. That layer is
-composited above the guest scanout, so the cursor drawn by the guest compositor is covered. Tracking
-starts **off** in each guest agent. The launcher sends `cursor-track 1|0` over `fx.progress` whenever
-wmtr layer visibility/attachment changes and resends the current state on progress reconnect or the
-guest's startup `cursor-ready` handshake. Repeated enable resends a full cursor snapshot.
-1 requires both game focus permitting game layers and an actual attached, visible wmtr
-`CAMetalLayer`. Vulkan and Steam/Desktop without that overlay do not need cursor tracking; unknown
-host commands remain ignored for old/new host/guest compatibility.
+The launcher starts libkrun with the raw arm64 `Image` (no initramfs) and one GPT disk image:
 
-While enabled, the guest agent (`guest/progress-agent/src/cursor.rs`) finds the Xwayland display
-whose active window's `WM_CLASS` starts with `steam_app_`; XFixes support and an active game window
-are required, with no root-window fallback. It fetches the initial bitmap with
-`XFixesGetCursorImage`, then updates it on XFixes cursor-change
-events rather than periodically polling images; `QueryPointer` samples position at most 60 Hz,
-only while needed. It sends only changes: `cursor 0|1`,
-`cursor-image <w> <h> <xhot> <yhot> <base64 BGRA>`, and
-`cursor-pos <x> <y> <win_w> <win_h>`. The position and size are in the focused game's X window
-client pixels, not the X root: a windowed game's root can be larger than its client area. A 1×1 or
-fully transparent cursor is hidden, as Wine uses for a game without a cursor.
+- `p1 rootfs` (ext4, label `rootfs`): Debian trixie minimal, the guest helper layer, Mesa Venus/zink,
+  DXMT payload and (optionally) Neptune payload. The launcher can re-image p1 from the latest
+  `debian-rootfs.img` while preserving `p2`.
+- `p2 home` (ext4, label `home`): Steam installation, games and user data; grown on boot.
 
-The launcher parses these in `Progress.swift` and forwards them through `Window.swift` to `VMView` in
-`Presenter.swift`, which owns a transparent `CALayer` named `steamac.cursor-overlay` at `zPosition`
-1000. It is shown only while a game layer is visible and the guest cursor is visible and its position
-is known; it is excluded from the game-layer and Metal HUD policies and re-attached if wmtr removes
-sublayers. The bitmap becomes a premultiplied-first `CGImage`. Before mapping into the view, the
-bitmap and hotspot are scaled like gamescope's `--cursor-scale-height 720`: for game-window height H,
-the desired size is `clamp(36 * floor(H / 720), 36, 256)` pixels. This includes gamescope's square
-downsize when either bitmap dimension exceeds the desired size, with integer-truncated hotspot
-coordinates; otherwise its uniform scale is at least 1, based on desired size / bitmap height.
-The layer maps the X window position into the active remoted game layer's displayed drawable
-rectangle (`drawableSize` aspect-fit into the layer, the same geometry wmtr gives that layer), not
-into the guest picture, so a game layer whose size or aspect differs from the guest scanout does
-not shift the cursor. The compositor does the final view scaling and alpha blending.
+The kernel command line includes `root=PARTLABEL=rootfs rw rootwait`, the tuned defaults
+`virtio_snd.msg_timeout_ms=10000 idle_poll_us=200 audit=0 zswap.enabled=0`, and
+`steamac.*` settings (`steamac.ssh`, `steamac.steam_client`, `steamac.gfx`, `steamac.gpu_mib`,
+`steamac.swap_mib`, `steamac.fex_eac`, `steamac.share`, `steamac.share_library`, `steamac.tz`,
+`steamac.clock24`, cursor size). `/etc/fstab` mounts `PARTLABEL=home` at `/home` with
+`x-systemd.growfs`.
 
-Visibility follows the **game's own cursor**, not gamescope's 3-second idle autohide. The existing
-Mac cursor policy is unchanged: auto mode hides it over the picture, and capture hides it while
-grabbed; tablet mode and uncaptured `--mouse capture` can show both the Mac cursor and the guest
-overlay. Captured mouse-look does not by itself hide a cursor the game still reports as visible.
+`steamac-prepare-home.service` formats and populates the home partition on first boot (or when a
+new empty disk is created by the launcher). `getty@tty1` autologins as `steam`; the shell starts
+`steamac-session`, which starts the user progress/clipboard agents and then `sway` (Wayland +
+Xwayland). Sway's autostart runs `steamac-steam`:
 
-MoltenVK also fixes fragment helpers that discard from an otherwise empty SPIR-V block
-(STEAMAC-1Q). `host/moltenvk/repro/msl_helpers.c` checks both direct and nested helpers:
-discarded pixels stay clear and do not write storage buffers; surviving pixels render normally.
-It renames user-defined `log10(float)` helpers to avoid Metal's builtin overload (STEAMAC-1R);
-the same repro reads back the compute helper's results, not just successful pipeline creation.
+1. `steamac-steam-bootstrap` downloads/verifies Valve's ARM64 Steam client on first run.
+2. Pre-start hooks run in the same order as the old `steam.service`: `steam-profiles-wait`,
+   `steam-share-library`, `steam-fex-eac`, `steam-gfx-path`, `stage-d3dmetal-tool.py --boot`,
+   `steam-shader-defaults`, `steam-idle-screensaver`, `mac-clock-format`, `steam-title-defaults`.
+3. The selected Steam client branch (`deck`, `deckbeta` or `frame`) is started with
+   `-gamepadui` (and `-deckard` for Frame), with public Deck-client sign-in fallback while no
+   account is remembered.
 
-`vkCmdBindDescriptorSets` with a `VK_NULL_HANDLE` among the sets (legal with graphics pipeline
-libraries) no longer crashes the VM when the command buffer is submitted (Counter-Strike 2 binds
-five sets with the fourth null, STEAMAC-25): as on RADV, a null set binds nothing and takes no
-dynamic offsets (`repro/invalid_usage.c`).
+`steamac-swap.service` configures zram from `steamac.swap_mib=N` when enabled in Settings.
 
-A fragment output of another numeric type than its color attachment (a Left 4 Dead 2 pipeline from
-DXVK writes an unsigned output to an `R32_SINT` attachment, STEAMAC-2C; Vulkan leaves the values
-undefined) failed in Metal, and the pipeline's draws were skipped; it is now declared with the
-attachment's type and its bits are written (`repro/frag_output.c`).
+## Host display and audio path
 
-A vertex shader input without a vertex attribute in its pipeline (an SCS Truck Simulator shader reads
-`in_var_NORMAL` at location 1, which the pipeline does not describe, STEAMAC-2Y; Vulkan leaves the
-values undefined) failed in Metal ("missing from the vertex descriptor"), and the pipeline's draws were
-skipped; such inputs now read zeros (`repro/vertex_input.c`).
+- **Scanout**: `Renderer` uses a double-buffered scanout texture and uploads/writes on a background
+  path instead of blocking the main thread on the previous command buffer. `Presenter` can skip
+  scanout upload/draw while an opaque DXMT game layer covers the whole view, then catches up when
+  the layer hides or before a capture (`scanoutCatchUp`). `DisplayBackend.Scanout.readyGeneration`
+  coordinates the latest ready frame.
+- **Present pacing**: the guest's refresh is independent of the Mac display. The launcher keeps a
+  frame on screen for the whole display refreshes that fit in one guest frame (even pacing), and
+  `FrameCap.swift` exports `steamac_game_present_interval` for an optional host frame cap.
+  `wmtr_host.m` applies the cap with `presentDrawable:afterMinimumDuration:` on the DXMT path.
+- **Render scale**: `renderScale` (25–100%) scales the guest display's pixel size; the scanout is
+  upscaled to the window, optionally with MetalFX super resolution. Frame generation, when
+  enabled, uses MetalFX on the presented frames.
+- **Audio**: virtio-snd → CoreAudio. `audio-layout` reads the VirtIO playback/capture maps before
+  WirePlumber starts and writes WirePlumber rules, including independent clocks for stereo
+  playback/capture. The kernel line raises the virtio-snd control timeout to 10 s so a slow
+  microphone permission/startup cannot stall PipeWire. Per-game microphone blocking uses
+  `PULSE_PROP_steamac_block_record=1` and the PipeWire Pulse `block-record-stream` rule.
 
-An integer vertex shader input fed by a float vertex format (BLUE REFLECTION: Second Light reads
-`BLENDINDICES1` as `int4` from a `Float3`/`Float4` attribute, STEAMAC-3N) failed in Metal ("cannot be
-read using MTLAttributeFormatFloat3"), and characters were invisible; the attribute is now fetched in
-a format-compatible type and its bits are reinterpreted (`repro/vertex_input.c`). Robust sampling
-through a helper function with an immutable YCbCr sampler no longer fails to compile
-(`is_null_texture`, STEAMAC-3W; `repro/texture_helpers.c`). A texel buffer view of a format Metal has
-no pixel format for fails with `VK_ERROR_FORMAT_NOT_SUPPORTED` instead of aborting the VM process
-(Uncharted, STEAMAC-3Q; `repro/texel_buffer.c`); a texel buffer view wider than Metal's 2^28 texels fails
-with `VK_ERROR_OUT_OF_DEVICE_MEMORY` instead of aborting in Metal's descriptor validation (STEAMAC-9E/79).
-A failed graphics pipeline logs each stage's entry
-point, shader hash and reflected interface, for link failures and compiler errors that carry no MSL.
+## DXMT, Vulkan and compatibility helpers
 
-The SteamOS root filesystem is not modified: all changes come from initramfs and the layer. Thus
-official Valve updates (RAUC + atomupd) install into the other slot and roll back normally — verified
-with the 20260922 → 20260928 update and rollback.
+- **KosmicKrisp only**: MoltenVK and `--vulkan-driver moltenvk` are removed. All Vulkan work goes
+  through Venus → virglrenderer → KosmicKrisp → Metal.
+- **DXMT by default**: `Allow DXMT` is on by default. `steam-dxmt-tool` builds thin compatibility
+  tools over installed Protons (ARM64EC over Proton 11 ARM64, x86-64 over Proton 10.0);
+  `steam-compat-default` assigns DXMT games to the matching tool. `steam-gfx-path` restores
+  Proton files in older swapped layers. D3D12 and native Vulkan remain on Venus; DXMT handles
+  D3D11/D3D10. DXMT's in-process executor is not a VM security boundary.
+- **GPTK (optional)**: `host/virglrenderer` Neptune/D3DMetal adapter + guest payload, enabled per
+  launch or in Settings → Advanced.
+- **Per-game GPU identity**: a profile can set `STEAMAC_GPU_VENDOR=amd|nvidia`;
+  `steam-title-defaults` maps it to `DXVK_CONFIG`/`DXMT_CONFIG` `dxgi.customVendorId` /
+  `customDeviceId` / `customDeviceDesc`. Mesa patch
+  `0009-venus-per-game-gpu-identity.patch` makes the Venus physical device report the selected
+  PCI identity to the game. Patch `0010-venus-DOOM-Eternal-optional-device-features.patch` and
+  `/usr/lib/steamac/doom-eternal` handle DOOM Eternal's launcher/feature requests.
+- **Title defaults**: `steam-title-defaults` maintains built-in launch-option entries (Dragon's
+  Dogma 2, PRAGMATA, DOOM Eternal) and profile-provided environment words, preserving user edits
+  in Steam and restoring previous values when a driver no longer supports a required feature.
+- **EAC / FEX-EAC**: `steam-fex-eac` (also run from `steamac-steam` when experimental support is
+  enabled), `eac-launch`, and the `fex-eac/` scripts prepare, build and install StonkGuy/FEX
+  `eac-2611` into Steam's FEX compatibility tool; `steamac-fex-build.service` can run the build
+  as a user unit. This is experimental and depends on Steam's FEX tool and EAC Runtime.
+- **GE-Proton**: `/usr/local/bin/steamac-ge-proton` downloads the latest GE-Proton release from
+  GitHub into `~/.local/share/Steam/compatibilitytools.d`.
+- **zram / tuning**: `steamac-swap` configures zram with the kernel's LZ4 backend;
+  `/etc/sysctl.d/90-steamac-perf.conf` and `/etc/tmpfiles.d/99-steamac-perf.conf` apply VM
+  memory/THP defrag tuning.
 
-The layer's Venus ICDs link only sonames that SteamOS updates keep (`guest/mesa/container/verify.sh`
-`check_stable_needed`); they do not use libdisplay-info. SteamOS 0.6.0 (preview channel, 20261020)
-replaced `libdisplay-info.so.1` with `.so.3`: the 1.9.7 ICD no longer loaded, gamescope found no Vulkan
-device and the VM stayed at “Starting Steam client” (STEAMAC-72). Verified with the stable → preview
-update to 20261020 (0.6.0): Steam starts on the updated slot.
+## What is intentionally absent
+
+Sparkle auto-update, Sentry crash reporting, game statistics, Desktop Mode/Plasma/gamescope,
+A/B SteamOS slots and initramfs, and MoltenVK are not part of this fork. The VR host and guest
+runtime are also not implemented yet (only the shared interface headers exist).

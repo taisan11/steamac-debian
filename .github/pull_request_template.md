@@ -9,7 +9,7 @@ Addresses: <!-- #123, STEAMAC-XX, or "none" -->
 ## How it was tested
 
 <!-- Mac (chip, RAM), macOS version, Vulkan driver; what you built and ran:
-     self-tests (--selftest-settings, --selftest-provision, …), scripts/test/…, games. -->
+     self-tests (--selftest-settings, --selftest-display, …), scripts/test/…, games. -->
 
 ## Screenshots
 
@@ -19,6 +19,6 @@ Addresses: <!-- #123, STEAMAC-XX, or "none" -->
 
 - [ ] Commit subjects start with the area (`launcher: …`, `KosmicKrisp NNNN (STEAMAC-XX): …`) and the bodies say why
 - [ ] New launcher strings are translated: `python3 host/launcher/l10n.py check --strict` passes, catalogs committed
-- [ ] README and manual updated in English, Russian and Simplified Chinese, or the missing translations are named here
-- [ ] Website text in all four languages (`en`, `ru`, `zh`, `es`), if the site changed
+- [ ] README and manual updated in English, Japanese, Russian and Simplified Chinese, or the missing translations are named here
+- [ ] Website (`docs/index.html`) updated if the feature list or links changed
 - [ ] New third-party files are listed in `NOTICE`

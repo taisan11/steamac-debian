@@ -33,7 +33,7 @@ tests/
 │   └── presentation/               * Guest frames, resizing and host display
 ├── proton/                         * Tool selection, DLL loading and prefix isolation
 ├── steam/                          * Library discovery and game launch across sessions
-├── vm/                             * Launcher and SteamOS interaction
+├── vm/                             * Launcher and Debian guest interaction
 │   ├── boot/                       * Provisioning, boot progress and guest readiness
 │   ├── lifecycle/                  * Suspend, resume, shutdown and restart
 │   └── storage/                    * Disk resizing and persistence across boots
@@ -72,7 +72,7 @@ export DXIL_DLL="/path/to/x64/dxil.dll"
 export DXIL_X86="/path/to/x86/dxil.dll"
 export D3DMETAL_FRAMEWORK_PATH="/path/to/D3DMetal.framework"
 ./build.sh d3dmetal
-GPTK_TEST=1 sh scripts/test/run-d3dmetal-vm.sh "/path/to/steamos.img" work/out
+GPTK_TEST=1 sh scripts/test/run-d3dmetal-vm.sh "/path/to/debian.img" work/out
 ```
 
 The optional build fetches Catch2 and compiles GLSL into SPIR-V headers under
@@ -95,7 +95,7 @@ checks BGRA8 and BGRA8 sRGB at two sizes.
 DMN_TEST_NPT_POOL=1 scripts/test/shared-bgra.sh 12
 DMN_TEST_B4_LEGACY_BGRA=1 scripts/test/shared-bgra.sh 11
 GPTK_TEST=1 GPTK_BGRA=both DMN_TEST_NPT_POOL=1 DMN_TEST_B4_LEGACY_BGRA=1 \
-    sh scripts/test/run-d3dmetal-vm.sh "/path/to/steamos.img" work/out
+    sh scripts/test/run-d3dmetal-vm.sh "/path/to/debian.img" work/out
 ```
 
 Both adapter changes are off by default. To compare with the original allocator,

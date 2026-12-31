@@ -4,178 +4,178 @@
 
 ← [マニュアル](README.md)
 
-macOS の GameController フレームワークが対応するコントローラー (Xbox、DualSense、DualShock 4、MFi、…) なら、どれでも
-SteamOS のゲームパッドを操作できます: 最初に接続したもの、または Settings → Controls → Controller で選んだものが
-プレイヤー 1 になり、それ以降のものはプレイヤー 2–4 になります (後述の「複数のコントローラー」)。このパッドは virtio-input
-デバイスではありません: ランチャーは virtio-console ポート `fx.pad` を通じてゲストの root サービス
-`fx-pad.service` (`fx-progress-agent pad`、ポートが現れたときに udev が起動します) にパッドを送り、そのサービスが
-uinput でパッドを作成します。そのため VM の動作中は Mac に追従します: コントローラーが接続すると現れ (Steam が
-“Controller Connected” と表示します)、そのコントローラーがなくなると消え、コントローラーに合わせて種類も変わります。
-Settings → Controls → Controller → **Appears in SteamOS as** (`--pad auto|xbox360|dualsense|dualshock4|steamcontroller`
-で 1 回の実行に限って指定):
+macOS の GameController フレームワークが対応するコントローラー (Xbox、DualSense、DualShock 4、MFi、…) は
+どれでも Debian ゲストのゲームパッドを操作します: 最初に接続したもの、または Settings → Controls → Controller
+で選んだものがプレイヤー 1 になり、以降のものはプレイヤー 2–4 になります (後述の「複数のコントローラー」)。
+パッドは virtio-input デバイスではありません: ランチャーが virtio-console ポート `fx.pad` でゲストの root
+サービス `fx-pad.service` (`fx-progress-agent pad`、ポートが現れたときに udev が起動) に送り、サービスが
+uinput で作成します。そのため VM の動作中は Mac に追従します: コントローラーが接続すると現れ (Steam は
+“Controller Connected” と表示)、コントローラーがなくなると消え、それに合わせて種類も変わります。
+Settings → Controls → Controller → **Appears in SteamOS as**
+(`--pad auto|xbox360|dualsense|dualshock4|steamcontroller` で 1 回の実行に限り指定):
 
-- **Automatic** (デフォルト): 操作しているコントローラーと同じ種類 — DualSense (または Edge) →
-  DualSense、DualShock 4 → DualShock 4、それ以外 → Xbox 360 コントローラー。Steam Controller は
-  そのまま SteamOS に渡されます (後述の「Steam Controller のパススルー」);
+- **Automatic** (既定): 操作しているコントローラーと同じ種類 — DualSense (または Edge) → DualSense、
+  DualShock 4 → DualShock 4、それ以外 → Xbox 360 コントローラー。Steam Controller はそれ自身として
+  ゲストへ渡されます (後述の「Steam Controller パススルー」);
 - **Xbox 360 controller**: カーネルの `xpad` ドライバーが公開するもの (`045e:028e`);
 - **DualSense** / **DualShock 4**: USB パッドに対して `hid-playstation` / `hid-sony` が公開するもの
-  (`054c:0ce6` / `054c:09cc`、バージョン `0x8111`、フェイスボタンは位置で対応、アナログトリガーに加えてデジタルの
-  L2/R2)。Steam の SDL はこれを PS5 / PS4 コントローラーとして対応付け、PlayStation のボタン表示を使います;
-- **Steam Controller**: Steam Controller はそのまま SteamOS に渡され、それ以外のコントローラーは
+  (`054c:0ce6` / `054c:09cc`、バージョン `0x8111`、フェイスボタンは位置で対応、アナログトリガーに加えて
+  デジタルの L2/R2)。Steam の SDL はこれを PS5 / PS4 コントローラーとして対応付け、PlayStation の
+  グリフを表示します;
+- **Steam Controller**: Steam Controller はそれ自身としてゲストへ渡され、それ以外のコントローラーは
   Xbox 360 コントローラーを操作します。
 
-**Home / PS ボタンの診断。** ランチャーはこのボタンを SteamOS に任せるよう macOS に要求しますが、
-macOS がその設定を上書きすることがあります。USB では動くのに Bluetooth では動かない場合は、
-Settings → Controls → Controller のライブの **Home** インジケーターを比べ、それぞれの接続でボタンを押して離した後に
-レポートを送ってください。ランチャーのログには、GameController が Home を公開しているか、
-そのシステムジェスチャーの割り当て、ボタンとプロファイルのコールバック、Home イベントが
-ゲストのパッドポート向けにキューに入ったかが記録されます。`pad state` には現在の Home の状態が含まれます。これにより、Bluetooth での失敗を
-DualSense のパススルーの問題だと決めつけずに (DualShock 4 は仮想パッドを使います)、ホストでの入力
-処理とゲストへの配信を区別できます。`pad state` と、ランチャーのログを含む問題レポートの `controllers.txt` には、
-受動的な HID の一覧 (ID、名前、トランスポート、用途、そして各デバイスがルーティングされる、またはされない理由。
-除外されたデバイスは決して開かれず、入力監視も要求されません) と、
-最新の DualSense のスティック、生のモーションセンサー、タッチのスナップショットとその経過時間も含まれます (STEAMAC-8R/8V)。
+**ホーム / PS ボタンの診断。** ランチャーは macOS にこのボタンをゲストへ任せるよう要求しますが、macOS が
+その設定を上書きする場合があります。USB では動作するのに Bluetooth では動作しない場合は、
+Settings → Controls → Controller のライブ **Home** インジケーターを比較し、各接続でボタンを押して離した
+後にレポートを送信してください。ランチャーログには GameController が Home を公開しているか、その
+システムジェスチャーの割り当て、ボタンとプロファイルのコールバック、および Home イベントがゲストのパッド
+ポートへキューされたかが記録されます。`pad state` には現在の Home 状態が含まれます。これにより、
+Bluetooth の失敗を DualSense パススルーの問題と決めつけずに (DualShock 4 は仮想パッドを使います)、
+ホスト側の入力処理とゲストへの配送を切り分けられます。`pad state` と、ランチャーログを含む問題レポートの
+`controllers.txt` には、パッシブな HID インベントリー (ID、名前、トランスポート、使用法、各デバイスが
+ルーティングされる/されない理由。除外されたデバイスは決して開かれず、Input Monitoring も要求されません)
+と、最新の DualSense スティック、生のモーションセンサー、タッチのスナップショットとその経過時間も
+含まれます (STEAMAC-8R/8V)。
 
-**振動。** パッドは本物のドライバーと同様に `FF_RUMBLE` を持つため、SDL と Steam が振動させます — Steam Input を
-経由するゲームは Steam の仮想 Xbox パッドを通じてこれに届きます。uinput は再生をユーザー空間の
-ドライバーに任せます: `fx-pad` はカーネルの ff-memless のルール (遅延、長さ、繰り返し、再アップロード、
-エフェクトの合算) を実装し、合成したレベル `rumble <strong> <weak>` をランチャーに送ります。ランチャーは
-GameController のハプティクスでそれを再生します: 強いモーターは左のグリップ、弱いモーターは
-右のグリップです (グリップが分かれていないコントローラーではどこでも同じレベル)。VM が
-一時停止している間は何も再生しません。ポートのプロトコル: `guest/progress-agent/src/pad.rs`。タッチパッド、ジャイロ、ライトバー、アダプティブ
-トリガーは本物のコントローラーの HID 機能であり、この evdev デバイスは持っていません。
+**ランブル。** パッドは実際のドライバーと同様に `FF_RUMBLE` を持つため、SDL と Steam がランブルさせます
+— ゲームは Steam Input 経由で Steam の仮想 Xbox パッドを通じて届きます。uinput は再生をユーザー空間の
+ドライバーに任せます: `fx-pad` はカーネルの ff-memless ルール (delay、length、repetitions、再アップロード、
+エフェクトの合算) を実装し、合成されたレベル `rumble <strong> <weak>` をランチャーへ送り、ランチャーが
+GameController のハプティクスで再生します: 強いモーターは左グリップ、弱いモーターは右 (別々のグリップの
+ないコントローラーでは両方同じレベル)。VM が一時停止中は何も再生しません。ポートプロトコル:
+`guest/progress-agent/src/pad.rs`。タッチパッド、ジャイロ、ライトバー、アダプティブトリガーは実コントローラーの
+HID 機能で、この evdev デバイスには含まれません。
 
-**DualSense のパススルー。** DualSense (または Edge) がパッドを操作していて、パッドが
-DualSense として表示される場合、Settings → Controls → Controller → **Pass a DualSense through** (デフォルトでオン、即時適用) により、
-uinput パッドの代わりにコントローラーそのものを SteamOS に渡します。ランチャーはそれを生の HID デバイスとして開き
-(IOHIDManager、占有はしません: GameController は引き続きそれを選択し、スリープ中のゲストを起こします)、
-`fx-pad` が `/dev/uhid` でそれを再作成します: レポートディスクリプター、ベンダー/プロダクト、USB または Bluetooth の
-バスは同じです。ゲストの `hid-playstation` ドライバーは、接続されたコントローラーと同じようにそれにバインドし (ゲームパッド、
-タッチパッド、モーションセンサー、ライトバーとプレイヤー LED、ミュート LED)、Steam は `/dev/hidraw*` 上で独自の HIDAPI
-DualSense ドライバーを使います。そのため Steam Input はタッチパッド、ジャイロ、ミュートボタンを得て、
-振動、ライトバー、アダプティブトリガーを自ら制御します。入力レポートはそのままゲストに送られ
-(`hid-input`)、出力レポート、GET_REPORT、SET_REPORT はコントローラーに戻されます (`hid-output`、
-`hid-get` / `hid-get-reply`、`hid-set` / `hid-set-reply`、レポート ID を先頭にした 16 進数)。
-ゲストの処理が遅れている間は、古い入力レポートはキューに溜めずに破棄されます: 各レポートが状態の全体を
-持っているためです。A/B の入れ替えとスティックのデッドゾーンは、パススルーしたコントローラーには適用されません。GameController
-はコントローラーがどの HID デバイスかを教えてくれません: 複数の DualSense が接続されている場合は、最初に
-見つかったものがパススルーされます。`caps hid` のない古いゲストレイヤーでは、引き続き uinput パッドが使われます。
+**DualSense パススルー。** DualSense (または Edge) がパッドを操作し、それが DualSense として現れる場合、
+Settings → Controls → Controller → **Pass a DualSense through** (既定オン、即時反映) により、uinput
+パッドの代わりにコントローラー自体がゲストへ渡されます。ランチャーはそれを生の HID デバイスとして開き
+(IOHIDManager、ただし奪取はせず: GameController は引き続き選択し、スリープ中のゲストを起こします)、
+`fx-pad` が `/dev/uhid` で再作成します: 同じレポートディスクリプター、vendor/product、USB または
+Bluetooth のバス。ゲストの `hid-playstation` ドライバーは接続されたコントローラーとしてバインドし
+(ゲームパッド、タッチパッド、モーションセンサー、ライトバーとプレイヤー LED、ミュート LED)、Steam は
+`/dev/hidraw*` 上で独自の HIDAPI DualSense ドライバーを使うため、Steam Input はタッチパッド、ジャイロ、
+ミュートボタンを取得し、ランブル、ライトバー、アダプティブトリガーを自分で制御します。入力レポートは
+そのままゲストへ送られ (`hid-input`)、出力レポート、GET_REPORT、SET_REPORT はコントローラーへ戻ります
+(`hid-output`、`hid-get` / `hid-get-reply`、`hid-set` / `hid-set-reply`、先頭がレポート ID の 16 進数)。
+ゲストが追いつかない間は古い入力レポートがキューに溜まらず破棄されます: 各レポートが状態全体を含むからです。
+A/B 入れ替えとスティックのデッドゾーンはパススルーされたコントローラーには適用されません。GameController は
+コントローラーがどの HID デバイスかを示しません: 複数の DualSense が接続されている場合、最初に見つかった
+ものがパススルーされます。`caps hid` を持たない古いゲストレイヤーには引き続き uinput パッドが渡されます。
 
-**汎用の HID ジョイスティックとゲームパッド。** **Automatic** は、GameController が公開しない Generic Desktop (usage page 1)
-の Joystick (4) と Game Pad (5) デバイスも
-そのままパススルーします: たとえば DJI FPV Remote Controller 2 (`2ca3:1020`) や Spektrum SLT6
-(`35cf:04fb`) です。既存の生 HID/uhid の経路がディスクリプター、ID、レポートを保持し、
-レイアウトとキャリブレーションはゲストの `hid-generic`、SDL、Steam が処理します。これは Xbox のエミュレーションではありません:
-デバイスの設定はランチャーのライブの GameController 入力テスト、
-A/B の入れ替え、デッドゾーンではなく、SteamOS/Steam Input で行ってください。`caps hid` のある最新のゲストレイヤーが必要です。
-SpaceMouse のような Multi-axis Controller (8) は、意図的にデフォルトではマッチさせていません。
+**汎用 HID ジョイスティックとゲームパッド。** **Automatic** は、GameController が公開しない Generic Desktop
+(使用法ページ 1) の Joystick (4) と Game Pad (5) デバイスもそのままパススルーします: 例えば DJI FPV
+Remote Controller 2 (`2ca3:1020`) や Spektrum SLT6 (`35cf:04fb`)。既存の raw-HID/uhid 経路がディスクリプター、
+ID、レポートを保持し、ゲストの `hid-generic`、SDL、Steam がレイアウトとキャリブレーションを扱います。
+これは Xbox エミュレーションではありません: デバイスの設定は Steam/Steam Input で行い、ランチャーの
+ライブ GameController 入力テスト、A/B 入れ替え、デッドゾーンは使いません。`caps hid` を持つ現行のゲスト
+レイヤーが必要です。マルチ軸コントローラー (8)、例えば SpaceMouse は、既定では意図的に一致させません。
 
-各デバイスは、ゲストのサービスが HID に対応している、空いている使用可能なプレイヤーのうち最も小さい番号を取り、
-4 人のプレイヤーを GameController や Steam Controller と共有します (プレイヤー 2–4 を使うには **Additional controllers** を
-有効にしてください)。空いている間はそのプレイヤーを保持しますが、GameController のコントローラーには譲って
-次の空いているプレイヤーに移るか、空きがなければ待機します。BLE の Steam Controller の予約は
-固定されたままで、押し出されることはありません。汎用デバイスは、`caps hid` のない古いゲストではプレイヤーを予約できず、
-一時停止した VM を起こすこともできません。汎用デバイスの検出とパススルーを止めるには、**Virtual controller** (`--no-gamepad`) をオフにするか、
-**Appears in SteamOS as** で明示的な種類を選んでください。
-`pad state` には、各汎用コントローラーの名前、VID/PID、レジストリ ID、予約したプレイヤーが表示されます。
+各デバイスは HID をサポートするゲストサービスを持つ、空いている最小の使用可能プレイヤーを取ります。
+GameController と Steam Controller と 4 プレイヤーを共有します (プレイヤー 2–4 には
+**Additional controllers** を有効にしてください)。空いている間はプレイヤーを保持しますが、GameController の
+コントローラーに譲って次の空きプレイヤーへ移り、空きがなければ待機します。BLE Steam Controller の予約は
+粘着的で、追い出されません。汎用デバイスは `caps hid` のない古いゲストではプレイヤーを予約できず、
+一時停止中の VM を起こせません。**Virtual controller** をオフにする (`--no-gamepad`)、または明示的な
+**Appears in SteamOS as** の種類を選ぶと、汎用ディスカバリーとパススルーを止められます。`pad state` は
+各汎用コントローラーの名前、VID/PID、レジストリ ID、予約されたプレイヤーを一覧します。
 
-入力の重複を避けるため、汎用 HID が GameController の所有となるのは、
-`GCController.supportsHIDDevice` が true (HID のレジストリ ID ごとにキャッシュ) **かつ**、公開されている
-`GCController.controllers()` のエントリーの `vendorName` または `productCategory` が、大文字小文字を無視し空白をまとめたうえで、
-HID のプロダクト、製造元、または「製造元 プロダクト」と完全に一致する場合だけです。
-コントローラーと HID を結び付ける公開された方法はなく、これは名前の一致であって VID/PID の推測ではありません。
-対応しているデバイスは、非同期の公開を待つため、検出後 **2 秒間** 開かずに待機します。
-一致するコントローラーがなければ、その後は汎用 HID としてパススルーされます。macOS が対応を表明している場合でも、
-DJI C5 も同様です。後から一致する GC の接続があると、プレイヤーの割り当ての前に汎用の経路を
-解放し、その接続が切れると HID デバイスを再び提供します。保留、受け入れ、
-GC 所有によるスキップ/解放は、状態が変わるたびに VID:PID とプロダクトとともに 1 回ログに記録されます。
-DualSense と Valve のデバイスは既存の経路を維持します。
-検出には独立したデバイスの IOHIDManager を使います: マッチングでは
-関係のないデバイスを開いたり、入力監視を要求したりしません。通常のジョイスティック/ゲームパッドのコレクションには
-その権限は不要です。キーボード/マウス/トラックパッドのコレクションを持つ複合コントローラーを接続した場合は
-必要になることがあり、それを要求できるのは受け入れたコントローラーを開くときだけです。Apple はそれらのコレクションを
-[IOHIDDevice](https://github.com/apple-oss-distributions/IOHIDFamily/blob/main/IOHIDFamily/IOHIDDevice.cpp) でマークしており、
-その [device plugin](https://github.com/apple-oss-distributions/IOHIDFamily/blob/main/IOHIDLib/IOHIDDeviceClass.m)
-は usage のマッチング時ではなく、開くときにアクセスを要求します。
+重複入力を避けるため、汎用 HID が GameController 所有とみなされるのは、`GCController.supportsHIDDevice` が
+true (HID レジストリ ID ごとにキャッシュ) **かつ** 公開された `GCController.controllers()` のエントリが
+`vendorName` または `productCategory` で HID の製品名、メーカー名、または「メーカー名 製品名」に大文字
+小文字を無視し空白をまとめて完全一致する場合だけです。公開されたコントローラーと HID を結ぶリンクはなく、
+これは名前の一致であり VID/PID の推測ではありません。対応デバイスは非同期の公開を待つため、検出後
+**2 秒** は開かれずに待機します。一致するコントローラーがなければ汎用 HID としてパススルーされます
+(macOS が対応を広告している場合でも DJI C5 を含みます)。後から一致する GC 接続があるとプレイヤー割り当て前に
+汎用経路を解放し、切断すると HID デバイスを再提示します。待機、採用、GC 所有によるスキップ/解放は
+それぞれ遷移ごとに VID:PID と製品名付きで 1 回ログに記録されます。DualSense と Valve デバイスは既存の
+経路のままです。ディスカバリーは独立デバイスの IOHIDManager を使います: マッチングは無関係なデバイスを
+開かず、Input Monitoring も要求しません。通常のジョイスティック/ゲームパッドのコレクションにはその権限は
+不要です。キーボード/マウス/トラックパッドのコレクションを含む複合コントローラーが接続されている場合は
+必要になることがあり、権限を要求できるのは採用されたコントローラーを開くときだけです。Apple はそれらの
+コレクションを [IOHIDDevice](https://github.com/apple-oss-distributions/IOHIDFamily/blob/main/IOHIDFamily/IOHIDDevice.cpp)
+で定義しており、[device plugin](https://github.com/apple-oss-distributions/IOHIDFamily/blob/main/IOHIDLib/IOHIDDeviceClass.m)
+は使用法の一致時ではなく開くときにアクセスを要求します。
 
-**Steam Controller のパススルー。** **Appears in SteamOS as** が Automatic または Steam Controller の場合、
-Steam Controller (2026) は同じ uhid の経路でそのまま SteamOS に渡されるため、Steam は独自のドライバーで
-トラックパッド、ジャイロ、背面ボタン、ハプティクスを制御します。単独ではプレイヤー 1 になります。
-**Additional controllers** がオンの場合、別のコントローラー (たとえばプレイヤー 1 の
-DualSense) と並んだ Steam Controller は、除外されずに次の空いているプレイヤーになります:
-- Bluetooth LE で Mac に接続した場合 (`28de:1303`): 独自の ID と Bluetooth バスでパススルーされます。
-  GameController には表示されないため、GameController のコントローラーを必要とせず、
-  スリープ中のゲストを起こすこともできません (VM が一時停止している間、HID 入力は破棄されます);
-- USB で Mac に接続した場合 (`28de:1302`): 独自の ID と USB バスでパススルーされ、
-  Bluetooth と同じく入力監視が必要です。1 つの USB コントローラーを対応する GameController の代役と
-  曖昧さなく対応付けられる場合、HID はそのプレイヤーの枠を、余分な Xbox
-  360 パッドなしで保持します。BLE のパススルーは他の GameController パッドを抑制しません。
-  パススルー中で VM が動作している間、ランチャーはデバイスを排他的に開きます (`SeizeDevice`)。
-  GameController と共有して開くとフィーチャーレポート 1 (Steam のコマンドチャネル) が STALL し、
-  Steam の再試行でデスクトップモードの入力が 1–2 秒ごとに途切れていました。排他アクセス中は、
-  Mac 側でコントローラーのマウスとキーボード (リザードモード) や GameController 入力を使えず、
-  他のアプリで開こうとすると排他アクセスエラーになります。VM の一時停止・終了時、パススルーして
-  いないとき、または macOS が排他アクセスを拒否したとき (ログに記録) は、共有モードになります。
-  VM の一時停止中は HID 入力が破棄されますが、一時停止で排他アクセスが解除されるため、ボタンを押すと
-  GameController の代役を通じてスリープ中のゲストを起こせます (SteamOS に Xbox パッドは作成されません);
-- Puck 経由の場合 (`28de:1304`): Puck のインターフェース 2–5 がコントローラーの枠で、
-  コントローラー自身のレポートディスクリプターを持ちます。SDL と Steam は Puck のコントローラーを USB のインターフェース
-  番号でしか扱わず、uhid デバイスにはそれがないため、コントローラーの状態を運ぶ枠は
-  有線の Steam Controller (`28de:1302`、USB バス) として SteamOS に渡されます。コントローラーの状態が
-  2 秒間ない枠は再び削除され (コントローラーのオフ、別の枠や Bluetooth への移動)、
-  Puck の GameController パッドがあれば通常のパッドに戻ります。**デスクトップモード**では
-  猶予は 30 秒で、ワイヤレスの状態以外のすべての入力
-  レポートが枠を維持します。これにはリザードモードのキーボード/マウスや
-  バッテリーのレポートも含まれます。これにより、デスクトップでの使用中も、
-  Options でコントローラーを起こした後も、Valve のパススルーが安定します。ワイヤレスの状態はどちらのタイムアウトも延長せず、切断の
-  状態はどちらのモードでも枠を直ちに削除します。デスクトップモードに切り替えても、
-  ゲームモードの 2 秒のタイムアウトですでに期限切れになった枠は復活しません。稼働中の各枠は
-  Bluetooth コントローラーと同様にプレイヤーを確保できます。GameController は枠とパッドの対応を
-  公開しないため、ランチャーは接続順に組み合わせ、HID の枠にプレイヤーが割り当てられた場合に
-  限って対応する GameController パッドを除外します。パススルー中の枠は USB コントローラーと同じく
-  排他的に開き、VM の一時停止中は共有モードに戻ります。macOS が Puck を GameController に公開
-  していれば、ボタンでスリープ中のゲストを起こせます。起こすために SteamOS に Xbox パッドを
-  作成することはありません。
+**Steam Controller パススルー。** **Appears in SteamOS as** が Automatic または Steam Controller の場合、
+Steam Controller (2026) は同じ uhid 経路でそれ自身としてゲストへ渡されるため、Steam は独自のドライバーで
+トラックパッド、ジャイロ、背面ボタン、ハプティクスを制御します。単独ではプレイヤー 1 です。
+**Additional controllers** がオンの場合、別のコントローラー (例: プレイヤー 1 の DualSense) の隣にある
+Steam Controller は破棄されず次の空きプレイヤーになります:
+- Mac に Bluetooth LE で接続 (`28de:1303`): 固有の ID と Bluetooth バスでパススルーされます。
+  GameController には表示されないため GameController コントローラーは不要で、スリープ中のゲストを
+  起こすことはできません (VM の一時停止中は HID 入力が破棄されます);
+- Mac に USB で接続 (`28de:1302`): 固有の ID と USB バスでパススルーされ、Bluetooth と同じく
+  Input Monitoring が必要です。1 つの USB コントローラーを GameController のスタンドインに曖昧さなく
+  対応付けられるときは、HID が余分な Xbox 360 パッドなしでそのプレイヤーのスロットを保持します。BLE
+  パススルーは他の GameController パッドを抑制しません。パススルー中で VM が動作している間、ランチャーは
+  排他的に開きます (`SeizeDevice`): GameController との共有オープンによりフィーチャーレポート 1 (Steam の
+  コマンドチャネル) が STALL し、Steam の再試行で 1–2 秒ごとに入力が切れたためです。保持中はコントローラーの
+  マウスとキーボード (リザードモード) および GameController 入力は Mac で利用できず、他のアプリは
+  排他アクセスエラーを受け取ります。VM が一時停止/停止中、コントローラーがパススルーされていない場合、
+  または macOS が拒否した場合 (ログに記録) は共有のままです。VM の一時停止中は HID 入力が破棄されますが、
+  一時停止が排他オープンを解放するため、ボタン押下は GameController スタンドインを通じてスリープ中の
+  ゲストを起こします (ゲストに Xbox パッドは作成されません);
+- Puck 経由 (`28de:1304`): Puck のインターフェース 2–5 がコントローラースロットで、コントローラー自身の
+  レポートディスクリプターを持ちます。SDL と Steam は Puck のコントローラーを USB インターフェース番号
+  だけで識別しますが、uhid デバイスにはその番号がないため、コントローラー状態を持つスロットは有線の
+  Steam Controller (`28de:1302`、USB バス) としてゲストへ渡されます。2 秒間コントローラー状態のない
+  スロットは再び削除され (コントローラーがオフ、別スロットや Bluetooth へ移動)、Puck の GameController
+  パッドがあれば通常のパッドに戻ります。ワイヤレスの状態でタイムアウトは延長されず、Disconnect 状態で
+  即座にスロットが削除されます。有効な各スロットは Bluetooth コントローラーと同様にプレイヤーを予約
+  できます。余分な Xbox 360 パッドを避けるため、ランチャーはスロットと GameController の公開を接続順に
+  対応付け (GameController は対応するスロットを公開しません)、その HID スロットがプレイヤーを獲得した
+  場合のみ公開を抑制します。パススルーされたスロットは USB コントローラーと同様に排他的に開かれ、VM の
+  一時停止中は再び共有されます。macOS が Puck コントローラーを GameController として公開すれば、ボタン
+  押下でスリープ中のゲストを起こせます。ウェイクハンドラーはゲストに Xbox パッドを作成しません。
 
-SteamOS がシャットダウンまたは再起動を通知すると、ランチャーは排他アクセスを解除します。
-ゲストのパッドサービスだけが予期せず停止した場合、macOS からはゲスト側のポートの切断が見えないため、
-サービスが再び `hello` を送信するか、VM が一時停止または終了するまで、排他アクセスが続くことがあります。
+ランチャーはゲストがシャットダウンまたは再起動を告知したときに排他オープンを解放します。ゲストのパッド
+サービスのみが予期せず停止した場合、macOS はゲスト側のポートクローズを認識できないため、サービスが再び
+`hello` と言うか、VM が一時停止または停止するまでデバイスが排他的なまま残ることがあります。
 
-そのレポートディスクリプターにはキーボードとマウスのコレクション (コントローラーのデスクトップモード) があるため、macOS は
-System Settings → Privacy & Security → **Input Monitoring** が許可されている場合にしかそれを開きません: ランチャーは
-許可を求め、許可されるとすぐにデバイスを開きます (`hid passthrough: Input Monitoring granted, reopening the HID manager`)。
-コントローラーにこの権限が必要な場合、Settings → Controls → Controller に警告が表示され、
-アクセスを要求して該当する System Settings のパネルを開く **Mac Input Monitoring Settings…** ボタンが表示されます。
-警告は Steam Controller または汎用 HID のマッチングが有効な間だけ表示されます。アクセスがすでに
-有効なのにコントローラーが使えない場合は、ランチャーを再起動してください。
-macOS は Bluetooth LE の Steam Controller の 64 バイトのフィーチャーレポート 1 (Steam のコマンドチャネル) を
-65 バイトとして返すため、そのコントローラーの Bluetooth の GET_REPORT バッファーだけがディスクリプターの
-サイズより余裕を持っています。USB の DualSense にはディスクリプターのサイズそのままが使われます (1.9.9 では余裕を持たせたことで
-ファームウェアのレポート 32 がタイムアウトしました。STEAMAC-84)。切断されたコントローラーは、ランチャーが保持する
-デバイス参照によって削除されるため、USB や Bluetooth で再接続すると新しいデバイスがパススルーされます。
-パススルー中の Steam Controller のファームウェア更新を SteamOS の Steam から行っても完了しません (Puck 経由と
-USB 接続の両方で確認)。VM を起動していないときに Mac の Steam で更新してください。
+このレポートディスクリプターにはキーボードとマウスのコレクション (コントローラーのデスクトップモード) が
+あるため、macOS は System Settings → Privacy & Security → **Input Monitoring** がある場合にのみ開きます:
+ランチャーはそれを要求し、許可されるとすぐにデバイスを開きます
+(`hid passthrough: Input Monitoring granted, reopening the HID manager`)。Settings → Controls → Controller
+には、コントローラーがこの権限を必要とするときに警告が表示され、アクセスを要求して該当する System Settings
+ペインを開く **Mac Input Monitoring Settings…** ボタンがあります。警告は Steam Controller または汎用 HID
+マッチングが有効な間だけ表示されます。アクセスが既に有効なのにコントローラーが使えない場合は、ランチャーを
+再起動してください。macOS は Bluetooth LE Steam Controller の 64 バイトのフィーチャーレポート 1 (Steam の
+コマンドチャネル) を 65 バイトとして返すため、そのコントローラーの Bluetooth GET_REPORT バッファーだけが
+ディスクリプターのサイズを超える余裕を持ちます。USB DualSense はディスクリプターどおりのサイズを取得します
+(そのファームウェアのレポート 32 は 1.9.9 で余裕を持たせるとタイムアウトしました、STEAMAC-84)。切断された
+コントローラーはランチャーが保持するデバイス参照によって削除されるため、USB または Bluetooth で再接続
+すると新しいデバイスがパススルーされます。デバイスの解放は入力および削除コールバックの登録解除も行います:
+IOHIDDevice はクローズ後もコールバックを保持し、GameController に渡して戻された汎用コントローラーは同じ
+参照を通じて再度開かれます (STEAMAC-CV: 解放されたラッパーのコールバックが VM をクラッシュさせました)。
+パススルーされた Steam Controller のファームウェアをゲストの Steam から更新しても完了しません (Puck 経由
+でも USB 経由でも確認)。VM が動作していないときに Mac の Steam で更新してください。
 
-**複数のコントローラー。** Settings → Controls → Controller → **Additional controllers** (デフォルトでオン、
-即時適用) を有効にすると、それ以降に接続したコントローラーはプレイヤー 2–4 になり、それぞれが SteamOS に独自のゲームパッドを持つため、
-ローカル協力プレイができます。各プレイヤーには virtio-console ポートがあります: 前述のとおりプレイヤー 1 は `fx.pad`、
-そして `fx.pad2` … `fx.pad4` で、それぞれポート名にちなんで名付けられた `fx-pad@.service` のインスタンスが担当します
-(`FX_PAD_PORT` を付けた同じ `fx-progress-agent pad` で、udev が起動します)。そのため、ポート上のプロトコルは
-すべてのプレイヤーで同じで、パッドの振動はそのパッドを操作しているコントローラーで再生されます。プレイヤーが
-コントローラーを得るのは、そのポートのゲストのサービスが `hello` を送った後です: `fx-pad@.service` のない
-ゲストレイヤーでは 1 つのパッドのままです。Settings で選んだコントローラーは、
-Bluetooth LE の Steam Controller がすでにそのプレイヤーを占めていない限り、プレイヤー 1 になります。プレイヤーは
-コントローラーが切断されるまでそれを保持し (他のプレイヤーは繰り上がりません)、再接続したコントローラーは最初の空いているプレイヤーになります。
-Bluetooth LE の Steam Controller もプレイヤーを保持します: 小さい番号のプレイヤーが切断しても
-繰り上がらず、新たに接続した GameController のコントローラーに押し出されることもありません。BLE の
-コントローラーを切断するとそのプレイヤーは空き、再接続すると空いている使用可能なプレイヤーのうち最も小さい番号を取ります。
-**Appears in SteamOS as** は共通の既定値です。プレイヤーカードでボタン、スティック、トリガーをテストし、切断まで SteamOS に表示する種類を変更できます。**Default** で共通の設定に戻ります。`--pad` を指定すると種類が固定されます。A/B の入れ替えとデッドゾーンは共通です。実機の DualSense のみパススルーのチェックボックスが表示されます。パススルーされるのはプレイヤー 1 の
-DualSense だけで、別のプレイヤーのコントローラーも DualSense の場合はパススルーされません
-(GameController はどの HID デバイスが誰のものかを教えてくれません): その場合は両方とも uinput パッドになります。Steam
-Controller は、空いている使用可能などのプレイヤーでもパススルーされます (前述)。オフの場合: プレイヤー 1 だけが使われます。BLE の Steam Controller は既存の
-GameController のコントローラーを押し出さず、BLE がすでにそのプレイヤーを所有している場合、新しい GameController のコントローラーは待機します。
+**複数のコントローラー。** Settings → Controls → Controller → **Additional controllers** (既定オン、
+即時反映) により、追加のコントローラーはプレイヤー 2–4 になり、それぞれゲスト内に独自のゲームパッドを
+持ち、ローカル協力プレイができます。各プレイヤーは virtio-console ポートを持ちます: プレイヤー 1 は上記の
+`fx.pad`、プレイヤー 2–4 は `fx.pad2` … `fx.pad4` で、それぞれポート名にちなんだ `fx-pad@.service` の
+インスタンス (同じ `fx-progress-agent pad` を `FX_PAD_PORT` 付きで実行し、udev が起動) が処理します。
+したがってポート上のプロトコルはどのプレイヤーでも同じで、パッドのランブルはそれを操作している
+コントローラーで再生されます。プレイヤーには、そのポートのゲストサービスが `hello` と言ってから
+コントローラーが割り当てられます: `fx-pad@.service` のないゲストレイヤーでは 1 つのパッドのままです。
+Settings で選んだコントローラーは、Bluetooth LE Steam Controller がすでにそのプレイヤーを占有している
+場合を除き、プレイヤー 1 になります。プレイヤーは切断されるまでコントローラーを保持し (他のプレイヤーは
+繰り上がりません)、再接続されたコントローラーは最初の空きプレイヤーを取ります。Bluetooth LE Steam
+Controller もプレイヤーを保持します: 下位プレイヤーの切断で繰り上がらず、新たに接続された GameController
+コントローラーが追い出すこともできません。BLE コントローラーの切断はプレイヤーを解放し、再接続すると
+最小の空き使用可能プレイヤーを取ります。**Appears in SteamOS as** は既定を設定します。各プレイヤー
+カードではボタン、スティック、トリガーをテストし、そのコントローラーが切断されるまで別のゲストパッド
+種類を選べます。**Default** で共有設定に戻ります。`--pad` はセッション中の種類を固定します。A/B 入れ替えと
+デッドゾーンは共有のままです。パススルーのチェックボックスは物理 DualSense にのみ表示されます。
+パススルーされるのはプレイヤー 1 の DualSense のみで、他のプレイヤーのコントローラーも DualSense の間は
+行われません (GameController はどの HID デバイスが誰のものかを示しません): その場合は両方とも uinput
+パッドになります。Steam Controller は任意の空き使用可能プレイヤーでパススルーされます (上記参照)。
+オフの場合: プレイヤー 1 のみ使用します。BLE Steam Controller は既存の GameController コントローラーを
+追い出さず、新しい GameController コントローラーは BLE がすでにそのプレイヤーを所有している場合は
+待機します。
 
-`--control-fifo` のテストコマンド: `pad on` (コントローラーのないパッド。`--input-selftest` が使います)、
-`pad off`、`pad test` (A + 左スティック) — それぞれプレイヤー番号を取ります (`pad on 2`。省略時は 1) —
-そして `pad state` (ゲストのパッド、最後の振動レベル、ゲストが HID デバイスを受け付けるかどうか、
-接続中の DualSense と Steam Controller、パススルーした入力レポート)。
+`--control-fifo` のテストコマンド: `pad on` (コントローラーなしのパッド、`--input-selftest` が使うもの)、
+`pad off`、`pad test` (A + 左スティック) — いずれもプレイヤー番号を取ります (`pad on 2`、省略時は 1) —
+および `pad state` (ゲストのパッド、最後のランブルレベル、ゲストが HID デバイスを受け入れるか、接続された
+DualSense と Steam Controller、パススルーされた入力レポート)。

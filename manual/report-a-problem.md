@@ -1,13 +1,15 @@
 # Report a Problem
 
+**English** · [Русский](ru/report-a-problem.md) · [简体中文](zh/report-a-problem.md) · [日本語](ja/report-a-problem.md)
+
 ← [Manual](README.md)
 
-If something does not work, save a report from the launcher: **Help → Report a Problem…** (or from
-the app menu), the **Report a Problem…** button in Settings → General, the **Report…** link on the
-stall card, and the **Report…** button in the “stopped unexpectedly” window after an unexpected VM exit.
+If something does not work, save a report from the launcher: **Help → Report a Problem…**, the
+**Report a Problem…** button in Settings → General, the **Report…** link on the stall card, or the
+**Report…** button in the “stopped unexpectedly” window after an unexpected VM exit.
 
 The report is **saved on this Mac**; the app uploads nothing. Attach the report folder to a GitHub
-issue if you want the developers to look into the problem.
+issue on the fork (`taisan11/steamac-debian`) if you want the developers to look into the problem.
 
 The dialog has a description (what you did, what you expected, what happened) and checkboxes:
 
@@ -22,4 +24,4 @@ The dialog has a description (what you did, what you expected, what happened) an
 Always included: app, macOS and library versions, Mac model, GPU, disk sizes and launcher settings
 (never passwords or Keychain items).
 
-The report folder is written under `~/Library/Logs/<app domain>/reports/<date>-<id>/`.
+The report folder is written under `~/Library/Logs/es.fxgam.steamac/reports/<date>-<id>/`.

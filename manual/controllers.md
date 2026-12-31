@@ -5,7 +5,7 @@
 ← [Manual](README.md)
 
 Any controller macOS's GameController framework supports (Xbox, DualSense, DualShock 4, MFi, …)
-drives a gamepad in SteamOS: the first connected one, or the one picked in Settings → Controls → Controller,
+drives a gamepad in the Debian guest: the first connected one, or the one picked in Settings → Controls → Controller,
 is player 1, and further ones are players 2–4 (“Several controllers” below). The pad is not a virtio-input
 device: the launcher sends it over the virtio-console port `fx.pad` to the guest's root service
 `fx-pad.service` (`fx-progress-agent pad`, started by udev when the port appears), which creates it
@@ -16,15 +16,15 @@ for one run):
 
 - **Automatic** (default): the same kind as the controller that drives it — DualSense (or Edge) →
   DualSense, DualShock 4 → DualShock 4, anything else → Xbox 360 controller; a Steam Controller
-  goes to SteamOS as itself (“Steam Controller passthrough” below);
+  goes to the guest as itself (“Steam Controller passthrough” below);
 - **Xbox 360 controller**: what the kernel's `xpad` driver exposes (`045e:028e`);
 - **DualSense** / **DualShock 4**: what `hid-playstation` / `hid-sony` expose for a USB pad
   (`054c:0ce6` / `054c:09cc`, version `0x8111`, face buttons by position, digital L2/R2 besides the
   analog triggers). Steam's SDL maps it as a PS5 / PS4 controller and shows PlayStation glyphs;
-- **Steam Controller**: a Steam Controller goes to SteamOS as itself, any other controller drives an
+- **Steam Controller**: a Steam Controller goes to the guest as itself, any other controller drives an
   Xbox 360 controller.
 
-**Home / PS button diagnostics.** The launcher requests that macOS leave this button to SteamOS,
+**Home / PS button diagnostics.** The launcher requests that macOS leave this button to the guest,
 but macOS can override that preference. If it works over USB but not Bluetooth, compare
 Settings → Controls → Controller's live **Home** indicator and send a report after pressing and releasing
 the button on each connection. The launcher log records whether GameController exposes Home,
@@ -47,7 +47,7 @@ triggers are HID features of the real controller that this evdev device does not
 
 **DualSense passthrough.** When a DualSense (or Edge) drives the pad and it appears as a
 DualSense, Settings → Controls → Controller → **Pass a DualSense through** (on by default, applies now) gives
-SteamOS the controller itself instead of the uinput pad. The launcher opens it as a raw HID device
+the guest the controller itself instead of the uinput pad. The launcher opens it as a raw HID device
 (IOHIDManager, without seizing it: GameController still selects it and wakes a sleeping guest) and
 `fx-pad` recreates it with `/dev/uhid`: same report descriptor, vendor/product, and USB or Bluetooth
 bus. The guest's `hid-playstation` driver binds to it as to a plugged-in controller (gamepad,
@@ -66,7 +66,7 @@ Joystick (4) and Game Pad (5) devices not published by GameController
 through as themselves: for example DJI FPV Remote Controller 2 (`2ca3:1020`) and Spektrum SLT6
 (`35cf:04fb`). The existing raw-HID/uhid path preserves the descriptor, IDs and reports; the
 guest's `hid-generic`, SDL and Steam handle layout and calibration. This is not Xbox emulation:
-configure the device in SteamOS/Steam Input, not the launcher's live GameController input test,
+configure the device in Steam/Steam Input, not the launcher's live GameController input test,
 A/B swap or deadzone. A current guest layer with `caps hid` is required.
 Multi-axis Controller (8), such as SpaceMouse, is deliberately not matched by default.
 
@@ -99,7 +99,7 @@ its [device plugin](https://github.com/apple-oss-distributions/IOHIDFamily/blob/
 requests access on open, not on usage matching.
 
 **Steam Controller passthrough.** With **Appears in SteamOS as** Automatic or Steam Controller, a
-Steam Controller (2026) goes to SteamOS as itself through the same uhid path, so Steam drives its
+Steam Controller (2026) goes to the guest as itself through the same uhid path, so Steam drives its
 trackpads, gyro, back buttons and haptics with its own driver. Alone it is player 1; with
 **Additional controllers** on, a Steam Controller next to another controller (for example a
 DualSense on player 1) becomes the next free player instead of being dropped:
@@ -112,31 +112,27 @@ DualSense on player 1) becomes the next free player instead of being dropped:
   360 pad; BLE passthrough does not suppress other GameController pads. While it is passed through
   and the VM runs, the launcher opens it exclusively (`SeizeDevice`): a shared open alongside
   GameController made feature report 1 (Steam's command channel) STALL, and Steam's retries cut
-  Desktop Mode input every 1–2 s. While held, the controller's mouse and keyboard (lizard mode)
+  input every 1–2 s. While held, the controller's mouse and keyboard (lizard mode)
   and its GameController input are unavailable on the Mac, and other apps get an exclusive-access
   error. A paused or stopping VM, a controller not passed through, or a refusal from
   macOS (logged) leaves it shared. HID input is dropped while the VM is paused, but the pause
   releases the exclusive open, so a button press wakes a sleeping guest through its GameController
-  stand-in (without creating an Xbox pad in SteamOS);
+  stand-in (without creating an Xbox pad in the guest);
 - through its Puck (`28de:1304`): interfaces 2–5 of the Puck are its controller slots, with the
   controller's own report descriptor. SDL and Steam take the Puck's controllers only by USB interface
   number, which a uhid device does not have, so the slot that carries controller state goes to
-  SteamOS as a wired Steam Controller (`28de:1302`, USB bus); a slot without controller state for
+  the guest as a wired Steam Controller (`28de:1302`, USB bus); a slot without controller state for
   2 s is removed again (controller off, moved to another slot or to Bluetooth), and the Puck's
-  GameController pad, if there is one, is an ordinary pad again. In **Desktop Mode**, the grace is
-  30 s and all input reports except wireless status keep the slot alive, including lizard-mode
-  keyboard/mouse and battery reports. This keeps Valve passthrough stable during desktop use,
-  including after Options wakes the controller. Wireless status never extends either timeout,
-  and a Disconnect status removes the slot immediately in both modes. Switching to Desktop Mode
-  does not revive a slot already expired under the 2 s Gaming Mode timeout. Each live slot can
+  GameController pad, if there is one, is an ordinary pad again. Wireless status never extends the
+  timeout, and a Disconnect status removes the slot immediately. Each live slot can
   reserve a player as a Bluetooth controller does. To avoid duplicate Xbox 360 pads, the launcher pairs slots and
   GameController publications in connection order (GameController does not expose the matching
   slots), and suppresses each publication only if its HID slot gets a player. A passed-through
   slot is opened exclusively like a USB controller and shared again while the VM is paused.
   A button press can still wake a sleeping guest if macOS publishes the Puck controller through
-  GameController; the wake handler does not create an Xbox pad in SteamOS.
+  GameController; the wake handler does not create an Xbox pad in the guest.
 
-The launcher releases exclusive opens when SteamOS announces shutdown or reboot. If only the
+The launcher releases exclusive opens when the guest announces shutdown or reboot. If only the
 guest's pad service stops unexpectedly, macOS cannot see the guest-side port close, so a device
 may stay exclusive until the service says `hello` again, the VM pauses, or the VM stops.
 
@@ -155,12 +151,12 @@ holds, so reconnecting it over USB or Bluetooth passes through the new device. R
 unregisters its input and removal callbacks: IOHIDDevice keeps them across close, and a generic controller
 handed to GameController and back is reopened through the same reference (STEAMAC-CV: a freed wrapper's
 callback crashed the VM).
-Updating a passed-through Steam Controller's firmware from Steam in SteamOS does not complete (seen
+Updating a passed-through Steam Controller's firmware from Steam in the guest does not complete (seen
 over the Puck and over USB). Update it with Steam on the Mac while the VM is not running.
 
 **Several controllers.** With Settings → Controls → Controller → **Additional controllers** (on by default,
 applies now) further connected controllers are players 2–4, each with a gamepad of its own in
-SteamOS, for local co-op. Every player has a virtio-console port: `fx.pad` for player 1, as above,
+the guest, for local co-op. Every player has a virtio-console port: `fx.pad` for player 1, as above,
 and `fx.pad2` … `fx.pad4`, each served by an instance of `fx-pad@.service` named after its port
 (the same `fx-progress-agent pad` with `FX_PAD_PORT`, started by udev), so the protocol on a port
 is the same for every player, and a pad's rumble plays on the controller that drives it. A player
@@ -171,7 +167,7 @@ it disconnects (the others do not move up), and a reconnected controller takes t
 A Bluetooth LE Steam Controller also keeps its player: a lower player's disconnect does not move
 it up, and a newly connected GameController controller cannot displace it. Disconnecting the BLE
 controller frees its player; reconnecting it takes the lowest free usable player.
-**Appears in SteamOS as** sets the default. In each player card you can test the buttons, sticks and triggers and choose a different SteamOS type until that controller disconnects. **Default** restores the shared setting. `--pad` fixes the type for the session. Swap A/B and dead zone remain shared. Only a physical DualSense shows the passthrough checkbox. Only player 1's
+**Appears in SteamOS as** sets the default. In each player card you can test the buttons, sticks and triggers and choose a different guest pad type until that controller disconnects. **Default** restores the shared setting. `--pad` fixes the type for the session. Swap A/B and dead zone remain shared. Only a physical DualSense shows the passthrough checkbox. Only player 1's
 DualSense is passed through, and not while another player's controller is a DualSense too
 (GameController does not say which HID device is whose): both get uinput pads then. A Steam
 Controller is passed through on any free usable player (see above). Off: only player 1 is used; a BLE Steam Controller does not displace an existing

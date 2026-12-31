@@ -3,38 +3,66 @@
 <h1 align="center">steamac-debian</h1>
 
 <p align="center">
-<a href="https://github.com/fxgl/steamac">steamac</a> のフォーク: Apple Silicon 上の軽量 VM で
-Valve の ARM64 Steam クライアント(Steam Big Picture)を動かします。<br>
-ゲストは Debian minimal(デスクトップ環境なし・シングル rootfs)予定。GPU は KosmicKrisp(Metal 4)専用。
+<a href="https://github.com/fxgl/steamac">steamac</a> のフォーク: Apple Silicon 上の軽量 VM で、
+最小構成の Debian trixie ゲストを起動し、Valve の ARM64 Steam クライアントを <code>sway</code> 上の
+Steam Big Picture として直接起動します。ホスト GPU は KosmicKrisp (Metal 4) 専用です。
 </p>
 
 <p align="center">
-<a href="manual/README.md">マニュアル</a>
+<a href="manual/ja/README.md">マニュアル</a> · <a href="manual/README.md">Manual (English)</a>
 </p>
 
 ## 上流からの変更点
 
-- **KosmicKrisp 専用**: MoltenVK を削除。**macOS 27 以降**が必要です。
-- **DXMT をデフォルト有効化**: Windows ゲームは既定で DXMT(D3D11/10 を Metal へ直接変換)を使用。
-  ゲーム別プロファイルで Vulkan / GPTK を選択できます。
-- **Big Picture のみ**: デスクトップモードを削除。フルスクリーンの Steam セッション 1 つのみ。
-- **クラッシュレポート・ゲーム統計なし**: アプリからは何もアップロードしません。
-  **Help → Report a Problem…** はレポートフォルダーを Mac 内に保存するので、GitHub Issue に添付して送れます。
-- **ゲスト OS(作業中)**: SteamOS の代わりに Debian trixie minimal。シングル rootfs + home、
-  A/B スロットなし、initramfs なし。Steam Big Picture は軽量 Wayland コンポジタ(`sway`)で起動します。
-- **ゲストコンポーネントを GitHub から取得**: `Image`、`debian-rootfs.img`、`gvproxy` は
-  アプリ/DMG に同梱せず、フォークの GitHub Releases から SHA-256 検証付きで
+- **KosmicKrisp 専用**: MoltenVK を削除。Apple Silicon の **macOS 27 以降**が必要です。
+- **Debian ゲスト・Big Picture のみ**: Debian trixie minimal を単一の rootfs + home GPT ディスク (ext4) で運用。
+  Desktop Mode、Plasma、gamescope、A/B スロット、initramfs はありません。軽量な `sway` セッションから
+  Steam Big Picture を起動します。
+- **DXMT が既定**: Windows ゲームは既定で DXMT (D3D11/10 を Metal へ直接変換) を使用し、ゲーム別プロファイルで
+  Vulkan / GPTK を選択できます。ホスト実行系は `wmtr` (`libwmtr_host.dylib`)、DXMT はゲストペイロードに同梱です。
+- **軽量なホストとカーネル**: クラッシュレポート (Sentry)、ゲーム統計、Sparkle/自動更新はありません。
+  ゲストカーネルは 7.2.9 の最小構成で、`CONFIG_MODULES=n`、Frame/SteamOS 専用ドライバーや未使用ファイルシステムを除去しています。
+- **ホスト表示パスの改善**: ダブルバッファ scanout とメインスレッド外でのアップロード待ち、DXMT ゲームレイヤーが
+  画面を覆っている間の scanout アップロード省略、MetalFX super resolution / 2× frame generation、render scale
+  (25–100%)、DXMT のフレームレート上限 (前景/背景/非表示)、リフレッシュレート等の設定を追加。
+- **互換性ヘルパー**:
+  - ゲーム別 GPU identity (`STEAMAC_GPU_VENDOR=amd|nvidia`、Mesa Venus パッチ) とゲーム別マイク無効化;
+  - DOOM Eternal ランチャーラッパーと `steam-title-defaults` フック;
+  - zram swap 設定 (既定 0、カーネルは LZ4)、sysctl/THP チューニング;
+  - EAC/FEX-EAC ヘルパー (`steam-fex-eac`、`eac-launch`、`fex-eac/` ビルドスクリプト) と Experimental game support;
+  - ゲスト内 GE-Proton インストーラー `steamac-ge-proton`。
+- **ゲストコンポーネントを GitHub から取得**: `Image`、`debian-rootfs.img`、`gvproxy` はアプリ/DMG に同梱せず、
+  フォークの GitHub Release から SHA-256 検証付きで
   `~/Library/Application Support/es.fxgam.steamac/guest-assets` にダウンロードします。
-  `debian-rootfs.img` は OS のインストール/再イメージ時だけ取得し、ディスク作成完了後に破棄します。
-
-詳細なフェーズ計画はワークスペースの `PLAN.md` を参照してください。
+  `debian-rootfs.img` は OS のインストール/再イメージ時だけ取得し、ディスク作成・更新後に破棄します。
 
 ## 動作要件
 
 - Apple Silicon 搭載 Mac、macOS 27 以降
 - Steam アカウント
+- ソースからビルドする場合: Xcode、Homebrew、Rust、Docker または Apple `container` (ゲストイメージ作成用)
 
-## ライセンス
+## ヘルパーコマンド (Debian ゲスト内)
 
-FX Steam Launcher(Apache-2.0、© 2026 FX GAMES FZ LLC)のフォークです。`LICENSE` と `NOTICE` を参照してください。
-Steam / SteamOS / Steam Deck は Valve Corporation の商標です。Valve とは無関係です。
+- `steamac-ge-proton` — 最新の GE-Proton をダウンロードし、Steam の `compatibilitytools.d` に展開します。
+- `/usr/lib/steamac/steam-fex-eac status` / `/usr/lib/steamac/steam-fex-eac` — **Settings → Advanced → Experimental game support** を有効にしたときの
+  EAC/FEX-EAC ランタイムを準備・確認します。FEX のビルドにはゲスト内の `clang`、`cmake`、`ninja-build`、`lld`、`git`
+  が必要です (rootfs に同梱)。
+- `steam-title-defaults`、`steam-dxmt-tool`、`steam-compat-default`、`steam-gfx-path`、`steam-profiles-wait` は
+  Steam 起動前に自動実行されます。
+
+## ドキュメント
+
+- [マニュアル](manual/ja/README.md) ([English](manual/README.md))
+- [ソースからのビルド](manual/ja/building.md)
+- [設定](manual/ja/settings.md)
+- [仕組み](manual/ja/architecture.md)
+- [ステータスと制限事項](manual/ja/status.md)
+
+
+## クレジットとライセンス
+
+FX Steam Launcher (Apache-2.0、© 2026 FX GAMES FZ LLC) のフォークです。ゲストヘルパーと Mesa パッチの一部は
+公開されている StonkGuy/steamac、r-fallingstar/steamac-lite、Ralsei-x64/Stella の各フォークを参考・翻案しています。
+`NOTICE`、`LICENSE`、`manual/ja/architecture.md` を参照してください。
+Steam / SteamOS / Steam Deck / Steam Frame は Valve Corporation の商標です。Valve とは無関係です。

@@ -1,57 +1,71 @@
 # 状态与限制
 
-[English](../status.md) · [Русский](../ru/status.md) · **简体中文**
+[English](../status.md) · [Русский](../ru/status.md) · **简体中文** · [日本語](../ja/status.md)
 
 ← [手册](README.md)
 
 ## 状态
 
-已验证：
+**可工作 / 已由本分支的构建与测试验证**
 
-- SteamOS 启动到 `graphical.target`，自动登录，gamescope 会话；联网（经 gvproxy DHCP、
-  下载 583 MB Steam 客户端更新）、SSH；
-- 客户机 Venus：`Virtio-GPU Venus (Apple M4 Max)`，Vulkan 1.4；渲染测试（计算 + 清除/拷贝）
-  与 KMS 显示输出逐像素匹配基准；
-- Proton 11 / DXVK 3.x 所需 DXVK 特性在客户机全部可见（geometryShader、
-  shaderCullDistance、depthClipEnable、robustness2 + nullDescriptor、maintenance5/6、…）；
-- 键盘、平板、鼠标与虚拟手柄在 SteamOS 可见；DualSense 形态下 Steam 的 SDL
-  映射为 `PS5 Controller`（PS5 类型）并显示 PlayStation 图标；手柄随虚拟机运行出现、消失
-  与变种；SDL 与 Steam 虚拟手柄的振动到达启动器
-  （`rumble 49152 16384` 持续 1.5 秒后归零）；物理手柄上的播放尚未验证；
-- DualSense 直通客户机侧：uhid DualSense 带真实 USB 报告描述符，由启动器替身馈送，绑定 `hid-playstation`（手柄、触摸板、体感、耳机孔、
-  RGB 与玩家 LED）；触摸位置与触摸板点按到达触摸板设备，静音键经回 Mac 侧的输出报告切换静音 LED，Steam 以 HIDAPI 驱动打开
-  `/dev/hidraw*`（`Controller using HIDAPI driver, vid=0x054c, pid=0x0ce6`）。
-  Mac 侧（IOHIDManager，USB 或蓝牙物理 DualSense）尚未验证；
-- 桌面模式：切换到桌面、带鼠标输入的 Plasma 桌面（含黑边）、返回游戏模式、直启桌面；Flatpak 沙箱可启动；
-- 官方 OTA A→B 更新与回滚；
-- zink 的 GL（Xwayland 中 glamor，glxgears ~60 FPS）、Steam UI（手柄 UI，GPU CEF）
-  在虚拟机窗口渲染；
-- Steam 登录、Proton 11.0-2（ARM64）与 FEX 安装、DX11 游戏（Death's Door）
-  经 DXVK → Venus → MoltenVK 运行；
-- 客户机分辨率恒定 DPI 跟随窗口大小；快速关机（2–4 秒）；
-- Heroes of Might and Magic: Olden Era（Unity，DX11）——7 分钟无错误（离线测试）；
-- American Truck Simulator（FEX 下的原生 Linux x86_64，经 zink 的 OpenGL 4.6 core）——生涯可加载，
-  KosmicKrisp 与 MoltenVK 上世界均正常渲染。
+- 本分支构建并发布 Debian trixie 最小客户机：最小化的 Linux 7.2.9 `Image`
+  （`CONFIG_MODULES=n`）、`debian-rootfs.img`（含 Mesa Venus/zink、DXMT 负载、
+  客户机辅助工具与构建工具的 ext4 rootfs）以及稀疏 GPT 磁盘（`p1 rootfs` + `p2 home`）。
+- 客户机内核配置检查通过（234 项检查）；内核现在包含 zram LZ4
+  后端及默认压缩、LRU generation 以及先前的 virtio/Tso/ALSA/VRR/空闲轮询补丁。
+- macOS 宿主应用使用 KosmicKrisp（已移除 MoltenVK）、libkrun、virglrenderer、
+  DXMT/wmtr 和 Swift 启动器构建；ad-hoc DMG 由宿主工作流构建并附加到
+  GitHub Release。
+- 客户机辅助测试套件在本地通过：`audio-layout`、`steam-title-defaults`（17 项测试）、
+  `steam-compat-default`（19 项测试）、`mac-clock-format`（6 项测试），以及 shell/Python 语法
+  检查和 `guest/progress-agent` 的 `cargo check`。
+- 启动器的 Swift 构建与 `--selftest-settings` 类自检包含新的帧率限制
+  自检；Python 辅助脚本和发布资源在 CI 期间验证。
 
-首遍卡顿是 Metal 编译（每新管线约 50–100 ms）；之后约 1 ms。异常关机后重启，initramfs 检查并修复 esp/efi 的 FAT。
+**实验性 / 需要运行时验证**
+
+- **新的显示路径改动**：双缓冲异步 scanout 上传、在不透明 DXMT 层下跳过 scanout
+  并追赶，以及 `DisplayBackend.readyGeneration`。
+- **DXMT 宿主帧率限制 / 后台帧率限制**（`FrameCap.swift`、
+  `wmtr_host.m` 中的 `presentDrawable:afterMinimumDuration:`）与 **渲染缩放**（25–100%）。
+- **立体声独立时钟的音频布局** 以及通过 PipeWire `block-record-stream` 的按游戏禁用麦克风
+  （脚本测试通过；端到端客户机音频需要运行虚拟机）。
+- **按游戏 GPU 身份** 与 DOOM Eternal 辅助工具：已包含 Mesa 补丁 0009/0010，但
+  必须构建进 Debian Mesa 并在游戏内验证。
+- **EAC / FEX-EAC**：`steam-fex-eac`、`eac-launch`、`fex-eac/` 构建/安装脚本和
+  `steamac-fex-build.service` 单元改编自 StonkGuy/steamac。在客户机内构建打过补丁的 FEX
+  并启动受 EAC 保护的游戏（例如 VRChat）尚未在本分支中验证。EAC/FEX 路径还需要在 Steam 中
+  安装 Proton Experimental 和 Proton EasyAntiCheat Runtime。
+- **GE-Proton 辅助工具**（`steamac-ge-proton`）：已检查 Python 语法；下载/安装流程
+  尚未针对当前 GitHub 发行版资源进行端到端验证。
+- **zram LZ4 + sysctl/THP 调优**：已检查内核配置和脚本安装；应测试 Debian 虚拟机上的
+  运行时 swap/zram 行为。
+- **VR**：本分支未实现。仅存在 `host/vrhost/include/vrlink.h` 和
+  `guest/vr/include/steamac_vr_guest.h`；没有 VR 宿主、客户机运行时、Proton
+  `vrclient` 补丁、负载或 UI。不支持 VR 游戏和 SteamVR。
 
 ## 限制
 
-- DirectX 12（vkd3d-proton）：KosmicKrisp 支持功能级别 12_0（Tiled Resources Tier 2：基于 Metal 4
-  placement sparse resources 的稀疏绑定与驻留），MoltenVK 为 11_0；两者均为 SM 6.0（Apple GPU 不支持 SM 6.2+：
-  vkd3d-proton 同时要求 FP32 非规格化数的归零与保留，而 Metal 不保留非规格化数）。
-  virglrenderer 会记录各设备报告的 SM 6.0 前提条件与 SM 6.2 非规格化数属性。Age of Mythology: Retold
-  会因 "Shader model too low (Shader_Model_60)" 停止（STEAMAC-AB/AC/A0）；在使用 KosmicKrisp 的 M5 Max 上，
-  启动选项 `VKD3D_DISABLE_EXTENSIONS= VKD3D_SHADER_MODEL=6_6 %command%` 曾绕过此检查进入菜单；
-  这只覆盖所报告的着色器模型，对局期间游戏仍可能退出。
-  同一渲染通道内，写入稀疏深度附件未绑定图块的深度仍保留在 Apple 的图块内存中。
-  Stellar Blade 试玩版（UE4）在 M4 Max 上以 1280×800 达到 60 FPS；首次运行需数分钟编译着色器。
-  Proton ARM64 中的 x86 模拟器（FEX）曾在 20 分钟后因其受保护 .exe 的 DEP 检查停止运行。
-- 音频：virtio-snd → CoreAudio（默认设备或设置中所选），内置扬声器延迟约 65 ms。启动时，播放按输出设备配置的扬声器布局提供最多 12 个 PCM 声道，
-  CoreAudio 明确识别出顶部扬声器时包括它们（如 5.1.2 或 7.1.4）。未分类/离散布局或超过 32 声道的设备使用单声道/立体声；仅有 8 个声道并不意味着 5.1.2，
-  也没有 Dolby Atmos 编码。多声道布局时，`audio-layout` 在 WirePlumber 启动前读取 VirtIO ALSA 播放声道映射并直接配置 PCM 输出，避免 SteamOS 0.5.11 启动 Pro Audio 时卡住。
-  立体声沿用原有配置。虚拟机禁用 Steam Frame 麦克风过滤器跟踪，避免拒绝麦克风权限时 WirePlumber 崩溃并中断播放。默认输出变化或所选设备被拔出时播放立即跟随，布局每秒复查一次，
-  按物理扬声器路由并以余量缩混缺少的扬声器。客户机声道映射在一次启动内固定（virtio-snd/ALSA 会缓存）：要让游戏看到更多声道或新布局需重启虚拟机。
-  `STEAMAC_SND_DUMP` 记录扬声器映射前的客户机 PCM。5.1.2 已在硬件上测试，7.1.4 仅有自动化映射测试。麦克风使用 macOS 默认输入（单声道或立体声）。录音开始时为静音，CoreAudio 就绪后会立即切换到麦克风。如果麦克风权限被拒绝或尚未授予，或没有输入设备，游戏会录到静音，虚拟机的声音控制不会被阻塞。如果无法开始录音或设备停止传送音频，启动器会每秒重试一次，游戏无需重新打开麦克风。播放不受录音影响（STEAMAC-8N/8P：卡住的录音启动曾使客户机的录音缓冲区无法归还）。录音日志包含输入设备和麦克风权限状态。播放输出单元在客户机启动期间创建：CoreAudio 处于冷状态时创建它耗时 2 秒，超过客户机 1 秒的控制超时，导致首个 PCM_PREPARE 超时（STEAMAC-DA）。运行超过 1 秒的声音控制请求会在日志中记录其卡住的 CoreAudio 步骤；较慢但已完成的请求记录其最慢步骤。
-- 屏蔽虚拟机的反作弊不可用。
-- `logicOp` 不可用（MoltenVK 分支中私有 Metal API 编不过）；zink 报警告。
+- **仅 KosmicKrisp，macOS 27+**：MoltenVK 已移除；启动器和客户机需要运行
+  macOS 27 或更新版本的 Mac（除非为开发显式覆盖，否则会拒绝在较旧 macOS 上构建宿主）。
+- **无桌面模式**：没有 Plasma、gamescope 或通用桌面会话。客户机在 `sway` + Xwayland 下运行
+  Steam Big Picture。
+- **DXMT 安全**：启用 DXMT/wmtr（默认）时，客户机程序可以在 Mac 上的虚拟机进程中以你的
+  用户权限执行代码。它不是虚拟机安全边界；请仅用于可信的客户机软件。DXMT 仍存在兼容性缺口
+  （例如不支持流输出），并会在首次使用时进行着色器编译。
+- **反作弊**：大多数阻止虚拟机的反作弊系统无法工作。ARM64 上的 EAC 是实验性的，依赖
+  打过补丁的 FEX 兼容工具；其他内核级反作弊系统不受支持。
+- **D3D12 / 着色器模型**：Metal 上的 vkd3d-proton 受 Apple GPU 特性限制（例如着色器模型一般
+  为 6.0，或仅通过显式覆盖如内置标题默认值提供 6.6；没有原生 Vulkan 稀疏 3D 纹理）。首次
+  着色器编译会导致卡顿。
+- **音频**：virtio-snd → CoreAudio；声道映射在每次启动时固定，当 CoreAudio 报告扬声器布局时
+  最多暴露 12 个声道。没有 Dolby Atmos 编码。5.1.2 已在上游工作的硬件上测试；
+  7.1.4 仅由映射测试覆盖。
+- **共享文件夹**：virtio-fs 不会把客户机限制在共享目录内；客户机中的 root 可以访问你的 Mac
+  用户能读取的文件。不需要时请保持共享关闭。
+- **仅手动更新**：没有 Sparkle 自动更新，客户机 rootfs 更新通过 设置 → 高级 → **更新 rootfs…**
+  手动进行（重建 p1；保留 home）。崩溃报告、Sentry、游戏统计和自动更新检查均不存在；
+  **报告问题** 只保存本地文件夹。
+- **VR**：不支持（见上文）。
+- **CI 中构建的并非全部经过启动测试**：CI 构建产物并运行宿主侧检查；端到端验证新的 Debian
+  磁盘和实验性辅助工具需要启动虚拟机并运行相关游戏/场景。

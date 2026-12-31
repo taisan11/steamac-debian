@@ -68,25 +68,38 @@ BSD-3-Clause (LICENSES/BSD-3-Clause.txt) - wmtr/, the DXMT remoting layer:
   Linked into libwmtr_host.dylib and the guest layer's
   /usr/lib/steamac/dxmt/x86_64-unix/winemetal.so (BSD-3-Clause AND LGPL-2.1-or-later).
 
+Apache-2.0 (LICENSE) - guest and launcher adaptations from public forks (original authors retain
+copyright in their contributions; see also the individual Mesa patch headers):
+  guest/layer/usr/lib/steamac/audio-layout and steam-title-defaults: adapted from
+    Ralsei-x64/Stella (steamac fork).
+  guest/layer/usr/lib/steamac/steam-fex-eac, eac-launch, fex-eac/ and
+    guest/layer/usr/lib/systemd/user/steamac-fex-build.service: adapted from StonkGuy/steamac
+    EAC/FEX-EAC helpers (FEX patches themselves come from StonkGuy/FEX, built at runtime).
+  guest/mesa/patches/0009-venus-per-game-gpu-identity.patch and
+    0010-venus-DOOM-Eternal-optional-device-features.patch: adapted from Ralsei-x64/Stella.
+  host/launcher/Sources/steamac-vm/FrameCap.swift, wmtr/src/wmtr_host.m present pacing, and
+    scanout/display performance changes in host/launcher: adapted from r-fallingstar/steamac-lite
+    and Ralsei-x64/Stella.
+  Kernel zram LZ4 / VM tuning configuration and guest sysctl/THP files: adapted from
+    StonkGuy/steamac and r-fallingstar/steamac-lite.
+  guest/debian/overlay/usr/local/bin/steamac-ge-proton: added by this fork.
+
 Apache-2.0 WITH LLVM-exception (LICENSES/LLVM-15-Apache-2.0-WITH-LLVM-exception.txt) -
 LLVM 15.0.7, linked statically into libwmtr_host.dylib by airconv.
 
 Not covered by any license of this project:
   Apple Game Porting Toolkit (including D3DMetal.framework) - not bundled or distributed
     by this project. The optional GPTK graphics setting uses the user's own installation.
-  scripts/keys/steamdeck-images.pem - Valve's public RAUC CA certificate, included only to
-    verify the signature of SteamOS images downloaded from Valve.
-  docs/media/ - screenshots and video of SteamOS, Steam and games: the depicted software and
+  docs/media/ - screenshots and video of SteamOS/Steam and games: the depicted software and
     artwork belong to Valve Corporation and the respective game publishers.
 
-SteamOS itself is not part of this project and is not distributed with it: the app downloads
-Valve's signed image from Valve's servers after the user accepts Valve's End User License
-Agreement for SteamOS and Steam Client Back-Up Image and the Steam Subscriber Agreement.
+SteamOS itself is not part of this fork and is not distributed with it. The guest is Debian
+trixie minimal; guest components (Image, debian-rootfs.img, gvproxy) are downloaded from the
+fork's GitHub Releases or pinned upstream sources at runtime and are not bundled in the app.
 
 Third-party software distributed in the app (FX Steam Launcher.app/Contents/Resources/licenses):
-libkrun, rutabaga_gfx, virglrenderer, MoltenVK, libepoxy, gvproxy, desync, zstd, ENet, nanors,
-DXMT, LLVM, wmtr, the Linux kernel, busybox, dosfstools, e2fsprogs,
-btrfs-progs, Mesa and their dependencies, each
+libkrun, rutabaga_gfx, virglrenderer, libepoxy, zstd, ENet, nanors,
+DXMT, LLVM, wmtr, Mesa and their dependencies, each
 under its own license. The app also includes UTM's d3dmetal-native adapter (MIT), its
 directx-native dependency (Apache-2.0), and Neptune's virglrenderer server and Mesa guest
 components (MIT with Apache-2.0 generated protocol code), Copyright 2026 Turing Software LLC

@@ -4,17 +4,21 @@
 
 ← [README](../README.md)
 
+> All four language editions describe the current `steamac-debian` fork (Debian guest, sway, DXMT default,
+> removed crash reports/statistics/auto-update, new display/helper features). English is the reference if a
+> translation differs.
+
 | Topic | What's inside |
 |---|---|
-| [Building from source](building.md) | Requirements, build scripts, creating the SteamOS disk, the DMG. |
-| [Using the launcher](using.md) | The app, uninstalling, languages, the Steam client, signing in. |
-| [Settings](settings.md) | Settings sections, search, and per-game profiles. |
+| [Building from source](building.md) | Requirements, host/guest build scripts, kernel config, tests, DMG and Release workflow. |
+| [Using the launcher](using.md) | The app, disk creation/re-image, helper commands, Steam client and sign-in. |
+| [Settings](settings.md) | Every Settings section, per-game profiles, swap, frame limits, render scale, helpers. |
 | [Controllers](controllers.md) | Gamepads, DualSense passthrough, Steam Controller, mouse and keyboard. |
-| [Vulkan drivers](vulkan-drivers.md) | KosmicKrisp and DXMT/GPTK graphics paths. |
+| [Vulkan drivers](vulkan-drivers.md) | KosmicKrisp/DXMT/GPTK paths, GPU identity helper and Mesa patches. |
 | [Streaming and Remote Play](streaming.md) | LAN networking, Steam Remote Play and Moonlight. |
-| [Suspend and sleep](suspend-and-sleep.md) | Suspending SteamOS in memory and SteamOS's own sleep. |
-| [Clipboard and shared folder](clipboard-and-shared-folder.md) | Sharing text, images and a Mac folder with SteamOS. |
-| [Updates and privacy](privacy-and-updates.md) | What is sent, when, and how to turn it off. |
-| [Report a Problem](report-a-problem.md) | What a problem report contains and how to save one. |
-| [How it works](architecture.md) | Every component and patch set, directory by directory. |
-| [Status and limitations](status.md) | What has been verified and what does not work yet. |
+| [Suspend and sleep](suspend-and-sleep.md) | Suspending the VM in memory and guest sleep. |
+| [Clipboard and shared folder](clipboard-and-shared-folder.md) | Sharing text, images and a Mac folder with the Debian guest. |
+| [Updates and privacy](privacy-and-updates.md) | Local-only reports, manual rootfs updates, no automatic uploads. |
+| [Report a Problem](report-a-problem.md) | What a local problem report contains and how to save one. |
+| [How it works](architecture.md) | Debian guest, sway, minimal kernel, host display/audio path and helper scripts. |
+| [Status and limitations](status.md) | What has been verified and what is experimental or not supported. |

@@ -1,4 +1,4 @@
-# EAC in the SteamOS guest via Valve's FEX compat tool
+# EAC in the Debian guest via Valve's FEX compat tool
 
 Prepare a Linux Easy Anti-Cheat runtime on a steamac Mac by replacing FEX inside Steam's own FEX compatibility tool
 (Steam app 3127680) with the patched FEX from [StonkGuy/FEX](https://github.com/StonkGuy/FEX/tree/eac-2611): branch `eac-2611` = FEX-2611.1 plus the EAC fidelity patches, pinned here to tag
@@ -55,9 +55,9 @@ env FEX_NEEDSSECCOMP=1 %command%
 
 | you need | why |
 |---|---|
-| steamac 1.10.x on an Apple silicon Mac | verified: M2 MacBook Air, 16 GB, macOS 27.0 (other Macs and macOS versions are untested) |
-| VRChat installed in the SteamOS guest, and Proton Experimental available as a compat tool | ARM64 Steam otherwise installs the Android build, which no FEX change can fix |
-| the guest's own clang 19, cmake, ninja, lld, git, python3 | all shipped in the Steam Frame image, so FEX builds natively inside the guest |
+| an Apple silicon Mac running this fork (macOS 27+) | original measurements were on an M2 MacBook Air, 16 GB, macOS 27.0; this fork's Debian guest is not yet verified end-to-end |
+| VRChat installed in the Debian guest, and Proton Experimental available as a compat tool | ARM64 Steam otherwise installs the Android build, which no FEX change can fix |
+| the guest's own `clang`, `cmake`, `ninja`, `lld`, `git`, `python3` | shipped in the Debian rootfs, so FEX builds natively inside the guest |
 
 ## Steps
 
@@ -78,7 +78,8 @@ sh install-fex-tool.sh status    # which build is installed
 sh install-fex-tool.sh restore   # put Valve's build back
 ```
 
-Optionally run `sudo sh guest-tune.sh` to drop the gamescope MangoApp overlay layer.
+The optional `guest-tune.sh` was written for SteamOS/gamescope (it writes a gamescope session
+config); it is not needed by this fork's `sway` session.
 
 ### 3. VRChat launch options
 

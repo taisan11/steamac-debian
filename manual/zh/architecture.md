@@ -1,89 +1,107 @@
 # 工作原理
 
-[English](../architecture.md) · [Русский](../ru/architecture.md) · **简体中文**
+[English](../architecture.md) · [Русский](../ru/architecture.md) · **简体中文** · [日本語](../ja/architecture.md)
 
 ← [手册](README.md)
 
-## 如何工作
+`steamac-debian` 在 Apple Silicon 上启动一个最小化的 Debian trixie 客户机，并在 `sway` 下直接启动 Valve 的 ARM64
+Steam 客户端（Steam Big Picture）。宿主需要 macOS 27 或更新版本，并使用 KosmicKrisp（Metal 4）作为唯一的宿主 Vulkan 驱动。DXMT 是默认的 Windows 游戏路径。
 
 | 目录 | 内容 |
 |---|---|
-| `host/moltenvk/` | MoltenVK utmapp `geometry-shaders` @05604465 + 补丁：depth_clip_enable、YCbCr 数组、null 描述符、zink/DXVK 用几何着色器模拟（顶点步长、实例化、邻接、扇、SCALED 格式、打包顶点格式：10-10-10-2、RG11B10F、RGB9E5、BGRA8、`gl_in`）、transform feedback（DXVK 流输出）与其查询（SO 统计）、拷贝时查询结果可用（经 Venus 的 DXVK 遮挡查询）、缓冲地址向量分量原子（BDA，vkd3d-proton）、曲面细分下按分量打包的顶点输出（dxil-spirv，Rift Apart）、任意 texel 偏移 texel 缓冲（vkd3d-proton）、robustness2 小推导描述符缓冲写入、可变计数描述符数组做运行时数组（Metal 给 vkd3d-proton 每堆数组留 32 MB 与程序）、辅助缓冲分配、Metal 资源延迟释放、管线缓存 UUID 中补丁哈希、绑定中的 `VK_NULL_HANDLE` 描述符集、片元输出转换为颜色附件的数值类型、没有顶点属性的顶点着色器输入读取零、经浮点格式读取整数顶点输入、辅助函数中 YCbCr 采样器的 null 检查、拒绝不支持的 texel buffer 格式；`repro/` 测试跑在 Metal validation 下（KosmicKrisp 也可：`REPRO_DRIVER=kosmickrisp`）；`bench/run.sh <libdir>…` 比较构建间性能；`bench/shaders.sh <dump or pack>` 从 MoltenVK 着色器转储或 `bench/pack.py` 制作的 10% 采样度量游戏着色器编译（SPIR-V → MSL、MSL → Metal 库、管线状态；冷/热、多线程） |
-| `host/kosmickrisp/` | KosmicKrisp（Mesa 26.3.2 @959338a）+ 未合并 Mesa MR 与 steamac 补丁（见[Vulkan 驱动](vulkan-drivers.md#vulkan-驱动)），运行时无 LLVM（`-Dllvm=disabled`，`mesa_clc` 来自首构建），`-Db_ndebug=true`；仅 macOS 26+ |
-| `host/dxmt/` | 锁定的 DXMT + 补丁、静态 LLVM 15、原生 airconv、Windows DLL 交叉编译与客户机载荷；`build.sh fetch llvm native host pe client payload` |
-| `wmtr/` | BSD-3-Clause 的 winemetal 远程调用：客户机 `winemetal.so` 经 virtio-gpu 到达 `libwmtr_host.dylib`（链接 DXMT/LLVM），在虚拟机视图中呈现 CAMetalLayer |
-| `host/libepoxy/` | libepoxy 1.5.10，上游 macOS Meson 选项，为 macOS 15.0 而非拷贝 Homebrew 瓶构建 |
-| `host/virglrenderer/` | virglrenderer UTM `macos-next` + 合并上游主线（venus-protocol 1.1.3）+ LINEAR 修饰符、shm 按宿主内存导入、失败管线桩（virglrenderer 中丢弃绘制）、拒绝缓存重建、延迟 shm 解映射、线程 QoS、运行时打开 Vulkan 驱动（`VKR_VULKAN_DRIVER`） |
-| `host/libkrun/` | libkrun v2.0.0 和 rutabaga_gfx 0.1.90，附带 SteamAC 补丁，支持 macOS 上的客户机内存管理、blob 扫描输出、运行时调整分辨率、CoreAudio、暂停和恢复、WMTR 和 Neptune |
-| `host/launcher/` | `steamac-vm`（Swift/AppKit）：Metal 窗口（可选 MetalFX 超分辨率）、带开关机进度的“FX STEAM LAUNCHER”覆盖层、客户机分辨率 = 窗口大小（Retina 分辨率下 × 屏幕 backing scale）恒定 DPI（EDID 取自屏幕物理尺寸）、键盘/鼠标/平板、GameController.framework 的客户机 Xbox 360 / DualSense / DualShock 4 手柄带振动或 DualSense 裸 HID 直通（`fx.pad`）、gvproxy 网络、客户机重启则虚拟机重启、`--perf-stats` |
-| `guest/kernel/` | Linux 7.2.9，全编入，4K 页，16K blob 节点对齐，FEX 用 Apple TSO；直通 DualSense 用的 uhid、hidraw 与 `hid-playstation`（含其所需 LED 类）；自适应空闲轮询默认关闭（`idle_poll_us`、`idle_poll_cpus`，见 [CPU 调优](building.md#单线程受限游戏的-cpu-调优)） |
-| `guest/mesa/` | 基于 Mesa 26.3.2 构建 aarch64（Proton、gamescope、zink）和 x86_64/i386（FEX 图形提供方）的 Venus ICD。两者的原装 GL 栈均由 zink GL 栈（libgallium、GLX/EGL/GBM）替换。SteamAC 对 Venus 和 zink 的修补位于 `guest/mesa/patches/`。构建还包含用于模拟运行游戏的 x86_64 崩溃报告器（`/usr/lib/steamac/x86_64/fault-report.so`）。 |
-| `guest/initramfs/` | 启动阶段 = “bootloader”：带尝试计数的 A/B 槽选择、partsets、`/etc` 与 `/usr` 覆盖；启动器创建磁盘的初始预配（`steamac.provision=1`：initramfs 中静态 mkfs.fat、mke2fs、btrfstune）；`steamac.ssh=0`——无 SSH 服务器；启动器配置载荷（`steamac.config=1`）——新 `steamos` 密码；`steamac.tz=`——`/etc/localtime` 中的 Mac 时区；Flatpak 沙箱用 untouched procfs `/run/steamac/proc`；`steamac.share=`——共享文件夹的运行时挂载单元（virtio-fs `macshare`，见[共享文件夹](clipboard-and-shared-folder.md#共享文件夹)） |
-| `guest/layer/` | `/usr` 上虚拟机层（只读 erofs）：文件化 `splctl`、RAUC 安全 post-install、`VARIANT_ID=steamdeck`、DRM 上 gamescope 会话、桌面模式（gamescope 嵌套 Plasma）、Frame 硬件服务屏蔽、`fx-progress-agent` 进度代理（Rust，`guest/progress-agent/`，`fx.progress` virtio-console 端口）与其 root 服务（`fx.clock`、`fx.sleep`、`fx.pad` 上 uinput 或 uhid 手柄）、短关机超时、二维码 Steam 登录模式（无记住账号时用 Steam Deck 客户端）、可选 Steam 客户端分支（`/etc/steamac/steam-client-branch`）、Steam 着色器后台处理默认开启（`steam-shader-defaults`）、Steam 空闲屏保默认关闭（`steam-idle-screensaver`）、重置系统及用户管理器的固定 CPU 亲和性掩码，使服务在使用更新后的层启动时继承虚拟机可用的 vCPU |
-| `scripts/` | 构建 `work/out/steamos.img`：Valve 分区布局的 GPT（esp、efi-A/B、rootfs-A/B、var-A/B、home）；`scripts/test/provision-test-disk.sh`——对照 Docker 磁盘的预配开发测试；`scripts/test/vkd3d-tiled.sh`——在临时虚拟机中端到端检查 D3D12 平铺资源与功能级别（Proton 11.0 的 vkd3d-proton 测试、`d3d12-caps`、`vk-minmax`） |
+| `host/kosmickrisp/` | KosmicKrisp（Mesa 26.3.2 @ `959338a` 加补丁），运行时无 LLVM，`-Db_ndebug=true`；仅 macOS 26+ / 27+ |
+| `host/libepoxy/` | libepoxy 1.5.10，从固定源码为 macOS 15.0 构建 |
+| `host/virglrenderer/` | virglrenderer 带 Venus、`neptune`、blob scanout、共享内存与 KosmicKrisp 集成补丁；运行时打开 Vulkan 驱动（`VKR_VULKAN_DRIVER`） |
+| `host/libkrun/` | libkrun v2.0.0 与 rutabaga_gfx，带 SteamAC 补丁（macOS 客户机内存、blob scanout、显示尺寸调整、CoreAudio、暂停/恢复、wmtr、Neptune） |
+| `host/dxmt/`, `wmtr/` | 固定 DXMT + 补丁、静态 LLVM 15、airconv、x86-64 与 ARM64EC 负载；`wmtr` 是 winemetal 远程层（虚拟机进程内的 `libwmtr_host.dylib`，客户机 `winemetal.so` 经 virtio-gpu） |
+| `host/shader-store/` | 宿主图形栈使用的着色器磁盘缓存辅助程序 |
+| `host/launcher/` | `steamac-vm`（Swift/AppKit）：Metal 窗口、MetalFX 超分辨率、可选帧生成、渲染缩放、DXMT 帧率限制、启动/关机覆盖层、输入/控制器（uinput/HID 直通）、音频、剪贴板、共享文件夹、网络、SSH、挂起、设置、本地问题报告 |
+| `host/vrhost/` | 仅 `include/vrlink.h`（接口头文件）。VR 宿主实现尚未包含在此分支中。 |
+| `guest/kernel/` | Linux 7.2.9，全部内置（`CONFIG_MODULES=n`）、4K 页、用于 FEX 的 Apple TSO、uinput/hidraw/hid-playstation、virtio-snd 修复、自适应空闲轮询；配置在 `config/` 与生成的 `config-steamac` |
+| `guest/debian/` | Debian trixie 最小覆盖层：`sway` + Xwayland 会话、自动登录、`steamac-session`、`steamac-steam`、`steamac-steam-bootstrap`、`steamac-prepare-home`、`steamac-mount-share`、`steamac-swap`、networkd/SSH/swap/share 单元、PipeWire 麦克风规则、sysctl/THP 调优、`steamac-ge-proton` |
+| `guest/layer/` | 烘焙进 Debian rootfs 的客户机辅助脚本与单元：`steam-*` 钩子、`steam-title-defaults`、`steam-fex-eac`、`eac-launch`、`fex-eac/`、`doom-eternal`、`audio-layout`、`mac-clock-format`、progress agent 单元 |
+| `guest/mesa/` | 用于 aarch64 与 x86_64/i386 的 Venus/zink Mesa ICD；`patches/` 中的本地 Venus/zink 补丁（0003–0010） |
+| `guest/neptune/` | 可选的 Neptune / D3DMetal（GPTK）客户机与宿主组件 |
+| `guest/progress-agent/` | Rust `fx-progress-agent`：`fx.progress` 进度/会话协议、剪贴板、手柄 HID、睡眠/唤醒、时钟同步、内存回收 |
+| `guest/vr/` | 仅 `include/steamac_vr_guest.h`（接口头文件）；尚未包含 VR 运行时。 |
+| `scripts/debian/` | 使用 Docker/Apple `container` 构建 Debian rootfs 与 GPT 磁盘；`config.env` 保存软件包与映像设置 |
+| `scripts/test/` | 客户机辅助程序的宿主侧检查（标题默认值、音频布局、DXMT 工具、时钟格式、HID、Remote Play 等） |
 
-### DXMT 路径上的光标
+## 启动与会话
 
-在 wmtr 路径中，DXMT 在 Mac 的虚拟机进程内以 `CAMetalLayer` 呈现游戏。该图层叠在客户机 scanout
-之上，会遮住客户机合成器绘制的光标。每个新客户机代理默认**关闭**跟踪。启动器在 wmtr 图层
-可见性/附加状态改变时，经 `fx.progress` 发送 `cursor-track 1|0`，并在 progress 重连或收到客户机
-启动握手 `cursor-ready` 时重发当前状态；重复启用会重发完整光标快照。
-1 要求游戏焦点允许显示游戏图层，且实际 wmtr `CAMetalLayer` 已附加并可见。Vulkan 及没有此覆盖层的
-Steam/桌面不需要光标跟踪；未知宿主命令仍被忽略，以兼容新旧宿主/客户机组合。
+启动器使用原始 arm64 `Image`（无 initramfs）和一个 GPT 磁盘映像启动 libkrun：
 
-启用时，客户机代理（`guest/progress-agent/src/cursor.rs`）寻找活动窗口 `WM_CLASS` 以 `steam_app_`
-开头的 Xwayland 显示；必须支持 XFixes 且有活动游戏窗口，不回退到根窗口。
-先用 `XFixesGetCursorImage` 获取初始位图，
-之后根据 XFixes 光标变更事件更新，不再定期轮询图像；`QueryPointer` 仅在需要时以不超过 60 Hz
-采样位置。仅发送变化：`cursor 0|1`、`cursor-image <w> <h> <xhot> <yhot> <base64 BGRA>` 与
-`cursor-pos <x> <y> <win_w> <win_h>`。位置及尺寸以焦点游戏 X 窗口客户区像素表示，而非 X 根窗口：
-窗口模式游戏的根窗口可能比客户区大。1×1 或全透明光标会隐藏，Wine 用它们表示游戏没有光标。
+- `p1 rootfs`（ext4，标签 `rootfs`）：Debian trixie 最小系统、客户机辅助层、Mesa Venus/zink、
+  DXMT 负载与（可选）Neptune 负载。启动器可以在保留 `p2` 的同时从最新的
+  `debian-rootfs.img` 重建 p1。
+- `p2 home`（ext4，标签 `home`）：Steam 安装、游戏与用户数据；启动时扩容。
 
-启动器在 `Progress.swift` 解析消息，经 `Window.swift` 传到 `Presenter.swift` 中的 `VMView`；
-它持有名为 `steamac.cursor-overlay`、`zPosition` 为 1000 的透明 `CALayer`。仅当游戏图层可见、
-客户机光标可见且位置已知时才显示；不受游戏图层和 Metal HUD 策略影响，wmtr 删除子图层时会重新附加。
-位图转换为 premultiplied-first `CGImage`。映射到视图前，位图和热点按 gamescope 的
-`--cursor-scale-height 720` 缩放：游戏窗口高度为 H 时，目标尺寸为
-`clamp(36 * floor(H / 720), 36, 256)` 像素。与 gamescope 一样，位图任一边超过目标尺寸时会缩小成
-目标正方形，热点坐标截断为整数；否则按目标尺寸 / 位图高度等比缩放，倍率不小于 1。
-X 窗口位置映射到当前远程游戏图层的实际绘制矩形（将 `drawableSize` 等比适配到图层，与 wmtr
-的几何一致），而非客户机画面，因此游戏图层与客户机 scanout 的尺寸或宽高比不同也不会使光标偏移。
-合成器负责最终视图缩放及透明度混合。
+内核命令行包含 `root=PARTLABEL=rootfs rw rootwait`、调优默认值
+`virtio_snd.msg_timeout_ms=10000 idle_poll_us=200 audit=0 zswap.enabled=0`，以及
+`steamac.*` 设置（`steamac.ssh`、`steamac.steam_client`、`steamac.gfx`、`steamac.gpu_mib`、
+`steamac.swap_mib`、`steamac.fex_eac`、`steamac.share`、`steamac.share_library`、`steamac.tz`、
+`steamac.clock24`、光标大小）。`/etc/fstab` 以 `x-systemd.growfs` 将 `PARTLABEL=home` 挂载到 `/home`。
 
-可见性跟随**游戏自己的光标**，不模拟 gamescope 的 3 秒空闲自动隐藏。Mac 光标策略不变：
-auto 模式在画面上隐藏，捕获期间也隐藏；tablet 模式及未捕获的 `--mouse capture` 可能同时显示
-Mac 光标和客户机覆盖光标。捕获鼠标用于视角控制本身不会隐藏游戏仍报告为可见的光标。
+`steamac-prepare-home.service` 在首次启动（或启动器创建新的空磁盘时）格式化并填充 home 分区。
+`getty@tty1` 自动以 `steam` 登录；shell 启动 `steamac-session`，后者启动用户 progress/clipboard
+代理，然后启动 `sway`（Wayland + Xwayland）。Sway 的自动启动运行 `steamac-steam`：
 
-MoltenVK 还修复空 SPIR-V 块中 discard 的 fragment 辅助函数
-（STEAMAC-1Q）。`host/moltenvk/repro/msl_helpers.c` 检查直接与嵌套辅助函数：
-丢弃像素保持透明且不写存储缓冲；存活像素正常渲染。
-它把用户定义的 `log10(float)` 辅助函数改名以避开 Metal 内建重载（STEAM-1R）；
-同一复现读回计算辅助函数结果，而非只看管线创建成功。
+1. `steamac-steam-bootstrap` 首次运行时下载/校验 Valve 的 ARM64 Steam 客户端。
+2. 启动前钩子按旧 `steam.service` 的相同顺序运行：`steam-profiles-wait`、
+   `steam-share-library`、`steam-fex-eac`、`steam-gfx-path`、`stage-d3dmetal-tool.py --boot`、
+   `steam-shader-defaults`、`steam-idle-screensaver`、`mac-clock-format`、`steam-title-defaults`。
+3. 启动选定的 Steam 客户端分支（`deck`、`deckbeta` 或 `frame`），带
+   `-gamepadui`（Frame 另带 `-deckard`），在没有记住账号时回退到公开 Deck 客户端登录。
 
-提交命令缓冲时，`vkCmdBindDescriptorSets` 的描述符集中有 `VK_NULL_HANDLE`
-（图形管线库允许）不再导致虚拟机崩溃（Counter-Strike 2 绑定五个集，第四个为空，STEAMAC-25）：
-与 RADV 一样，空集不绑定任何内容，也不占用动态偏移（`repro/invalid_usage.c`）。
+在设置中启用时，`steamac-swap.service` 按 `steamac.swap_mib=N` 配置 zram。
 
-片元输出的数值类型与颜色附件不一致时，Metal 原先会编译失败，管线绘制被跳过
-（DXVK 的一条 Left 4 Dead 2 管线把无符号输出写到 `R32_SINT` 附件，STEAMAC-2C；
-Vulkan 未定义这些值）。现在改用附件类型声明输出，写入其位模式（`repro/frag_output.c`）。
+## 宿主显示与音频路径
 
-顶点着色器读取管线未提供顶点属性的输入时，Metal 原先会编译失败（“missing from the vertex descriptor”），
-管线绘制被跳过（SCS Truck Simulator 的着色器从 location 1 读取 `in_var_NORMAL`，而管线未描述该属性，
-STEAMAC-2Y；Vulkan 未定义这些值）。现在这类输入读取零（`repro/vertex_input.c`）。
+- **Scanout**：`Renderer` 使用双缓冲 scanout 纹理，并在后台路径上传/写入，
+  而不是在上一命令缓冲区上阻塞主线程。`Presenter` 可以在不透明 DXMT 游戏层覆盖整个
+  视图时跳过 scanout 上传/绘制，并在该层隐藏或捕获之前追上（`scanoutCatchUp`）。
+  `DisplayBackend.Scanout.readyGeneration` 协调最新的就绪帧。
+- **呈现节奏**：客户机刷新率独立于 Mac 显示。启动器让一帧在屏幕上保持与该客户机帧
+  对应的完整显示刷新次数（均匀节奏），`FrameCap.swift` 导出
+  `steamac_game_present_interval` 用于可选的宿主帧率限制。
+  `wmtr_host.m` 在 DXMT 路径上以 `presentDrawable:afterMinimumDuration:` 应用该限制。
+- **渲染缩放**：`renderScale`（25–100%）缩放客户机显示器的像素尺寸；scanout 被放大到窗口，
+  可选使用 MetalFX 超分辨率。启用帧生成时，在呈现的帧上使用 MetalFX。
+- **音频**：virtio-snd → CoreAudio。`audio-layout` 在 WirePlumber 启动前读取 VirtIO 播放/采集映射
+  并写入 WirePlumber 规则，包括立体声播放/采集的独立时钟。内核命令行把 virtio-snd 控制超时提高到
+  10 秒，使缓慢的麦克风权限/启动不会卡住 PipeWire。按游戏阻止麦克风使用
+  `PULSE_PROP_steamac_block_record=1` 与 PipeWire Pulse 的 `block-record-stream` 规则。
 
-由浮点顶点格式提供的整数顶点着色器输入（BLUE REFLECTION: Second Light 以 `int4` 从 `Float3`/`Float4`
-属性读取 `BLENDINDICES1`，STEAMAC-3N）在 Metal 中编译失败（“cannot be read using MTLAttributeFormatFloat3”），
-角色不可见；现在以与格式兼容的类型读取属性并重新解释其位（`repro/vertex_input.c`）。通过带不可变 YCbCr
-采样器的辅助函数进行鲁棒采样不再编译失败（`is_null_texture`，STEAMAC-3W；`repro/texture_helpers.c`）。
-Metal 没有对应像素格式的 texel buffer view 返回 `VK_ERROR_FORMAT_NOT_SUPPORTED`，而不是使虚拟机进程中止
-（Uncharted，STEAMAC-3Q；`repro/texel_buffer.c`）；宽度超过 Metal 2^28 个纹素的 texel buffer view 返回 `VK_ERROR_OUT_OF_DEVICE_MEMORY`，而不是在 Metal 描述符校验中中止（STEAMAC-9E/79）。图形管线失败时记录每个阶段的入口点、着色器哈希与反射接口，
-用于没有 MSL 的链接错误和编译器错误。
+## DXMT、Vulkan 与兼容性辅助工具
 
-SteamOS 根文件系统不动：所有改动来自 initramfs 与层。因此
-官方 Valve 更新（RAUC + atomupd）装进另一槽并正常回滚——已用 20260922 → 20260928 更新与回滚验证。
+- **仅 KosmicKrisp**：MoltenVK 与 `--vulkan-driver moltenvk` 已移除。所有 Vulkan 工作都经
+  Venus → virglrenderer → KosmicKrisp → Metal。
+- **默认 DXMT**：`Allow DXMT` 默认开启。`steam-dxmt-tool` 在已安装的 Proton 之上构建精简的兼容工具
+  （ARM64EC 基于 Proton 11 ARM64，x86-64 基于 Proton 10.0）；
+  `steam-compat-default` 将 DXMT 游戏分配给匹配的工具。`steam-gfx-path` 恢复旧版替换层中
+  的 Proton 文件。D3D12 与原生 Vulkan 仍走 Venus；DXMT 处理 D3D11/D3D10。DXMT 的进程内执行器
+  不是虚拟机安全边界。
+- **GPTK（可选）**：`host/virglrenderer` 的 Neptune/D3DMetal 适配器 + 客户机负载，可按次启动
+  或在设置 → 高级中启用。
+- **按游戏 GPU 身份**：配置可以设置 `STEAMAC_GPU_VENDOR=amd|nvidia`；
+  `steam-title-defaults` 将其映射为 `DXVK_CONFIG`/`DXMT_CONFIG` 的 `dxgi.customVendorId` /
+  `customDeviceId` / `customDeviceDesc`。Mesa 补丁
+  `0009-venus-per-game-gpu-identity.patch` 让 Venus 物理设备向游戏报告选定的 PCI 身份。
+  补丁 `0010-venus-DOOM-Eternal-optional-device-features.patch` 与
+  `/usr/lib/steamac/doom-eternal` 处理 DOOM Eternal 的启动器/功能请求。
+- **标题默认值**：`steam-title-defaults` 维护内置启动选项条目（龙之信条 2、PRAGMATA、DOOM Eternal）
+  与配置提供的环境变量词，保留用户在 Steam 中的修改，并在驱动不再支持所需功能时恢复先前值。
+- **EAC / FEX-EAC**：`steam-fex-eac`（在启用实验性支持时也由 `steamac-steam` 运行）、`eac-launch`
+  与 `fex-eac/` 脚本准备、构建并安装 StonkGuy/FEX 的 `eac-2611` 到 Steam 的 FEX 兼容工具中；
+  `steamac-fex-build.service` 可以作为用户单元运行构建。这是实验性的，依赖 Steam 的 FEX 工具与 EAC Runtime。
+- **GE-Proton**：`/usr/local/bin/steamac-ge-proton` 从 GitHub 下载最新的 GE-Proton 发行版到
+  `~/.local/share/Steam/compatibilitytools.d`。
+- **zram / 调优**：`steamac-swap` 使用内核的 LZ4 后端配置 zram；
+  `/etc/sysctl.d/90-steamac-perf.conf` 与 `/etc/tmpfiles.d/99-steamac-perf.conf` 应用虚拟机
+  内存/THP 碎片整理调优。
 
-层中的 Venus ICD 只链接 SteamOS 更新会保留的 soname（`guest/mesa/container/verify.sh` 的
-`check_stable_needed`），不使用 libdisplay-info。SteamOS 0.6.0（preview 频道，20261020）把
-`libdisplay-info.so.1` 换成了 `.so.3`：1.9.7 的 ICD 无法加载，gamescope 找不到 Vulkan 设备，虚拟机停在
-“Starting Steam client”（STEAMAC-72）。已用 stable → preview 更新到 20261020（0.6.0）验证：更新后的槽位能启动 Steam。
+## 有意不包含的内容
+
+Sparkle 自动更新、Sentry 崩溃报告、游戏统计、桌面模式/Plasma/gamescope、
+A/B SteamOS 槽位与 initramfs，以及 MoltenVK 均不属于本分支。VR 宿主与客户机
+运行时也尚未实现（仅存在共享接口头文件）。
