@@ -19,7 +19,7 @@ SteamOS 才会启动。宿主需要 macOS 27 或更新版本，并使用 KosmicK
 | `host/launcher/` | `steamac-vm`（Swift/AppKit）：启动窗口、Metal 窗口、MetalFX 超分辨率、可选帧生成、渲染缩放、DXMT 帧率限制、启动/关机覆盖层、输入/控制器（uinput/HID 直通）、音频、剪贴板、浏览器链接转发、共享文件夹、网络、SSH、挂起、设置 |
 | `host/vrhost/` | 仅 `include/vrlink.h`（接口头文件）。VR 宿主实现尚未包含在此分支中。 |
 | `guest/kernel/` | Linux 7.2.9，全部内置（`CONFIG_MODULES=n`）、4K 页、用于 FEX 的 Apple TSO、uinput/hidraw/hid-playstation、virtio-snd 修复、自适应空闲轮询；配置在 `config/` 与生成的 `config-steamac` |
-| `guest/debian/` | Debian trixie 最小覆盖层：`gamescope` DRM 会话（`gamescope-session`、`gamescope-onready`、`gamescope-cleanup`、光标资源）以及旧版 `sway` + Xwayland 回退、自动登录、`steamac-session`、`steamac-steam`、`steamac-steam-bootstrap`、`steamac-prepare-home`、`steamac-mount-share`、`steamac-swap`、`steamac-open-url`/`xdg-open` 浏览器转发、networkd/SSH/swap/share 单元、PipeWire 麦克风规则、sysctl/THP 调优、`steamac-ge-proton` |
+| `guest/debian/` | Debian trixie 最小覆盖层：`gamescope` DRM 会话（`gamescope-session`、`gamescope-onready`、`gamescope-cleanup`、光标资源）、自动登录、`steamac-session`、`steamac-steam`、`steamac-steam-bootstrap`、`steamac-prepare-home`、`steamac-mount-share`、`steamac-swap`、`steamac-open-url`/`xdg-open` 浏览器转发、networkd/SSH/swap/share 单元、PipeWire 麦克风规则、sysctl/THP 调优、`steamac-ge-proton` |
 | `guest/layer/` | 烘焙进 Debian rootfs 的客户机辅助脚本与单元：`steam-*` 钩子、`steam-title-defaults`、`steam-fex-eac`、`eac-launch`、`fex-eac/`、`doom-eternal`、`audio-layout`、`mac-clock-format`、`steam.service` / `gamescope-session` 用户单元、progress agent 单元 |
 | `guest/mesa/` | 用于 aarch64 与 x86_64/i386 的 Venus/zink Mesa ICD；`patches/` 中的本地 Venus/zink 补丁（0003–0010） |
 | `guest/progress-agent/` | Rust `fx-progress-agent`：`fx.progress` 进度/会话协议、剪贴板、手柄 HID、睡眠/唤醒、时钟同步、内存回收 |
@@ -43,10 +43,10 @@ SteamOS 才会启动。宿主需要 macOS 27 或更新版本，并使用 KosmicK
 `steamac.clock24`、光标大小）。`/etc/fstab` 以 `x-systemd.growfs` 将 `PARTLABEL=home` 挂载到 `/home`。
 
 `steamac-prepare-home.service` 在首次启动（或启动器创建新的空磁盘时）格式化并填充 home 分区。
-`getty@tty1` 自动以 `steam` 登录；shell 运行 `steamac-session`，后者默认启动用户
-`gamescope-session.target`（当内核命令行包含 `steamac.session=sway` 时则启动旧版 `sway` 会话）。
+`getty@tty1` 自动以 `steam` 登录；shell 运行 `steamac-session`，后者启动用户
+`gamescope-session.target`。
 
-在 gamescope 模式下：
+会话细节：
 
 - `gamescope-session.service`（`Type=notify`）运行 `/usr/lib/steamos/gamescope-session`：
   `/usr/games/gamescope --backend drm --steam --keep-alive --xwayland-count 2 ... -- /usr/lib/steamos/gamescope-onready`。
@@ -63,8 +63,6 @@ SteamOS 才会启动。宿主需要 macOS 27 或更新版本，并使用 KosmicK
   `DISPLAY=:0`；剪贴板代理同时处理两个 gamescope Xwayland 服务器。
 - `/etc/steamac/gamescope-session.conf` 可以覆盖 `STEAMAC_GAMESCOPE_BACKEND`、
   `STEAMAC_GAMESCOPE_MANGOAPP` 或 `STEAMAC_GAMESCOPE_EXTRA_ARGS`。
-- 旧版 `sway` 路径（`steamac.session=sway`）保留旧的 `sway` 配置，并由 sway 的自动启动运行
-  `steamac-steam`；它仅作为回滚/调试回退。
 - 桌面模式仍然不包含在内（没有 Plasma 或其他嵌套桌面）。
 
 `steamac-swap.service` 在设置中启用时按 `steamac.swap_mib=N` 配置 zram。

@@ -1,7 +1,7 @@
 # Contributing
 
 Thanks for helping. `steamac-debian` is a fork of [fxgl/steamac](https://github.com/fxgl/steamac)
-that runs a minimal Debian trixie guest with a `gamescope` DRM session (legacy `sway` fallback)
+that runs a minimal Debian trixie guest with a `gamescope` DRM session
 and keeps KosmicKrisp + DXMT (no MoltenVK, Sparkle, Sentry, game statistics or Desktop Mode). Contributions, game reports and translations
 are welcome.
 

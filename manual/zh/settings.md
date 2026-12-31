@@ -39,8 +39,7 @@
 
 - 按 Ctrl+Option 释放鼠标（Ctrl+Cmd+G 切换）；在获得焦点的游戏中单击可捕获指针。
 - **光标大小**：小、中、标准/默认、大、超大，默认为小。映射到 `steamac.cursor_scale_height`，
-  gamescope 使用对应的 `--cursor-scale-height` / 光标 PNG；旧版 sway 回退将其映射为
-  `XCURSOR_SIZE`（`WLR_NO_HARDWARE_CURSORS=1`）。
+  gamescope 使用对应的 `--cursor-scale-height` / 光标 PNG。
 - 虚拟控制器开关；物理控制器选择；每个控制器的玩家徽标；更多控制器作为玩家 2–4；
   A/B 与 X/Y 互换；死区；实时输入测试。
 - 在支持时直通 DualSense 作为真实 HID 设备（触摸板、运动传感器、灯光、振动）。

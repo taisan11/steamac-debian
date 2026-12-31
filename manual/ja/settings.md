@@ -46,8 +46,7 @@
 - Ctrl+Option でマウスを解放 (Ctrl+Cmd+G で切り替え)。フォーカス中のゲームではクリックでポインターを
   キャプチャします。
 - **Cursor size**: Small、Medium、Standard/Default、Large、Extra large（既定は Small）。`steamac.cursor_scale_height` に対応し、
-  gamescope は対応する `--cursor-scale-height` / カーソル PNG を使います。レガシーな sway フォールバックでは
-  `XCURSOR_SIZE` (`WLR_NO_HARDWARE_CURSORS=1`) に対応します。
+  gamescope は対応する `--cursor-scale-height` / カーソル PNG を使います。
 - 仮想コントローラーのオン/オフ、使用する物理コントローラーの選択、コントローラーごとのプレイヤー
   バッジ、追加コントローラーをプレイヤー 2–4 として使用、A/B と X/Y の入れ替え、デッドゾーン、ライブ
   入力テスト。

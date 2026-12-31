@@ -49,8 +49,7 @@
 
 - Освободить мышь — Ctrl+Option (Ctrl+Cmd+G переключает); в игре в фокусе клик захватывает указатель.
 - **Cursor size**: Small, Medium, Standard/Default, Large, Extra large (по умолчанию — Small). Соответствует
-  `steamac.cursor_scale_height`; gamescope использует соответствующие `--cursor-scale-height` / PNG-курсор,
-  а запасной вариант со старым sway сопоставляет его с `XCURSOR_SIZE` (`WLR_NO_HARDWARE_CURSORS=1`).
+  `steamac.cursor_scale_height`; gamescope использует соответствующие `--cursor-scale-height` / PNG-курсор.
 - Виртуальный контроллер вкл/выкл; выбор физического контроллера; значок игрока у каждого контроллера;
   дополнительные контроллеры как игроки 2–4; замена A/B и X/Y; мёртвая зона; живой тест ввода.
 - Проброс DualSense как настоящего HID-устройства (тачпад, движение, подсветка, вибрация), когда

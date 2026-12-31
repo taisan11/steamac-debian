@@ -86,7 +86,7 @@ scripts/debian/build-mesa.sh    # Mesa Venus + zink (needs Docker; also used by 
 `scripts/debian/build.sh` 在 arm64 Debian trixie 容器中运行 `scripts/debian/in-container.sh`
 （Docker 或 Apple `container`；`STEAMAC_RUNNER=container|docker`）。它安装
 `scripts/debian/config.env` 中的软件包列表（保持最小：systemd、来自 `trixie-backports` contrib 的
-gamescope、Xwayland、PipeWire/WirePlumber、SSH、Steam 运行时库、旧版 `sway` 回退，以及用于 FEX 的构建工具
+gamescope、Xwayland、PipeWire/WirePlumber、SSH、Steam 运行时库，以及用于 FEX 的构建工具
 `clang cmake ninja-build lld git pkg-config`），应用 `guest/debian/overlay`，安装 `guest/layer/usr` 中的辅助脚本/单元，
 在可用时加入 Venus Mesa 树与 DXMT 负载，然后写入：
 

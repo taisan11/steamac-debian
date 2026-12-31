@@ -50,8 +50,7 @@
 - **KosmicKrisp のみ、macOS 27+**: MoltenVK は削除されました。ランチャーとゲストは macOS 27 以降の Mac が
   必要です (古い macOS でのホストビルドは、開発用に明示的に上書きしない限り拒否されます)。
 - **Desktop Mode なし**: Plasma や一般的なデスクトップセッションはありません。ゲストは `gamescope`
-  (DRM バックエンド、`--steam` 統合) と Xwayland の下で Steam Big Picture を実行します。レガシーな
-  `sway` セッションは `steamac.session=sway` のフォールバックにすぎません。
+  (DRM バックエンド、`--steam` 統合) と Xwayland の下で Steam Big Picture を実行します。
 - **Gamescope ランタイム**: `trixie-backports` contrib の gamescope 3.16.22 arm64 パッケージと Debian の
   セッション配線はスクリプトテストとイメージビルドでカバーされていますが、Big Picture セッション全体、
   オーバーレイ、DXMT と gamescope の組み合わせはまだ Mac 上でのエンドツーエンド検証が必要です。

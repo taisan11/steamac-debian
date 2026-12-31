@@ -56,7 +56,7 @@
 
   <h2>What is different from upstream</h2>
   <div class="grid">
-    <div class="card"><h3>Debian minimal + gamescope</h3><p>Debian trixie guest (single rootfs + home GPT disk), <code>gamescope</code> DRM session (3.16.22 from trixie-backports) with <code>--steam</code> integration and Xwayland; Steam Big Picture only, booted from the <strong>Start SteamOS</strong> button. Legacy <code>sway</code> fallback; no Plasma, Desktop Mode, initramfs or A/B slots.</p></div>
+    <div class="card"><h3>Debian minimal + gamescope</h3><p>Debian trixie guest (single rootfs + home GPT disk), <code>gamescope</code> DRM session (3.16.22 from trixie-backports) with <code>--steam</code> integration and Xwayland; Steam Big Picture only, booted from the <strong>Start SteamOS</strong> button. No Plasma, Desktop Mode, initramfs or A/B slots.</p></div>
     <div class="card"><h3>KosmicKrisp only</h3><p>MoltenVK is removed. All Vulkan goes through Venus to KosmicKrisp (Metal 4) on macOS 27+.</p></div>
     <div class="card"><h3>DXMT by default</h3><p>D3D11/D3D10 games use DXMT via wmtr and <code>libwmtr_host.dylib</code> (ARM64EC + x86-64 thin Proton tools). Per-game profiles can select Vulkan.</p></div>
     <div class="card"><h3>Display &amp; audio</h3><p>Double-buffered async scanout upload, skip scanout under an opaque game layer, MetalFX super resolution / 2× frame generation, render scale (25–100%), host DXMT frame caps, tuned virtio-snd / PipeWire audio layout.</p></div>

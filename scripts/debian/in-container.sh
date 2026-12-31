@@ -60,10 +60,10 @@ useradd -m -s /bin/bash steam || true
 usermod -aG video,render,input,audio steam
 echo 'steam:steam' | chpasswd
 
-# --- overlay (autologin, gamescope session, fallback sway session, Steam bootstrap, networkd, mesa env)
+# --- overlay (autologin, gamescope session, Steam bootstrap, networkd, mesa env)
 cp -a "$REPO/guest/debian/overlay/." /
 chmod 0755 /usr/local/bin/steamac-* /usr/local/bin/xdg-open /usr/lib/steamos/gamescope-* 2>/dev/null || true
-chmod 0644 /etc/sway/config /etc/systemd/network/20-wired.network
+chmod 0644 /etc/systemd/network/20-wired.network
 chown -R 1000:1000 /home/steam
 mkdir -p /usr/share/steamac/home-skel/steam
 cp -a "$REPO/guest/debian/overlay/home/steam/." /usr/share/steamac/home-skel/steam/

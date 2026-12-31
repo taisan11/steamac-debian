@@ -49,7 +49,7 @@
 - **仅 KosmicKrisp，macOS 27+**：MoltenVK 已移除；启动器和客户机需要运行
   macOS 27 或更新版本的 Mac（除非为开发显式覆盖，否则会拒绝在较旧 macOS 上构建宿主）。
 - **无桌面模式**：没有 Plasma 或通用桌面会话。客户机在 `gamescope`（DRM 后端、`--steam` 集成）
-  下通过 Xwayland 运行 Steam Big Picture；旧版 `sway` 会话仅作为 `steamac.session=sway` 回退。
+  下通过 Xwayland 运行 Steam Big Picture。
 - **Gamescope 运行时**：来自 trixie-backports contrib 的 gamescope 3.16.22 arm64 软件包和
   Debian 会话接入已由脚本测试和映像构建覆盖；完整的 Big Picture 会话、叠加层以及 DXMT/gamescope
   交互仍需在 Mac 上进行端到端验证。

@@ -19,8 +19,8 @@ Transport: the virtio-console port `fx.clipboard`, framed binary messages (`HELL
 `SET` with sequence numbers / `ACK`; `host/launcher/Sources/steamac-vm/Clipboard.swift`,
 `guest/progress-agent/src/clipboard.rs`). In the guest the user service
 `fx-clipboard-agent.service` (`fx-progress-agent clipboard`, started by `steamac-session`) owns and
-watches `CLIPBOARD` on the guest Xwayland displays (gamescope `:0` Steam / `:1` games, or the
-legacy sway Xwayland; XFixes; TARGETS, UTF8_STRING,
+watches `CLIPBOARD` on the guest gamescope Xwayland displays (`:0` Steam / `:1` games; XFixes;
+TARGETS, UTF8_STRING,
 text/plain;charset=utf-8, TEXT, STRING, image/png, INCR above 256 KiB). Echo suppression is by
 content, so one copy is one transfer. The selection present when a display appears is not sent to
 the Mac; the shared content is offered there instead. `--control-fifo` has `chord KEYCODE ctrl`

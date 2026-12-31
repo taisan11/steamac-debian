@@ -1,7 +1,7 @@
 #!/bin/bash
-# Start Steam Big Picture inside the gamescope session (systemd user steam.service, or a
-# manual/sway fallback): bootstrap Valve's ARM64 client on first run, apply the layer's
-# pre-start hooks, select the client branch/sign-in mode, then run Steam.
+# Start Steam Big Picture inside the gamescope session (systemd user steam.service):
+# bootstrap Valve's ARM64 client on first run, apply the layer's pre-start hooks, select the
+# client branch/sign-in mode, then run Steam.
 set -euo pipefail
 
 STEAMROOT="$HOME/.local/share/Steam"

@@ -90,7 +90,7 @@ scripts/debian/build-mesa.sh    # Mesa Venus + zink (needs Docker; also used by 
 (Docker или Apple `container`; `STEAMAC_RUNNER=container|docker`). Он устанавливает список пакетов из
 `scripts/debian/config.env` (минимальный: systemd, gamescope из contrib `trixie-backports` с закреплённой
 версией `GAMESCOPE_VERSION=3.16.22+ds-1~bpo13+1`, Xwayland, пакеты `x11-xserver-utils` и `xkb-data`,
-PipeWire/WirePlumber, SSH, библиотеки Steam runtime, запасной вариант со старым `sway` и инструменты сборки
+PipeWire/WirePlumber, SSH, библиотеки Steam runtime и инструменты сборки
 `clang cmake ninja-build lld git pkg-config` для FEX), применяет
 `guest/debian/overlay`, устанавливает вспомогательные скрипты/юниты из `guest/layer/usr`, добавляет
 дерево Mesa Venus и нагрузку DXMT, если она доступна, затем записывает:

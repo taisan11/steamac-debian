@@ -1,6 +1,5 @@
 #!/bin/sh
-# Start the Steam Big Picture session on tty1: gamescope DRM session by default, or the
-# legacy sway session when the kernel command line has steamac.session=sway.
+# Start the Steam Big Picture session on tty1 under the gamescope DRM session.
 uid=$(id -u)
 export XDG_RUNTIME_DIR="/run/user/$uid"
 i=0
@@ -8,12 +7,9 @@ while [ ! -d "$XDG_RUNTIME_DIR" ] && [ "$i" -lt 100 ]; do i=$((i + 1)); sleep 0.
 export XDG_SESSION_TYPE=wayland
 export XDG_CURRENT_DESKTOP=gamescope
 export LANG=C.UTF-8 LC_ALL=C.UTF-8
-session=gamescope
 # Follow the Mac's time zone (steamac.tz=Zone): inherited by gamescope, Steam and games.
 for word in $(cat /proc/cmdline); do
     case "$word" in
-        steamac.session=sway) session=sway ;;
-        steamac.session=gamescope) session=gamescope ;;
         steamac.tz=*)
             zone=${word#steamac.tz=}
             case "$zone" in
@@ -31,29 +27,6 @@ export MESA_GL_VERSION_OVERRIDE=4.6 MESA_GLSL_VERSION_OVERRIDE=460
 # Wait for the user manager's bus before asking it to start session services.
 i=0
 while [ ! -S "$XDG_RUNTIME_DIR/bus" ] && [ "$i" -lt 50 ]; do i=$((i + 1)); sleep 0.1; done
-
-if [ "$session" = sway ]; then
-    # Legacy fallback (steamac.session=sway): sway + Xwayland, Steam started from sway's config.
-    # virtio-gpu's hardware cursor plane is not part of the scanout the launcher captures:
-    # draw the cursor into the scene (software cursor) with a known cursor theme.
-    export WLR_NO_HARDWARE_CURSORS=1
-    export XCURSOR_THEME=Adwaita
-    cursor_preset=0
-    for word in $(cat /proc/cmdline); do
-        case "$word" in steamac.cursor_scale_height=*) cursor_preset=${word#*=} ;; esac
-    done
-    case "$cursor_preset" in
-        0) XCURSOR_SIZE=24 ;;
-        30) XCURSOR_SIZE=48 ;;
-        240) XCURSOR_SIZE=108 ;;
-        360) XCURSOR_SIZE=72 ;;
-        720) XCURSOR_SIZE=36 ;;
-        *) XCURSOR_SIZE=24 ;;
-    esac
-    export XCURSOR_SIZE
-    systemctl --user start fx-progress-agent.service fx-clipboard-agent.service 2>/dev/null || true
-    exec dbus-run-session -- sway --config /etc/sway/config
-fi
 
 # gamescope session: hand the timezone to the user manager and start the target.
 if [ -n "${TZ:-}" ]; then

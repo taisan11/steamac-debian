@@ -60,7 +60,7 @@ Settings → Advanced → Steam client (次回起動に反映) または `--stea
 ダウンロードし (クライアントごとに `~/.cache/steamac-client-<client>.zip` にキャッシュ)、SHA-256 を検証
 します。後からクライアントを切り替えると、Steam 内で別のクライアントがダウンロードされます (進捗は
 起動オーバーレイに表示)。Debian ゲストは systemd ユーザーユニット `steam.service` から Steam を起動します
-(既定では `gamescope-session.target` 内、旧 `sway` フォールバックは `steamac.session=sway`)。`steamac-steam` が
+(`gamescope-session.target` 内)。`steamac-steam` が
 Steam 起動前に同じ開始前フック (`steam-profiles-wait`、`steam-share-library`、`steam-fex-eac`、`steam-gfx-path`、
 `steam-shader-defaults`、`steam-idle-screensaver`、`mac-clock-format`、`steam-title-defaults`) を実行します。
 

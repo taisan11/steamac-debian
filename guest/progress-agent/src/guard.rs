@@ -118,7 +118,7 @@ fn victim(manager: &Path, proc: &Path, min_kib: u64) -> Option<Victim> {
     largest(games.collect()).or_else(|| largest(desktop_processes(manager, proc)))
 }
 
-/// The user manager that runs the session (sway/Steam in this Debian guest; gamescope on SteamOS).
+/// The user manager that runs the session (Steam and gamescope in this Debian guest).
 fn session_manager() -> Option<PathBuf> {
     let below = |dir: PathBuf, prefix: &'static str| {
         fs::read_dir(dir).into_iter().flatten().flatten().map(|e| e.path())

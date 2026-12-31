@@ -51,8 +51,7 @@
   macOS 27 or newer (host build on older macOS is refused unless explicitly overridden for
   development).
 - **No Desktop Mode**: there is no Plasma or general desktop session. The guest runs Steam Big
-  Picture under `gamescope` (DRM backend, `--steam` integration) with Xwayland; the legacy `sway`
-  session is only a `steamac.session=sway` fallback.
+  Picture under `gamescope` (DRM backend, `--steam` integration) with Xwayland.
 - **Gamescope runtime**: the gamescope 3.16.22 arm64 package from trixie-backports contrib and
   the Debian session wiring are covered by script tests and image builds; the full Big Picture
   session, overlays and DXMT/gamescope interaction still need end-to-end verification on a Mac.

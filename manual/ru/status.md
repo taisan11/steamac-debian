@@ -48,8 +48,7 @@
 - **Только KosmicKrisp, macOS 27+**: MoltenVK удалён; лаунчер и гость требуют Mac на macOS 27 или новее
   (сборка хоста на более старой macOS отклоняется, если явно не переопределить для разработки).
 - **Нет Desktop Mode**: нет Plasma или обычного рабочего стола. Гость запускает Steam Big
-  Picture под `gamescope` (DRM-бэкенд, интеграция `--steam`) с Xwayland; старый сеанс `sway`
-  остаётся только запасным вариантом при `steamac.session=sway`.
+  Picture под `gamescope` (DRM-бэкенд, интеграция `--steam`) с Xwayland.
 - **Среда выполнения gamescope**: arm64-пакет gamescope 3.16.22 из contrib `trixie-backports` и
   интеграция сеанса в Debian покрыты тестами скриптов и сборкой образа; полный сеанс Big Picture,
   оверлеи и взаимодействие DXMT/gamescope всё ещё требуют сквозной проверки на Mac.

@@ -58,8 +58,7 @@ Choose the client in Settings → Advanced → Steam client (applies next start)
 The bootstrap (`steamac-steam-bootstrap`) downloads the manifest for the selected client directly on first run
 (cached per client under `~/.cache/steamac-client-<client>.zip`) and verifies its SHA-256. Switching clients
 later downloads the other client inside Steam (progress is shown in the boot overlay). The Debian guest runs
-Steam from the systemd user unit `steam.service` (inside `gamescope-session.target` by default; the legacy
-`sway` fallback is selected with `steamac.session=sway`). `steamac-steam` runs the same pre-start hooks
+Steam from the systemd user unit `steam.service` (inside `gamescope-session.target`). `steamac-steam` runs the same pre-start hooks
 (`steam-profiles-wait`, `steam-share-library`, `steam-fex-eac`, `steam-gfx-path`, `steam-shader-defaults`,
 `steam-idle-screensaver`, `mac-clock-format`, `steam-title-defaults`) before launching Steam.
 

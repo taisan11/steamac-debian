@@ -18,8 +18,7 @@ DRM セッションの下で Steam Big Picture として直接起動します。
 - **Debian ゲスト・Big Picture のみ**: Debian trixie minimal を単一の rootfs + home GPT ディスク (ext4) で運用。
   Desktop Mode、Plasma、A/B スロット、initramfs はありません。`gamescope` DRM セッション
   (`trixie-backports` contrib の 3.16.22) が `--steam` 統合付きで Steam Big Picture を実行します。
-  SteamOS はランチャーの Start ウィンドウで **Start SteamOS** を押した後にのみ起動します。レガシーな
-  `sway` セッションは `steamac.session=sway` で利用できます。
+  SteamOS はランチャーの Start ウィンドウで **Start SteamOS** を押した後にのみ起動します。
 - **DXMT が既定**: Windows ゲームは既定で DXMT (D3D11/10 を Metal へ直接変換) を使用し、ゲーム別プロファイルで
   Vulkan を選択できます。ホスト実行系は `wmtr` (`libwmtr_host.dylib`)、DXMT はゲストペイロードに同梱です。
 - **軽量なホストとカーネル**: クラッシュレポート (Sentry)、問題レポート、Moonlight ストリーミング、GPTK、ゲーム統計、

@@ -20,7 +20,7 @@ uses KosmicKrisp (Metal 4) as its only host Vulkan driver. DXMT is the default W
 | `host/launcher/` | `steamac-vm` (Swift/AppKit): Start window, Metal window, MetalFX super resolution, optional frame generation, render scale, DXMT frame cap, boot/shutdown overlay, input/controllers (uinput/HID passthrough), audio, clipboard, browser-link forwarding, shared folder, network, SSH, suspend, settings |
 | `host/vrhost/` | Only `include/vrlink.h` (interface header). The VR host implementation is not part of this fork yet. |
 | `guest/kernel/` | Linux 7.2.9, everything built in (`CONFIG_MODULES=n`), 4K pages, Apple TSO for FEX, uinput/hidraw/hid-playstation, virtio-snd fixes, adaptive idle polling; config in `config/` and generated `config-steamac` |
-| `guest/debian/` | Debian trixie minimal overlay: `gamescope` DRM session (`gamescope-session`, `gamescope-onready`, `gamescope-cleanup`, cursor assets) plus legacy `sway` + Xwayland fallback, autologin, `steamac-session`, `steamac-steam`, `steamac-steam-bootstrap`, `steamac-prepare-home`, `steamac-mount-share`, `steamac-swap`, `steamac-open-url`/`xdg-open` browser forwarding, networkd/SSH/swap/share units, PipeWire microphone rule, sysctl/THP tuning, `steamac-ge-proton` |
+| `guest/debian/` | Debian trixie minimal overlay: `gamescope` DRM session (`gamescope-session`, `gamescope-onready`, `gamescope-cleanup`, cursor assets), autologin, `steamac-session`, `steamac-steam`, `steamac-steam-bootstrap`, `steamac-prepare-home`, `steamac-mount-share`, `steamac-swap`, `steamac-open-url`/`xdg-open` browser forwarding, networkd/SSH/swap/share units, PipeWire microphone rule, sysctl/THP tuning, `steamac-ge-proton` |
 | `guest/layer/` | Guest helper scripts and units baked into the Debian rootfs: `steam-*` hooks, `steam-title-defaults`, `steam-fex-eac`, `eac-launch`, `fex-eac/`, `doom-eternal`, `audio-layout`, `mac-clock-format`, `steam.service` / `gamescope-session` user units, progress agent units |
 | `guest/mesa/` | Venus/zink Mesa ICDs for aarch64 and x86_64/i386; local Venus/zink patches in `patches/` (0003–0010) |
 | `guest/progress-agent/` | Rust `fx-progress-agent`: `fx.progress` progress/session protocol, clipboard, gamepad HID, sleep/wake, clock sync, memory reclaim |
@@ -46,10 +46,9 @@ The kernel command line includes `root=PARTLABEL=rootfs rw rootwait`, the tuned 
 
 `steamac-prepare-home.service` formats and populates the home partition on first boot (or when a
 new empty disk is created by the launcher). `getty@tty1` autologins as `steam`; the shell runs
-`steamac-session`, which starts the user `gamescope-session.target` by default (or the legacy
-`sway` session when the kernel command line contains `steamac.session=sway`).
+`steamac-session`, which starts the user `gamescope-session.target`.
 
-In gamescope mode:
+Session details:
 
 - `gamescope-session.service` (`Type=notify`) runs `/usr/lib/steamos/gamescope-session`:
   `/usr/games/gamescope --backend drm --steam --keep-alive --xwayland-count 2 ... -- /usr/lib/steamos/gamescope-onready`.
@@ -68,8 +67,6 @@ In gamescope mode:
   target and receive `DISPLAY=:0`; the clipboard agent handles both gamescope Xwayland servers.
 - `/etc/steamac/gamescope-session.conf` can override `STEAMAC_GAMESCOPE_BACKEND`,
   `STEAMAC_GAMESCOPE_MANGOAPP` or `STEAMAC_GAMESCOPE_EXTRA_ARGS`.
-- The legacy `sway` path (`steamac.session=sway`) keeps the old `sway` config and starts
-  `steamac-steam` from sway's autostart; it is only a rollback/debug fallback.
 - Desktop Mode is still absent (no Plasma or other nested desktop).
 
 `steamac-swap.service` configures zram from `steamac.swap_mib=N` when enabled in Settings.

@@ -20,7 +20,7 @@ Vulkan ドライバーとして KosmicKrisp (Metal 4) のみを使用します�
 | `host/launcher/` | `steamac-vm` (Swift/AppKit): Start ウィンドウ、Metal ウィンドウ、MetalFX super resolution、任意のフレーム生成、render scale、DXMT フレーム上限、起動/終了オーバーレイ、入力/コントローラー (uinput/HID パススルー)、音声、クリップボード、ブラウザーリンク転送、共有フォルダー、ネットワーク、SSH、サスペンド、設定 |
 | `host/vrhost/` | `include/vrlink.h` (インターフェースヘッダー) のみ。VR ホストの実装はまだこのフォークに含まれていません。 |
 | `guest/kernel/` | Linux 7.2.9、すべて組み込み (`CONFIG_MODULES=n`)、4K ページ、FEX 用の Apple TSO、uinput/hidraw/hid-playstation、virtio-snd 修正、適応的アイドルポーリング。設定は `config/` と生成された `config-steamac` |
-| `guest/debian/` | Debian trixie 最小オーバーレイ: `gamescope` DRM セッション (`gamescope-session`、`gamescope-onready`、`gamescope-cleanup`、カーソルアセット)、およびフォールバック用のレガシーな `sway` + Xwayland、自動ログイン、`steamac-session`、`steamac-steam`、`steamac-steam-bootstrap`、`steamac-prepare-home`、`steamac-mount-share`、`steamac-swap`、`steamac-open-url`/`xdg-open` によるブラウザーリンク転送、networkd/SSH/swap/share ユニット、PipeWire マイクルール、sysctl/THP チューニング、`steamac-ge-proton` |
+| `guest/debian/` | Debian trixie 最小オーバーレイ: `gamescope` DRM セッション (`gamescope-session`、`gamescope-onready`、`gamescope-cleanup`、カーソルアセット)、自動ログイン、`steamac-session`、`steamac-steam`、`steamac-steam-bootstrap`、`steamac-prepare-home`、`steamac-mount-share`、`steamac-swap`、`steamac-open-url`/`xdg-open` によるブラウザーリンク転送、networkd/SSH/swap/share ユニット、PipeWire マイクルール、sysctl/THP チューニング、`steamac-ge-proton` |
 | `guest/layer/` | Debian rootfs に焼き込まれるゲストヘルパースクリプトとユニット: `steam-*` フック、`steam-title-defaults`、`steam-fex-eac`、`eac-launch`、`fex-eac/`、`doom-eternal`、`audio-layout`、`mac-clock-format`、`steam.service` / `gamescope-session` ユーザーユニット、progress agent ユニット |
 | `guest/mesa/` | aarch64 と x86_64/i386 向けの Venus/zink Mesa ICD。`patches/` にローカル Venus/zink パッチ (0003–0010) |
 | `guest/progress-agent/` | Rust の `fx-progress-agent`: `fx.progress` 進捗/セッションプロトコル、クリップボード、ゲームパッド HID、スリープ/ウェイク、時計同期、メモリ回収 |
@@ -44,10 +44,9 @@ Vulkan ドライバーとして KosmicKrisp (Metal 4) のみを使用します�
 
 `steamac-prepare-home.service` が初回起動時 (またはランチャーが新しい空のディスクを作成したとき) に home
 パーティションをフォーマットして内容を用意します。`getty@tty1` は `steam` として自動ログインし、シェルが
-`steamac-session` を起動します。`steamac-session` は既定でユーザー用の `gamescope-session.target` を起動します
-(カーネルコマンドラインに `steamac.session=sway` が含まれる場合はレガシーな `sway` セッションを起動します)。
+`steamac-session` を起動します。`steamac-session` はユーザー用の `gamescope-session.target` を起動します。
 
-gamescope モードでは:
+セッションの詳細:
 
 - `gamescope-session.service` (`Type=notify`) が `/usr/lib/steamos/gamescope-session` を実行します:
   `/usr/games/gamescope --backend drm --steam --keep-alive --xwayland-count 2 ... -- /usr/lib/steamos/gamescope-onready`。
@@ -66,8 +65,6 @@ gamescope モードでは:
   `DISPLAY=:0` を受け取ります。クリップボードエージェントは両方の gamescope Xwayland サーバーを扱います。
 - `/etc/steamac/gamescope-session.conf` で `STEAMAC_GAMESCOPE_BACKEND`、
   `STEAMAC_GAMESCOPE_MANGOAPP`、`STEAMAC_GAMESCOPE_EXTRA_ARGS` を上書きできます。
-- レガシーな `sway` 経路 (`steamac.session=sway`) は旧 `sway` 設定を保持し、sway の autostart から
-  `steamac-steam` を起動します。これはロールバック/デバッグ用のフォールバックにすぎません。
 - Desktop Mode は引き続きありません (Plasma などのネストされたデスクトップはありません)。
 
 `steamac-swap.service` は設定で有効にした場合、`steamac.swap_mib=N` に従って zram を設定します。

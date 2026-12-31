@@ -18,7 +18,7 @@ Host GPU: KosmicKrisp (Metal 4) only.
 - **Debian guest, Big Picture only**: Debian trixie minimal in a single rootfs + home GPT disk (ext4). No Desktop
   Mode, no Plasma, no A/B slots or initramfs. A `gamescope` DRM session (3.16.22 from trixie-backports contrib) runs
   Steam Big Picture with `--steam` integration; SteamOS boots only after pressing **Start SteamOS** in the launcher's
-  Start window. The legacy `sway` session remains available with `steamac.session=sway`.
+  Start window.
 - **DXMT on by default**: Windows games use DXMT (D3D11/10 straight to Metal) unless a per-game profile selects
   Vulkan. The host executor is `wmtr` (`libwmtr_host.dylib`); DXMT is included as guest payload.
 - **Lean host and kernel**: no crash reporting (Sentry), problem reports, Moonlight streaming, GPTK, game statistics

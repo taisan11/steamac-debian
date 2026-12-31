@@ -1,8 +1,0 @@
-# steamac-debian: minimal sway config. Single fullscreen output; Steam Big Picture only.
-xwayland enable
-# The launcher maps the Mac pointer onto the guest's pixels and sends unaccelerated relative
-# motion through the virtio mouse. sway's libinput defaults would accelerate it (and make the
-# pointer jump away from the Mac cursor), so keep the virtual pointer flat and 1:1.
-input type:pointer accel_profile flat
-input type:pointer pointer_accel 0
-exec /usr/local/bin/steamac-steam

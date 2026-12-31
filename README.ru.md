@@ -18,7 +18,7 @@
 - **Гостевая ОС Debian, только Big Picture**: Debian trixie minimal в одном GPT-диске из rootfs + home (ext4).
   Нет Desktop Mode, Plasma, A/B-слотов и initramfs. DRM-сеанс `gamescope` (3.16.22 из contrib `trixie-backports`)
   запускает Steam Big Picture с интеграцией `--steam`; SteamOS загружается только после нажатия **Запустить SteamOS** в
-  стартовом окне лаунчера. Старый сеанс `sway` остаётся доступным при `steamac.session=sway`.
+  стартовом окне лаунчера.
 - **DXMT по умолчанию**: Windows-игры используют DXMT (D3D11/10 напрямую в Metal), если профиль игры не выбирает
   Vulkan. Исполнитель хоста — `wmtr` (`libwmtr_host.dylib`); DXMT включён как гостевая нагрузка.
 - **Лёгкий хост и ядро**: удалены отчёты о сбоях (Sentry), отчёты о проблемах, стриминг Moonlight, GPTK, игровая
