@@ -223,7 +223,13 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: fex-mesa
-          path: work/out/upstream-layer/usr
+          path: work/out/fex-mesa-artifact
+      - name: Unpack FEX graphics provider (preserve symlinks)
+        if: needs.fex-mesa.result == 'success'
+        run: |
+          mkdir -p work/out/upstream-layer
+          tar -xzf work/out/fex-mesa-artifact/fex-mesa.tar.gz -C work/out/upstream-layer
+          test -f work/out/upstream-layer/usr/share/guestos/fex-mesa/graphics_provider.json
       - name: Fetch FEX-EAC payload artifact
         uses: actions/download-artifact@v4
         with:
@@ -243,7 +249,21 @@ jobs:
           }
           [ -f work/out/dxmt/x86_64-unix/winemetal.so ] || reuse dxmt-payload work/out/dxmt
           [ -f work/out/mesa-debian/usr/lib/libvulkan_virtio.so ] || reuse mesa-debian work/out/mesa-debian
-          [ -f work/out/upstream-layer/usr/share/guestos/fex-mesa/graphics_provider.json ] || reuse fex-mesa work/out/upstream-layer/usr
+          if [ ! -f work/out/upstream-layer/usr/share/guestos/fex-mesa/graphics_provider.json ]; then
+            for id in $(gh run list --repo "${{ github.repository }}" --workflow release.yml --limit 40 --json databaseId -q '.[].databaseId'); do
+              rm -rf work/out/fex-mesa-artifact
+              mkdir -p work/out/fex-mesa-artifact
+              gh run download "$id" --repo "${{ github.repository }}" -n fex-mesa -D work/out/fex-mesa-artifact 2>/dev/null || continue
+              [ -f work/out/fex-mesa-artifact/fex-mesa.tar.gz ] || continue
+              rm -rf work/out/upstream-layer
+              mkdir -p work/out/upstream-layer
+              tar -xzf work/out/fex-mesa-artifact/fex-mesa.tar.gz -C work/out/upstream-layer
+              if [ -f work/out/upstream-layer/usr/share/guestos/fex-mesa/graphics_provider.json ]; then
+                echo "reused fex-mesa from run $id"
+                break
+              fi
+            done
+          fi
       - uses: actions/cache@v4
         id: diskcache
         with:

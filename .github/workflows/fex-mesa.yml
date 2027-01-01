@@ -48,8 +48,11 @@ jobs:
           test -f "$P/usr/lib/dri/zink_dri.so"
           test -f "$P/usr/share/vulkan/icd.d/virtio_icd.x86_64.json"
           test -f work/out/mesa-venus/usr/lib/steamac/x86_64/fault-report.so
+      - name: Pack provider tree (preserve symlinks)
+        run: |
+          tar -czf work/out/fex-mesa.tar.gz -C work/out/mesa-venus usr
       - uses: actions/upload-artifact@v4
         with:
           name: fex-mesa
-          path: work/out/mesa-venus/usr
+          path: work/out/fex-mesa.tar.gz
           if-no-files-found: error
