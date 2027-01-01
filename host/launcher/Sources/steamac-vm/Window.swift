@@ -187,6 +187,10 @@ final class WindowController: NSObject, NSWindowDelegate {
     private var hostCursorHidden = false
     /// Last reported presentation state; log changes, not every mouse motion / wmtr present.
     private var lastCursorPresentation: (captured: Bool, covered: Bool, hidden: Bool, overlay: Bool)?
+    /// Cached WindowServer occlusion check (50 ms / >8 pt, bypassed on refreshHostCursor).
+    private var lastWindowCheckAt: CFTimeInterval = 0
+    private var lastWindowCheckPoint: NSPoint = .zero
+    private var lastWindowCheckHit = false
     private var relRemainder = (0.0, 0.0)
     // Captured relative motion is summed and sent at most every relInterval: high-rate mice (3-6k
     // events/s measured on a swipe) flood Wine's raw input under FEX and stall the game's frames.
@@ -708,7 +712,7 @@ final class WindowController: NSObject, NSWindowDelegate {
 
     /// The GPU-idle indicator follows `ready`, the overlay (never while it is up or the guest shuts
     /// down), game focus, the guest heartbeat and Settings > General.
-    func attach(stall: StallMonitor) {
+    func attach(stall: StallMonitor, start: Bool = true) {
         self.stall = stall
         stall.enabled = settings.showStallIndicator
         stall.gameFocused = focusedGame != nil
@@ -723,12 +727,12 @@ final class WindowController: NSObject, NSWindowDelegate {
             stall?.enabled = on
         })
         updateStallGate()
-        stall.start()
+        if start { stall.start() }
     }
 
     /// The shader-compile card follows `ready` and the overlay like the GPU-idle card, and
     /// Settings > Shaders; the owner sets the game / VM pauses.
-    func attach(compiles: ShaderCompileMonitor) {
+    func attach(compiles: ShaderCompileMonitor, start: Bool = true) {
         self.compiles = compiles
         compiles.enabled = settings.showShaderCompiles
         compiles.includeBackground = settings.shaderCompilesBackground
@@ -741,7 +745,7 @@ final class WindowController: NSObject, NSWindowDelegate {
             compiles?.includeBackground = on
         })
         updateStallGate()
-        compiles.start()
+        if start { compiles.start() }
     }
 
     private func updateStallGate() {
@@ -753,7 +757,7 @@ final class WindowController: NSObject, NSWindowDelegate {
 
     /// "Waiting for SteamOS to draw…" in the pill after `ready` (never during game focus, sleep,
     /// a paused game or a paused VM; `vmPaused` is set by the owner).
-    func attach(noPicture: NoPictureGuard) {
+    func attach(noPicture: NoPictureGuard, start: Bool = true) {
         self.noPicture = noPicture
         if let progress {
             let previousAlive = progress.onAlive
@@ -767,7 +771,14 @@ final class WindowController: NSObject, NSWindowDelegate {
             self?.updatePill()
         }
         updateNoPictureGate()
-        noPicture.start()
+        if start { noPicture.start() }
+    }
+
+    /// Start the timers that only matter once SteamOS is booting (the Start window waits light).
+    func startMonitors() {
+        stall?.start()
+        compiles?.start()
+        noPicture?.start()
     }
 
     private func updateNoPictureGate() {
@@ -1118,7 +1129,7 @@ extension WindowController {
 
     /// `location` in window coordinates. Also hidden only while this is the key window: a
     /// non-key window gets no mouseMoved, and releaseAll showed the cursor when key was lost.
-    private func updateHostCursor(at location: NSPoint) {
+    private func updateHostCursor(at location: NSPoint, forceWindowCheck: Bool = false) {
         let covered = guestCursorCovered(at: location)
         guard !captured else {
             reportCursorPresentation(covered: covered, hidden: true)
@@ -1131,9 +1142,19 @@ extension WindowController {
         if hide, let sup = view.superview {
             hide = view.hitTest(sup.convert(location, from: nil)) === view
         }
-        // Last (a WindowServer query): the topmost window under the pointer is this one.
+        // Last (a WindowServer query): the topmost window under the pointer is this one. Querying
+        // it synchronously on every high-rate mouse event is expensive; cache briefly while the
+        // pointer is inside the same small area, and bypass the cache on state changes.
         if hide {
-            hide = NSWindow.windowNumber(at: window.convertPoint(toScreen: location), belowWindowWithWindowNumber: 0) == window.windowNumber
+            let now = CACurrentMediaTime()
+            if forceWindowCheck || now - lastWindowCheckAt >= 0.05
+                || abs(location.x - lastWindowCheckPoint.x) > 8
+                || abs(location.y - lastWindowCheckPoint.y) > 8 {
+                lastWindowCheckAt = now
+                lastWindowCheckPoint = location
+                lastWindowCheckHit = NSWindow.windowNumber(at: window.convertPoint(toScreen: location), belowWindowWithWindowNumber: 0) == window.windowNumber
+            }
+            hide = lastWindowCheckHit
         }
         setHostCursorHidden(hide)
         reportCursorPresentation(covered: covered, hidden: hide)
@@ -1152,7 +1173,7 @@ extension WindowController {
     /// changing (the picture's rectangle), a wmtr layer attaching/hiding/detaching, a capture ending.
     /// Decided from where the pointer is now.
     func refreshHostCursor() {
-        updateHostCursor(at: window.mouseLocationOutsideOfEventStream)
+        updateHostCursor(at: window.mouseLocationOutsideOfEventStream, forceWindowCheck: true)
     }
 
     private func setHostCursorHidden(_ hide: Bool) {
@@ -1161,12 +1182,17 @@ extension WindowController {
         if hide { NSCursor.hide() } else { NSCursor.unhide() }
     }
 
-    func pointerExited() {
-        if !captured {
-            setHostCursorHidden(false)
-            guestCursor = nil   // re-anchor the guest pointer when the Mac pointer comes back
-            reportCursorPresentation(covered: guestCursorCovered(at: window.mouseLocationOutsideOfEventStream), hidden: false)
+    /// The Mac pointer left the view (or the picture inside it). Clamp the guest cursor to the
+    /// corresponding picture edge and keep that known edge position: re-entering from the same
+    /// edge then continues without the anchor-to-top-left jump. No motion is sent while paused
+    /// or asleep, and captured mode keeps owning the pointer.
+    func pointerExited(_ e: NSEvent? = nil) {
+        guard !captured else { return }
+        if let e, window.isKeyWindow, !pauseView.shown, !guestAsleep {
+            if usesTablet { moveTablet(e) } else { moveEmulated(e) }
         }
+        setHostCursorHidden(false)
+        reportCursorPresentation(covered: guestCursorCovered(at: window.mouseLocationOutsideOfEventStream), hidden: false)
     }
 
     private func button(for e: NSEvent) -> UInt16 {
@@ -1218,7 +1244,9 @@ extension WindowController {
     /// X cursor may mean mouse-look or a self-drawn cursor. In either case use its actual position
     /// if known, rather than jumping to a corner or assuming it is under the Mac pointer.
     func guestCursorStart(current: (Int, Int)?, idle: TimeInterval) -> (Int, Int)? {
-        if let current, idle <= Self.reanchorAfterIdle { return current }
+        // In Steam UI / elsewhere outside a game the cursor is only moved by our own events, so
+        // the edge position kept across leaving the picture stays valid even after a long pause.
+        if let current, idle <= Self.reanchorAfterIdle || focusedGame == nil { return current }
         guard view.cursorTracking, let report = gameCursorReport, report.appid == focusedGame else { return nil }
         let (w, h) = pointerMap.surface
         let x = min(max(0, report.x), report.width) * w / report.width
@@ -1280,10 +1308,11 @@ extension WindowController {
         if pauseView.shown || guestAsleep { return }   // nothing reaches a frozen game / sleeping guest
         if captured {
             moveRelative(dx: Double(e.deltaX), dy: Double(e.deltaY))
-        } else if inPicture(e) || NSEvent.pressedMouseButtons != 0 {
-            if usesTablet { moveTablet(e) } else { moveEmulated(e) }
+        } else if usesTablet {
+            moveTablet(e)
         } else {
-            guestCursor = nil   // left the picture: re-anchor on the way back in
+            // Out of the picture (letterbox or window border): keep steering to the clamped edge.
+            moveEmulated(e)
         }
     }
 

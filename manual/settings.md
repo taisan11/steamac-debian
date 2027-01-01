@@ -95,7 +95,8 @@ the guest persists them in `~/.config/steamac/game-profiles.json` and asks for a
   zram backend when enabled.
 - SSH (generated per-disk password, port), network, LAN Remote Play, disk image, Create New Disk…,
   Grow Disk…, Shrink Disk…, Reclaim Disk Space…, **Update rootfs…** (downloads the fork's
-  `debian-rootfs.img.gz` and re-images p1 while keeping home), shared folder/mount point/Steam library.
+  `debian-rootfs.img.gz` and re-images p1 while keeping home; restarts a running SteamOS or updates in
+  place from the Start window when SteamOS is not running), shared folder/mount point/Steam library.
 - Steam client: Deck stable / Deck beta / Frame; see [Using the launcher](using.md#steam-client).
 - **Allow DXMT**: host wmtr/DXMT graphics path (on by default); off uses Vulkan/DXVK.
 - WMTR executor library; **Experimental game support (EAC / FEX-EAC)** passes `steamac.fex_eac=1` and runs the installed

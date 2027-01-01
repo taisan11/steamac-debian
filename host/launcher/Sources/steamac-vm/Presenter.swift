@@ -422,7 +422,7 @@ final class VMView: NSView {
                                            owner: self))
         }
     }
-    override func mouseExited(with e: NSEvent) { controller?.pointerExited() }
+    override func mouseExited(with e: NSEvent) { controller?.pointerExited(e) }
 
     private func updateDrawableSize() {
         let scale = window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 2

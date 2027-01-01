@@ -135,9 +135,8 @@ final class ShaderCompileMonitor {
     }
 
     private func poll() {
-        guard let activity = sample(includeBackground) else { return }
+        guard gateOpen, let activity = sample(includeBackground) else { return }
         lastDone = activity.done
-        guard gateOpen else { return }
         let now = CACurrentMediaTime()
         if activity.pending > 0 {
             idleSince = nil

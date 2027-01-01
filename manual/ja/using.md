@@ -24,7 +24,8 @@ Application 証明書で署名)、`/Applications` へ移動できます。
 ディスクは p1 `rootfs` (ext4、Debian trixie minimal) と p2 `home` (ext4、初回起動時に拡張) を持つ
 スパース GPT イメージです。Settings → Advanced で現在のイメージを確認し、作成、拡張、縮小、容量
 回収を行えます。また **Update rootfs…** (最新リリースの rootfs で p1 を再イメージしつつ `/home` を保持。
-VM をシャットダウンし、イメージを更新して VM を再起動) もあります。ディスクイメージとアプリを削除すれば
+SteamOS 起動中ならシャットダウンして更新後に再起動、未起動なら Start ウィンドウの Settings からそのまま
+更新でき、次に Start SteamOS を押したとき更新後の rootfs で起動します) もあります。ディスクイメージとアプリを削除すれば
 すべて削除されます。このフォークは Mac のパーティションテーブルを変更しません。
 
 診断: ゲストコンソールとランチャーログは

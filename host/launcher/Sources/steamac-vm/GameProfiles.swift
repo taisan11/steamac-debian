@@ -114,6 +114,7 @@ final class GameProfileController {
     private let restart: () -> Void
     private var subscription: AnyCancellable?
     private var agentUp = false
+    private var ready = false
     private var promptedPayload: String?
     private var prompt: NSPanel?
 
@@ -124,7 +125,7 @@ final class GameProfileController {
         progress.onAlive = { [weak self] ms, load in alive?(ms, load); self?.connected() }
         let ready = progress.onReady
         progress.onReady = { [weak self] in
-            ready?(); self?.connected()
+            ready?(); self?.ready = true; self?.connected()
             if let self, let id = Supervisor.profileLaunchAppID { _ = self.port.send("launch \(id)") }
         }
         progress.onProfilesOK = { [weak self] hash, pending in self?.acknowledged(hash, pending: pending) }
@@ -152,8 +153,9 @@ final class GameProfileController {
         port.send("profiles " + data.base64EncodedString())
     }
     private func acknowledged(_ hash: String, pending: Bool) {
-        guard pending, hash != promptedPayload, prompt == nil, window() != nil else { return }
+        guard ready, pending, hash != promptedPayload, prompt == nil, window() != nil else { return }
         promptedPayload = hash
+        log("profiles: Steam is running with older game profiles; asking to restart Steam")
         let panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 380, height: 130),
                             styleMask: [.titled], backing: .buffered, defer: false)
         panel.isReleasedWhenClosed = false

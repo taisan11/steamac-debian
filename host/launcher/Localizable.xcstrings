@@ -540,6 +540,26 @@
         }
       }
     },
+    "Apply and Reopen" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "適用して開き直す"
+          }
+        }
+      }
+    },
+    "Applying settings…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "設定を適用中…"
+          }
+        }
+      }
+    },
     "Attach the SteamOS image as the first disk to run the shrink boot." : {
       "localizations" : {
         "ja" : {
@@ -782,6 +802,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Capture / Release Mouse Now (Ctrl+Cmd+G)"
+          }
+        }
+      }
+    },
+    "Changes take effect when the launcher reopens." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ランチャーを開き直すと変更が反映されます。"
           }
         }
       }
@@ -3817,6 +3847,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "SteamOS is not responding…"
+          }
+        }
+      }
+    },
+    "SteamOS is not running. The image will be updated now; start SteamOS afterwards to boot it." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SteamOS は起動していません。今すぐイメージを更新します。その後 SteamOS を起動すると更新されたイメージでブートします。"
           }
         }
       }

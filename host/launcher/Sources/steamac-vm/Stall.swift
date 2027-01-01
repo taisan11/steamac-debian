@@ -105,11 +105,11 @@ final class StallMonitor {
         self.view = view
         self.sample = sample
         readings.reserveCapacity(32)
-        VMMemoryDiagnostics.shared.start()
     }
 
     func start() {
         guard timer == nil else { return }
+        VMMemoryDiagnostics.shared.start()
         let t = DispatchSource.makeTimerSource(queue: .main)
         t.schedule(deadline: .now() + StallMonitor.tick, repeating: StallMonitor.tick, leeway: .milliseconds(20))
         t.setEventHandler { [weak self] in self?.poll() }

@@ -74,6 +74,10 @@ final class VM {
     private(set) var soundControl: KrunSndControl?
     private var destroySoundControl: krun_snd_control_destroy_fn?
     private let display: DisplayBackend
+    /// Writable disks whose exclusive lock is taken only when the VM actually starts, so the
+    /// Start window's Settings can re-image / resize the disk before SteamOS is booted.
+    private let writableDisks: [String]
+    private var disksLocked = false
     private let consolePorts: [AnyObject]
     /// Boot EDID; its mm-per-pixel is reused for every resize (constant DPI).
     let edid: EdidSize.Result
@@ -131,6 +135,7 @@ final class VM {
          openURLPort: OpenURLPort?, inputs: VMInputs?, netSocket: String?) throws {
         VM.raiseFileLimit()
         self.display = display
+        self.writableDisks = o.disks.filter { !$0.readOnly }.map(\.path)
         // libkrun borrows these descriptors through the end of the VMM run.
         let ports: [AnyObject?] = [console, progressPort, clockPort, sleepPort, clipboardPort, openURLPort]
         consolePorts = ports.compactMap { $0 } + padPorts
@@ -164,7 +169,6 @@ final class VM {
         // Keep the guest's disk order (vda, vdb, ...) and select the raw format explicitly.
         for (i, d) in o.disks.enumerated() {
             let id = "vd" + String(UnicodeScalar(UInt8(97 + i)))
-            if !d.readOnly { try DiskLock.hold(d.path) }
             let disk = try withKrunString(id) { name in
                 try withKrunPath(d.path) { path in
                     try krunHandle("krun_block_device_new(\(d.path))") {
@@ -331,6 +335,15 @@ final class VM {
         } else {
             log("warning: setrlimit(RLIMIT_NOFILE, \(want)): \(String(cString: strerror(errno))); soft limit stays \(was)")
         }
+    }
+
+    /// Take the exclusive locks on the writable disks. Call right before `start()`, not while the
+    /// Start window is waiting: an offline rootfs update, grow or shrink from Settings needs the
+    /// lock while no VM is running.
+    func lockDisks() throws {
+        guard !disksLocked else { return }
+        for path in writableDisks { try DiskLock.hold(path) }
+        disksLocked = true
     }
 
     /// Runs the VMM on a dedicated thread. libkrun exit()s the process when the guest stops.

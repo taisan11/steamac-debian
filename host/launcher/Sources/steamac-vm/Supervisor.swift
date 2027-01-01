@@ -269,6 +269,10 @@ enum Supervisor {
                     log("disk image chosen: starting the VM")
                     continue
                 }
+                if text == preStartRestartMarker {
+                    log("settings: launcher restarted before SteamOS start")
+                    continue
+                }
                 boot += 1
                 frame = text
                 log("guest rebooted (VM exit status \(status)): starting boot #\(boot)")
@@ -284,6 +288,9 @@ enum Supervisor {
 
     /// Reboot-marker contents written by the first-run sheet (not a reboot: boot number unchanged).
     static let firstRunMarker = "firstrun"
+    /// Child exited from the Start window because a next-start setting changed: relaunch without
+    /// counting it as a guest reboot.
+    static let preStartRestartMarker = "settings"
 
     /// posix_spawn (same process group, so the VM process can own the terminal) + waitpid. The
     /// exit details (jetsam) and final memory footprint are read from the zombie before reaping.

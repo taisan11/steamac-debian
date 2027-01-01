@@ -33,7 +33,8 @@ Vulkan ドライバーとして KosmicKrisp (Metal 4) のみを使用します�
 ランチャーは生の arm64 `Image` (initramfs なし) と 1 つの GPT ディスクイメージで libkrun を起動します:
 
 - `p1 rootfs` (ext4、ラベル `rootfs`): Debian trixie minimal、ゲストヘルパーレイヤー、Mesa Venus/zink、
-  DXMT ペイロード。ランチャーは `p2` を保持したまま最新の `debian-rootfs.img` から p1 を再イメージできます。
+  DXMT ペイロード。ランチャーは `p2` を保持したまま最新の `debian-rootfs.img` から p1 を再イメージできます
+  (SteamOS 起動中はシャットダウンして更新後に再起動、未起動時は Start ウィンドウの Settings から直接更新)。
 - `p2 home` (ext4、ラベル `home`): Steam のインストール、ゲーム、ユーザーデータ。起動時に拡張されます。
 
 カーネルコマンドラインには `root=PARTLABEL=rootfs rw rootwait`、チューニング済みの既定値

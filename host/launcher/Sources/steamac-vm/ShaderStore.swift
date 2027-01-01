@@ -57,6 +57,7 @@ enum ShaderStore {
 
     /// Loads the bundled library (RTLD_GLOBAL, for the drivers' dlsym) and opens the store
     static func open(settings: LauncherSettings) {
+        guard !isOpen else { return }
         guard let frameworks = Bundle.main.privateFrameworksPath else { return }
         let path = frameworks + "/libsteamac_shader_store.dylib"
         guard FileManager.default.fileExists(atPath: path) else {

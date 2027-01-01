@@ -34,7 +34,8 @@ The launcher starts libkrun with the raw arm64 `Image` (no initramfs) and one GP
 
 - `p1 rootfs` (ext4, label `rootfs`): Debian trixie minimal, the guest helper layer, Mesa Venus/zink,
   DXMT payload. The launcher can re-image p1 from the latest
-  `debian-rootfs.img` while preserving `p2`.
+  `debian-rootfs.img` while preserving `p2` (running SteamOS shuts down, updates and restarts;
+  before Start, Settings updates the disk in place).
 - `p2 home` (ext4, label `home`): Steam installation, games and user data; grown on boot.
 
 The kernel command line includes `root=PARTLABEL=rootfs rw rootwait`, the tuned defaults

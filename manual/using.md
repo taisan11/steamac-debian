@@ -24,8 +24,9 @@ the setup assistant offers **Create New Disk…** or **Use an Existing Disk**.
 The disk is a sparse GPT image with p1 `rootfs` (ext4, Debian trixie minimal) and p2 `home` (ext4, grown
 on first boot). Settings → Advanced shows the current image, lets you create, grow, shrink or reclaim
 space, and has **Update rootfs…** (re-images p1 from the latest release rootfs while preserving `/home`;
-the VM shuts down, the image is updated, and the VM restarts). Removing the disk image and the app
-removes everything; the fork does not modify the Mac's partition table.
+if SteamOS is running it shuts down, updates and restarts; if SteamOS has not been started, Settings from
+the Start window updates the disk directly and the next **Start SteamOS** boots the new rootfs). Removing
+the disk image and the app removes everything; the fork does not modify the Mac's partition table.
 
 Diagnostics: the guest console and launcher log are in
 `~/Library/Logs/es.fxgam.steamac/steamac-vm.log`; SIGUSR1 dumps the current frame.

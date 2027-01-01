@@ -28,6 +28,7 @@ final class KeyboardLayoutSync {
     private var poll: Timer?
     private var currentID = ""
     private var started = false
+    private var guestConnected = false
 
     init(settings: LauncherSettings, send: @escaping (String) -> Bool) {
         self.settings = settings
@@ -61,23 +62,29 @@ final class KeyboardLayoutSync {
                 _ = self?.send("keyboard-layout 0 us")
             }
         }
-        push(force: true)
+        if !settings.followMacKeyboard { _ = send("keyboard-layout 0 us") }
     }
 
     /// The guest agent opened its port (after a boot or restart): send the layout even if it
     /// matches the last one cached by this launcher process.
     func guestReady() {
-        push(force: true)
+        guestConnected = true
+        updatePolling()
+        if settings.followMacKeyboard { push(force: true) } else { _ = send("keyboard-layout 0 us") }
     }
 
     /// The focused app changed inside the guest (Steam / a game): reassert the layout in case
     /// the Xwayland keymap was reset or the previous request arrived before Xwayland was up.
     func focused(_ focus: GuestFocus) {
+        if !guestConnected {
+            guestConnected = true
+            updatePolling()
+        }
         push(force: true)
     }
 
     private func updatePolling() {
-        let on = settings.followMacKeyboard && NSApp.isActive
+        let on = guestConnected && settings.followMacKeyboard && NSApp.isActive
         guard on != (poll != nil) else { return }
         poll?.invalidate()
         poll = nil

@@ -180,6 +180,9 @@ enum PointerSelfTest {
             check("losing the target invalidates a blank cursor report", start() == nil)
             progress.guestLine("cursor-report 4242 250 160 1000 600")
             progress.guestLine("focus steam 1280x720")
+            progress.guestLine("focus steam")
+            expect("Steam UI keeps its edge position after leaving the picture for long",
+                   start((10, 10), idle: 5) ?? (-1, -1), (10, 10))
             progress.guestLine("focus game 4242 1280x720")
             check("returning to the same game needs a new report", start() == nil)
             wc.window.close()

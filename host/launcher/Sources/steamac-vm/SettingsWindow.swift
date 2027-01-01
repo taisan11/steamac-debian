@@ -13,6 +13,8 @@ final class SettingsContext: ObservableObject {
     let sound: SoundControl?
     /// Graceful guest power-off + relaunch with the new settings; nil without a VM.
     var restart: (() -> Void)?
+    /// Before the Start button: reopen the launcher so changed next-start settings are resolved.
+    var restartBeforeStart: (() -> Void)?
     /// Whether the running VM has the virtual gamepad / a sound device (next-start state).
     var vmHasPad: Bool
     var vmHasSound: Bool
@@ -335,21 +337,27 @@ private struct RestartBar: View {
 
     var body: some View {
         if settings.restartPending || context.restartRequested {
+            let beforeStart = context.restart == nil
             HStack(spacing: 10) {
                 Image(systemName: "arrow.clockwise.circle.fill").foregroundStyle(.orange).font(.title2)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(verbatim: context.restartRequested ? String(localized: "Restarting the VM…") : String(localized: "Some changes apply on the next start."))
+                    Text(verbatim: context.restartRequested
+                         ? (beforeStart ? String(localized: "Applying settings…") : String(localized: "Restarting the VM…"))
+                         : String(localized: "Some changes apply on the next start."))
                         .font(.callout.weight(.medium))
-                    Text(verbatim: context.restart == nil ? String(localized: "No VM is running in this window.")
+                    Text(verbatim: beforeStart
+                         ? (context.restartBeforeStart == nil
+                            ? String(localized: "No VM is running in this window.")
+                            : String(localized: "Changes take effect when the launcher reopens."))
                          : String(localized: "SteamOS shuts down cleanly and boots again with the new settings."))
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer()
-                Button("Restart VM to apply") {
+                Button(beforeStart ? "Apply and Reopen" : "Restart VM to apply") {
                     context.restartRequested = true
-                    context.restart?()
+                    if let restart = context.restart { restart() } else { context.restartBeforeStart?() }
                 }
-                .disabled(context.restart == nil || context.restartRequested)
+                .disabled((beforeStart ? context.restartBeforeStart == nil : context.restart == nil) || context.restartRequested)
                 .keyboardShortcut(.defaultAction)
             }
             .padding(.horizontal, 20)
@@ -1089,6 +1097,9 @@ private struct ShadersTab: View {
             }
         }
         .task {
+            // Opened lazily so the Start window does not keep the shader store open; opening the
+            // Shaders tab before Start still shows the cache and allows clearing it.
+            if !ShaderStore.isOpen { ShaderStore.open(settings: settings) }
             // While the tab is open: a game compiling and the store evicting change it
             while !Task.isCancelled {
                 refresh()
@@ -1421,7 +1432,7 @@ private struct AdvancedTab: View {
         alert.informativeText = String(localized: "Downloads the latest root filesystem image from GitHub and replaces the root filesystem partition, keeping your home partition (Steam library and saves).")
             + " " + (running
                 ? String(localized: "SteamOS will shut down normally, the image will be updated while it is stopped, then restart.")
-                : String(localized: "SteamOS must be stopped. The update is written while it is stopped."))
+                : String(localized: "SteamOS is not running. The image will be updated now; start SteamOS afterwards to boot it."))
         alert.addButton(withTitle: running ? String(localized: "Update and Restart") : String(localized: "Update rootfs"))
         alert.addButton(withTitle: String(localized: "Cancel"))
         guard alert.runModal() == .alertFirstButtonReturn else { return }
@@ -1442,6 +1453,7 @@ private struct AdvancedTab: View {
                 done.runModal()
             }
         } catch {
+            log("update-rootfs: \(error)")
             let fail = NSAlert()
             fail.messageText = String(localized: "SteamOS root filesystem could not be updated")
             fail.informativeText = error.localizedDescription

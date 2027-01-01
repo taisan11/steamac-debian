@@ -131,7 +131,11 @@ fn atomic_write(path: &Path, bytes: &[u8]) -> io::Result<()> {
 }
 
 fn status(sha: &str, applied: &str, active: bool) -> &'static str {
-    if active && sha != applied.trim() { "pending" } else { "applied" }
+    let applied = applied.trim();
+    // No digest yet while steam.service is becoming active: steam-profiles-wait has not
+    // snapshotted the persisted file yet (the race on every boot that showed the restart
+    // prompt even without a profile change). An actual older digest needs a restart.
+    if active && !applied.is_empty() && sha != applied { "pending" } else { "applied" }
 }
 
 fn apply(encoded: &str) -> io::Result<String> {
@@ -203,7 +207,8 @@ mod tests {
     #[test]
     fn pending_only_for_active_different_set() {
         assert_eq!(status("abc", "abc\n", true), "applied");
-        assert_eq!(status("abc", "", true), "pending");
+        assert_eq!(status("abc", "", true), "applied");
+        assert_eq!(status("abc", "def\n", true), "pending");
         assert_eq!(status("abc", "def", false), "applied");
     }
 

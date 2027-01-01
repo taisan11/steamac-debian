@@ -33,8 +33,6 @@ MetalHUD.configure(isChild: Supervisor.isChild, headless: options.headless, requ
 if options.selftestMetalCache { MetalCompilerCache.selfTest() }
 // Before the window or the Vulkan driver can initialise Metal.
 MetalCompilerCache.prepare()
-// The VM process: before virglrenderer loads a Vulkan driver, which looks the store up (ShaderStore)
-if Supervisor.isChild { ShaderStore.open(settings: settings) }
 
 // MoltenVK (loaded by virglrenderer in this process) logs every instance/device creation at info
 // level, which buries the guest console. Errors only, unless the user asks for more.
@@ -127,6 +125,14 @@ final class Lifecycle: NSObject, NSApplicationDelegate {
     weak var window: WindowController?
     var settingsWindow: SettingsWindowController?
     var settingsContext: SettingsContext?
+
+    /// Created on first use: the Settings window builds seven SwiftUI hosting views, which would
+    /// otherwise sit in memory while only the small Start window is open.
+    func settingsController() -> SettingsWindowController? {
+        guard let context = settingsContext else { return nil }
+        if settingsWindow == nil { settingsWindow = SettingsWindowController(context: context) }
+        return settingsWindow
+    }
     var suspender: SuspendController?
     var gameProfiles: GameProfileController?
     var startWindow: StartWindowController?
@@ -192,6 +198,18 @@ final class Lifecycle: NSObject, NSApplicationDelegate {
         }
         log("launcher supervisor exited; shutting the guest down")
         requestShutdown()
+    }
+
+    /// Settings changed before Start: the VM was built from the old options, so ask the
+    /// supervisor to relaunch this process (and its Start window) with the saved settings.
+    func restartBeforeStart() {
+        guard !started else { return }
+        log("settings: reopening the launcher to apply changed next-start settings")
+        if let dir = Supervisor.runDir {
+            try? Data(Supervisor.preStartRestartMarker.utf8)
+                .write(to: URL(fileURLWithPath: Supervisor.rebootMarker(dir)), options: .atomic)
+        }
+        exit(0)
     }
 
     /// "Restart VM" (menu / Settings): power the guest off cleanly, then the supervisor boots it
@@ -285,7 +303,7 @@ final class Lifecycle: NSObject, NSApplicationDelegate {
     @objc func menuGrab() { window?.grabPointer() }
     @objc func menuOverlay() { window?.toggleOverlay() }
     @objc func menuMetalHUD() { window?.toggleMetalHUD() }
-    @objc func menuSettings() { if requireShrinkFinished() { settingsWindow?.show() } }
+    @objc func menuSettings() { if requireShrinkFinished() { settingsController()?.show() } }
 }
 
 extension Lifecycle: NSMenuItemValidation {
@@ -407,7 +425,6 @@ do {
     // Clipboard sharing follows the app's activation (ClipboardSync): window only.
     let clipboardPort = options.headless ? nil : try ClipboardPort()
     let openURLPort = try OpenURLPort()
-    openURLPort.start(openGuestURL)
     let vm = try VM(options: options, display: display, console: console, progressPort: progressPort,
                     clockPort: clockPort, sleepPort: sleepPort, padPorts: padPorts, clipboardPort: clipboardPort,
                     openURLPort: openURLPort, inputs: inputs, netSocket: Supervisor.netSocket)
@@ -415,7 +432,6 @@ do {
     // SteamOS drops its page cache while macOS is short of memory and no game runs.
     let previousGameEvent = progress.onGameEvent
     progress.onGameEvent = { e in previousGameEvent?(e); memoryReclaim.gameEvent(e) }
-    memoryReclaim.start()
     DebugControl.memoryReclaim = memoryReclaim
     let gamepad = padPorts.isEmpty ? nil : GamepadBridge(ports: padPorts, settings: settings, typeOverride: options.padType)
     // The store commits within a second anyway; libkrun ends this process with _exit (no atexit)
@@ -485,14 +501,17 @@ do {
     }
 
     if options.headless {
+        if Supervisor.isChild { ShaderStore.open(settings: settings) }
+        memoryReclaim.start()
+        openURLPort.start(openGuestURL)
         console.start()
+        try vm.lockDisks()
         vm.start()
         dispatchMain()
     }
 
     let app = SteamacApplication.shared as! SteamacApplication
     app.setActivationPolicy(.regular)
-    keyboardLayouts.start()
     // Keeps the Mac awake while the VM runs (not while it is suspended: SuspendController).
     func beginVMActivity() -> NSObjectProtocol {
         ProcessInfo.processInfo.beginActivity(
@@ -535,13 +554,13 @@ do {
         return r == 0 || r == -ENOTSUP ? (ctrl, ring) : nil
     }
     let stall = StallMonitor(view: wc.stallView, sample: gpuCounters)
-    wc.attach(stall: stall)
+    wc.attach(stall: stall, start: false)
     // "Compiling shaders…" while the Vulkan driver compiles Metal programs (KosmicKrisp).
     let compiles = ShaderCompileMonitor(view: wc.compileView)
-    wc.attach(compiles: compiles)
+    wc.attach(compiles: compiles, start: false)
     // After `ready`: "Waiting for SteamOS to draw…" when the window shows no / a black picture.
     let noPicture = NoPictureGuard { presenter.scanout.probe(sampleIfNewerThan: $0) }
-    wc.attach(noPicture: noPicture)
+    wc.attach(noPicture: noPicture, start: false)
     // Settings > General "Pause the game" in the background; no GPU-idle card while frozen.
     let gamePause = GamePause(settings: settings, progress: progress) { progressPort.send($0) }
     gamePause.onChange = { stall.paused = $0; compiles.gamePaused = $0 }
@@ -587,9 +606,8 @@ do {
     gamepad?.onInputMonitoringNeeded = { needed in
         settingsContext.needsInputMonitoring = needed
     }
-    let settingsWindow = SettingsWindowController(context: settingsContext)
     lifecycle.settingsContext = settingsContext
-    lifecycle.settingsWindow = settingsWindow
+    settingsContext.restartBeforeStart = { lifecycle.restartBeforeStart() }
     wc.onOpenSettings = { lifecycle.menuSettings() }
     gameStats.onGameStart = { id in
         let memory = HostMemory.current()
@@ -625,7 +643,6 @@ do {
             return true
         }
     }
-    hostDisk?.start()
     MainMenu.install(target: lifecycle, settings: #selector(Lifecycle.menuSettings),
                      restart: #selector(Lifecycle.menuRestart), suspend: #selector(Lifecycle.menuSuspend),
                      shutdown: #selector(Lifecycle.menuShutdown), forceQuit: #selector(Lifecycle.menuForceQuit),
@@ -642,10 +659,29 @@ do {
     let mainWatchdog = MainThreadWatchdog()
     func beginSession() {
         guard !lifecycle.started else { return }
+        do {
+            try vm.lockDisks()
+        } catch {
+            log("error: \(error)")
+            let alert = NSAlert()
+            alert.messageText = error is DiskLock.InUse
+                ? String(localized: "SteamOS is already running")
+                : String(localized: "SteamOS could not start")
+            alert.informativeText = error.localizedDescription
+            alert.runModal()
+            return
+        }
         lifecycle.started = true
         lifecycle.startWindow?.dismiss()
         settingsContext.restart = { lifecycle.requestRestart() }
         settingsContext.compactDisk = diskCompact
+        // Start the work that only the running VM needs (the Start window stays light).
+        if Supervisor.isChild { ShaderStore.open(settings: settings) }
+        memoryReclaim.start()
+        keyboardLayouts.start()
+        hostDisk?.start()
+        openURLPort.start(openGuestURL)
+        wc.startMonitors()
         wc.show()
         // Not active after all (launched in the background): start muted / paused; the activation
         // notifications take over from here.
@@ -662,8 +698,8 @@ do {
             ResizeSelfTest.start(after: d, window: wc, display: display, progress: progress,
                                  base: (options.frameDumpPath as NSString).deletingPathExtension, dump: dumpFrames)
         }
-        if let path = options.controlFifo {
-            DebugControl.start(path: path, window: wc, progress: progress, settingsWindow: settingsWindow, gamepad: gamepad) { dumpFrames(to: $0) }
+        if let path = options.controlFifo, let sw = lifecycle.settingsController() {
+            DebugControl.start(path: path, window: wc, progress: progress, settingsWindow: sw, gamepad: gamepad) { dumpFrames(to: $0) }
         }
         console.start()
         vm.start()

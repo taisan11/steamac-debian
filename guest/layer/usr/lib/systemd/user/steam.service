@@ -9,6 +9,9 @@ Requires=gamescope-session.service
 [Service]
 Slice=session.slice
 Type=simple
+# Snapshot this boot's game profiles before Steam starts; while this runs the unit is still
+# "activating", so the host never mistakes the old applied digest for a needed Steam restart.
+ExecStartPre=-/usr/lib/steamac/steam-profiles-wait
 ExecStart=/usr/local/bin/steamac-steam
 Restart=on-failure
 RestartSec=2

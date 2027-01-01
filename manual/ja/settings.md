@@ -106,7 +106,7 @@ Steam アプリ ID ごとに保存されます:
 - SSH (ディスクごとに生成されるパスワード、ポート)、ネットワーク、LAN Remote Play、ディスクイメージ、
   Create New Disk…、Grow Disk…、Shrink Disk…、Reclaim Disk Space…、
   **Update rootfs…** (フォークの `debian-rootfs.img.gz` をダウンロードし、home を保持したまま p1 を
-  再イメージ)、共有フォルダー/マウントポイント/Steam ライブラリ。
+  再イメージ。SteamOS 起動中なら再起動、未起動ならその場で更新)、共有フォルダー/マウントポイント/Steam ライブラリ。
 - Steam クライアント: Deck stable / Deck beta / Frame。[ランチャーの使い方](using.md#steam-クライアント)を参照。
 - **Allow DXMT**: ホストの wmtr/DXMT グラフィックス経路 (既定オン)。オフでは Vulkan/DXVK を使用。
 - WMTR エグゼキューターライブラリ、**Experimental game support (EAC / FEX-EAC)** は `steamac.fex_eac=1`
