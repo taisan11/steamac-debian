@@ -111,6 +111,12 @@ if [ -d "$MESA_SRC/lib" ]; then
     if [ -d "$SRC_LAYER/usr/share/guestos" ]; then
         cp -a "$SRC_LAYER/usr/share/guestos/." /usr/share/guestos/
     fi
+    # Steam's FEX compatibility tool (Proton Experimental / EAC games) requires the x86-64
+    # graphics provider; fail the image build instead of shipping a rootfs where FEX cannot run.
+    [ -f /usr/share/guestos/fex-mesa/graphics_provider.json ] || {
+        echo "missing FEX graphics provider: /usr/share/guestos/fex-mesa (fex-mesa artifact)" >&2
+        exit 1
+    }
     if [ -d "$SRC_LAYER/usr" ]; then
         cp -a "$SRC_LAYER/usr/lib/steamac/x86_64/fault-report.so" /usr/lib/steamac/x86_64/ 2>/dev/null || true
         cp -a "$SRC_LAYER/usr/lib/steamac/fossilize-replay" /usr/lib/steamac/ 2>/dev/null || true

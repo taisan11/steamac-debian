@@ -1,0 +1,38 @@
+name: FEX graphics provider (x86_64 + i386)
+
+# Builds /usr/share/guestos/fex-mesa for the Debian guest: the x86-64/i386 Mesa graphics
+# provider required by Steam's FEX compatibility tool (Proton Experimental under FEX,
+# including EasyAntiCheat titles such as VRChat). Also builds the x86_64 fault reporter.
+# Runs on an x86_64 Linux runner with Docker; the build is cached and reused.
+on:
+  workflow_dispatch:
+  workflow_call:
+  push:
+    paths:
+      - 'guest/mesa/**'
+      - 'host/virglrenderer/patches/venus-protocol-dgc.diff'
+      - '.github/workflows/fex-mesa.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  provider:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        id: cache
+        with:
+          path: work/out/mesa-venus
+          key: fex-mesa-${{ hashFiles('guest/mesa/versions.env', 'guest/mesa/patches/*', 'guest/mesa/container/*', 'guest/mesa/build.sh', 'host/virglrenderer/patches/venus-protocol-dgc.diff', '.github/workflows/fex-mesa.yml') }}
+      - name: Build x86_64/i386 FEX graphics provider
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          bash guest/mesa/build.sh fetch x86
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fex-mesa
+          path: work/out/mesa-venus/usr
+          if-no-files-found: error

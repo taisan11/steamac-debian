@@ -177,14 +177,22 @@ jobs:
   fex:
     uses: ./.github/workflows/fex.yml
 
+  fex-mesa:
+    needs: [changes]
+    if: |
+      needs.changes.outputs.mesa == 'true' || needs.changes.outputs.debian == 'true' ||
+      needs.changes.outputs.tag_push == 'true' || inputs.force
+    uses: ./.github/workflows/fex-mesa.yml
+
   debian-image:
-    needs: [changes, mesa, dxmt-payload, fex]
+    needs: [changes, mesa, fex-mesa, dxmt-payload, fex]
     if: |
       always() && !cancelled() &&
       (needs.changes.outputs.debian == 'true' || needs.changes.outputs.mesa == 'true' ||
        needs.changes.outputs.dxmt == 'true' || needs.changes.outputs.fex == 'true' ||
        needs.changes.outputs.tag_push == 'true' || inputs.force) &&
       (needs.mesa.result == 'success' || needs.mesa.result == 'skipped') &&
+      (needs.fex-mesa.result == 'success' || needs.fex-mesa.result == 'skipped') &&
       (needs.dxmt-payload.result == 'success' || needs.dxmt-payload.result == 'skipped') &&
       (needs.fex.result == 'success' || needs.fex.result == 'skipped')
     runs-on: ubuntu-24.04-arm
@@ -210,13 +218,19 @@ jobs:
         with:
           name: dxmt-payload
           path: work/out/dxmt
+      - name: Fetch FEX graphics provider artifact (if built)
+        if: needs.fex-mesa.result == 'success'
+        uses: actions/download-artifact@v4
+        with:
+          name: fex-mesa
+          path: work/out/upstream-layer/usr
       - name: Fetch FEX-EAC payload artifact
         uses: actions/download-artifact@v4
         with:
           name: fex-eac
           path: work/out/fex-eac
-      - name: Reuse DXMT payload / Mesa from recent runs when jobs were skipped
-        if: needs.dxmt-payload.result == 'skipped' || needs.mesa.result == 'skipped'
+      - name: Reuse DXMT payload / Mesa / FEX graphics provider from recent runs when jobs were skipped
+        if: needs.dxmt-payload.result == 'skipped' || needs.mesa.result == 'skipped' || needs.fex-mesa.result == 'skipped'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -229,6 +243,7 @@ jobs:
           }
           [ -f work/out/dxmt/x86_64-unix/winemetal.so ] || reuse dxmt-payload work/out/dxmt
           [ -f work/out/mesa-debian/usr/lib/libvulkan_virtio.so ] || reuse mesa-debian work/out/mesa-debian
+          [ -f work/out/upstream-layer/usr/share/guestos/fex-mesa/graphics_provider.json ] || reuse fex-mesa work/out/upstream-layer/usr
       - uses: actions/cache@v4
         id: diskcache
         with:
@@ -236,7 +251,7 @@ jobs:
             work/out/debian.img.tar.gz
             work/out/debian.img.partuuids
             work/out/debian-rootfs.img
-          key: debian-disk-v4-${{ hashFiles('scripts/debian/**', 'guest/debian/overlay/**', 'guest/layer/**', 'guest/progress-agent/Cargo.toml', 'guest/progress-agent/src/**', 'guest/mesa/versions.env', 'host/dxmt/pin.env', '.github/workflows/fex.yml') }}
+          key: debian-disk-v4-${{ hashFiles('scripts/debian/**', 'guest/debian/overlay/**', 'guest/layer/**', 'guest/progress-agent/Cargo.toml', 'guest/progress-agent/src/**', 'guest/mesa/versions.env', 'guest/mesa/patches/*', 'guest/mesa/container/*', 'guest/mesa/build.sh', 'host/dxmt/pin.env', '.github/workflows/fex.yml', '.github/workflows/fex-mesa.yml') }}
       - name: Install Rust (fx-progress-agent cross build)
         if: steps.diskcache.outputs.cache-hit != 'true'
         run: |
