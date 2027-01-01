@@ -27,8 +27,9 @@ DRM セッションの下で Steam Big Picture として直接起動します。
 - **ホスト表示パスの改善**: ダブルバッファ scanout とメインスレッド外でのアップロード待ち、DXMT ゲームレイヤーが
   画面を覆っている間の scanout アップロード省略、MetalFX super resolution / 2× frame generation、render scale
   (25–100%)、DXMT のフレームレート上限 (前景/背景/非表示)、リフレッシュレート等の設定を追加。
-- **ゲスト統合**: Mac のタイムゾーンと 12/24 時間形式が常にゲストへ渡されます。SteamOS 内で開かれた
-  http(s) リンクは Mac の既定ブラウザへ渡されます。
+- **ゲスト統合**: Mac のタイムゾーンと 12/24 時間形式が常にゲストへ渡されます。Mac のキーボード レイアウト
+  (日本語 JIS の記号を含む) も SteamOS の Xwayland に反映され、入力ソースの切り替えに追従します。SteamOS 内で
+  開かれた http(s) リンクは Mac の既定ブラウザへ渡されます。Noto CJK / Noto / Noto Color Emoji フォントを同梱します。
 - **互換性ヘルパー**:
   - ゲーム別 GPU identity (`STEAMAC_GPU_VENDOR=amd|nvidia`、Mesa Venus パッチ) とゲーム別マイク無効化;
   - DOOM Eternal ランチャーラッパーと `steam-title-defaults` フック;

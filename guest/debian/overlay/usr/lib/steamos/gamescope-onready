@@ -31,6 +31,11 @@ fi
 
 if command -v xhost >/dev/null 2>&1; then xhost + >/dev/null 2>&1 || true; fi
 if command -v xrdb >/dev/null 2>&1; then echo 'Xft.dpi: 144' | xrdb -merge >/dev/null 2>&1 || true; fi
+# Apply the saved/boot keyboard layout to the freshly started Xwayland displays before Steam
+# comes up (setxkbmap from x11-xkb-utils); live Mac input-source changes update it later.
+if [ -x /usr/lib/steamac/steam-keyboard ]; then
+    /usr/lib/steamac/steam-keyboard --apply-boot >/dev/null 2>&1 || true
+fi
 
 # PipeWire/WirePlumber may be socket-activated on first audio client; start them now so the
 # Steam UI splash has a route.

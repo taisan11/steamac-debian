@@ -568,6 +568,7 @@ struct Options {
             add("steamac.share_library", o.share != nil && o.shareLibrary ? "1" : nil)
             add("steamac.tz", MacTime.zone)
             add("steamac.clock24", MacTime.clock24.map { $0 ? "1" : "0" })
+            add("steamac.xkb", settings.followMacKeyboard ? KeyboardLayoutSync.activeSpec() : nil)
             // systemd-fsck answers yes to e2fsck's questions instead of only preening: a /home with errors
             // preen cannot fix (a VM killed mid-write, two VMs on one disk) is repaired at boot instead of
             // failing /home and every unit after it (boot stuck at "Starting SteamOS services").

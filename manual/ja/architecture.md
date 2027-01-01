@@ -72,7 +72,9 @@ Vulkan ドライバーとして KosmicKrisp (Metal 4) のみを使用します�
 ゲストにはブラウザーがありません: `/usr/local/bin/xdg-open` と `steamac-open-url` が http/https リンクを
 `fx.url` virtio-console ポート経由でランチャーへ転送し、ランチャーが Mac の既定ブラウザで開きます。
 Mac のタイムゾーンと 12/24 時間形式は常に `steamac.tz=` と `steamac.clock24=` として渡されます
-(コマンドラインで上書きしない限り)。
+(コマンドラインで上書きしない限り)。Mac のキーボード レイアウトは `steamac.xkb=` で起動時に渡され、
+その後は fx.progress の `keyboard-layout` で入力ソースの変更に追従します。ゲストの
+`/usr/lib/steamac/steam-keyboard` が gamescope の Xwayland に `setxkbmap` で適用します。
 
 ## ホストの表示と音声パス
 

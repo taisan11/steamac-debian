@@ -74,7 +74,9 @@ Session details:
 The guest has no browser: `/usr/local/bin/xdg-open` and `steamac-open-url` forward http/https links
 over the `fx.url` virtio-console port to the launcher, which opens them in the Mac's default browser.
 The Mac time zone and 12/24-hour clock format are always passed as `steamac.tz=` and
-`steamac.clock24=` (unless the command line overrides them).
+`steamac.clock24=` (unless the command line overrides them). The Mac keyboard layout is passed at
+boot as `steamac.xkb=` and then follows input-source changes over fx.progress `keyboard-layout`;
+the guest's `/usr/lib/steamac/steam-keyboard` applies it to gamescope's Xwayland with `setxkbmap`.
 
 ## Host display and audio path
 

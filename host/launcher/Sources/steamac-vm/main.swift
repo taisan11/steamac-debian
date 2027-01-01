@@ -350,6 +350,9 @@ do {
         progress.consoleLine(line)
     }
     let progressPort = try ProgressPort()
+    // Settings > General "Use the Mac's keyboard layout" (fx.progress); the active layout is
+    // also passed in the kernel command line (steamac.xkb=) for the first boot.
+    let keyboardLayouts = KeyboardLayoutSync(settings: settings) { progressPort.send($0) }
     progress.onShrink = { ok, reason in
         if !ok { log("shrink-disk: guest reported failure: \(DiskShrinker.displayFailure(reason))") }
         if let dir = Supervisor.runDir {
@@ -382,7 +385,10 @@ do {
     progress.onGameName = { id, name in settings.setGameName(name, for: id) }
     progress.onFocus = { focus in
         if case .game(let appid) = focus { ShaderStore.setApp(appid) } else { ShaderStore.setApp(nil) }
+        keyboardLayouts.focused(focus)
     }
+    let keyboardReady = progress.onReady
+    progress.onReady = { keyboardReady?(); keyboardLayouts.guestReady() }
     lifecycle.gameProfiles = GameProfileController(settings: settings, progress: progress, port: progressPort,
         options: options, window: { lifecycle.window?.window }, restart: { lifecycle.requestRestart() })
 
@@ -486,6 +492,7 @@ do {
 
     let app = SteamacApplication.shared as! SteamacApplication
     app.setActivationPolicy(.regular)
+    keyboardLayouts.start()
     // Keeps the Mac awake while the VM runs (not while it is suspended: SuspendController).
     func beginVMActivity() -> NSObjectProtocol {
         ProcessInfo.processInfo.beginActivity(
@@ -519,6 +526,7 @@ do {
     progress.onCursorReady = { [weak wc] in
         wc?.view.guestCursorVisibility(false)
         sendCursorTracking(wc?.view.cursorTracking ?? false)
+        keyboardLayouts.guestReady()
     }
     sendCursorTracking(wc.view.cursorTracking)
     let gpuCounters: () -> StallMonitor.Counters? = {
@@ -670,7 +678,7 @@ do {
     } else {
         beginSession()
     }
-    withExtendedLifetime((presenter, gamepad, progressPort, supervisorWatch, perfSubscription, gamePause, frameCap, suspender, clipboard,
+    withExtendedLifetime((presenter, gamepad, progressPort, keyboardLayouts, supervisorWatch, perfSubscription, gamePause, frameCap, suspender, clipboard,
                           gameStats, hostDisk, mainWatchdog, openURLPort)) {
         app.run()
     }

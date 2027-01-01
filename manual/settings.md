@@ -11,7 +11,11 @@ Command-line flags override saved values for one launch.
 
 ## General
 
-- Show boot/shutdown overlay; show the “Still working…” card when the guest GPU goes idle.
+- Show boot/shutdown overlay; show the “Still working…” card when the guest GPU goes idle; show the
+  “Compiling shaders…” card while shaders compile (can be turned off).
+- Follow the Mac's keyboard layout: Steam Big Picture and games type with the Mac's active layout
+  (including Japanese JIS symbols). Input-source switches apply immediately; the active layout is
+  passed at boot as `steamac.xkb=`.
 - Open in full screen; when closing the window: **Shut down SteamOS** or **Suspend**.
 - The Mac's time zone and 12/24-hour clock format are always passed to the guest (`steamac.tz=`,
   `steamac.clock24=`); `steamac-prepare-home`/`steamac-session` update `/etc/localtime` and `TZ`, and
@@ -78,7 +82,9 @@ the guest persists them in `~/.config/steamac/game-profiles.json` and asks for a
 
 ## Shaders
 
-- KosmicKrisp compilation indicator/progress, shader cache size and usage; clear one game's or all caches.
+- KosmicKrisp compilation indicator/progress (**Show indicator while shaders compile** off hides
+  the “Compiling shaders…” card; the same switch is in General), shader cache size and usage; clear
+  one game's or all caches.
 - **Compile shaders without stopping the game**: KosmicKrisp asynchronous compilation
   (`MESA_KK_ASYNC_DRAWS=0` when off).
 

@@ -11,7 +11,11 @@
 
 ## General
 
-- 起動/終了オーバーレイの表示、ゲスト GPU がアイドルになったときの「Still working…」カードの表示。
+- 起動/終了オーバーレイの表示、ゲスト GPU がアイドルになったときの「Still working…」カードの表示、
+  シェーダー コンパイル中の「Compiling shaders…」カードの表示 (オフにできる)。
+- Mac のキーボード レイアウトに追従: SteamOS 内の Steam Big Picture とゲームが、Mac で選択中の
+  キーボード レイアウト (日本語 JIS の記号を含む) で入力します。Mac の入力ソースを切り替えると即時反映され、
+  起動時は `steamac.xkb=` でゲストへ渡されます。
 - フルスクリーンで開く、ウィンドウを閉じたときの動作: **Shut down SteamOS** または **Suspend**。
 - Mac のタイムゾーンと 12/24 時間形式が常にゲストへ渡されます (`steamac.tz=`、`steamac.clock24=`)。
   `steamac-prepare-home`/`steamac-session` が `/etc/localtime` と `TZ` を更新し、`mac-clock-format` が
@@ -88,8 +92,9 @@ Steam アプリ ID ごとに保存されます:
 
 ## Shaders
 
-- KosmicKrisp のコンパイル表示/進捗、シェーダーキャッシュのサイズと使用量、1 ゲームまたはすべての
-  キャッシュの消去。
+- KosmicKrisp のコンパイル表示/進捗 (**Show indicator while shaders compile** をオフにすると
+  「Compiling shaders…」カードを表示しません。General の同じ設定からも切り替えられます)、
+  シェーダーキャッシュのサイズと使用量、1 ゲームまたはすべてのキャッシュの消去。
 - **Compile shaders without stopping the game**: KosmicKrisp の非同期コンパイル (オフ時は
   `MESA_KK_ASYNC_DRAWS=0`)。
 

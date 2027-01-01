@@ -140,7 +140,7 @@ LAYER="$REPO/guest/layer/usr"
 mkdir -p /usr/lib/steamac /usr/lib/udev/rules.d
 for f in audio-layout compact-disk coredump-report doom-eternal eac-launch mac-clock-format reclaim-memory \
          steam_vdf.py steam-compat-default steam-dxmt-tool steam-fex-eac \
-         steam-gfx-path steam-idle-screensaver steam-profiles-wait steam-shader-defaults \
+         steam-gfx-path steam-idle-screensaver steam-keyboard steam-profiles-wait steam-shader-defaults \
          steam-share-library steam-title-defaults; do
     install -m 0755 "$LAYER/lib/steamac/$f" /usr/lib/steamac/$f
 done

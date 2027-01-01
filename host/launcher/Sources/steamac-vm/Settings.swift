@@ -21,7 +21,7 @@ final class LauncherSettings: ObservableObject {
     enum Key: String, CaseIterable {
         // General
         case showOverlay, showStallIndicator, showShaderCompiles, openFullscreen, perfStats, muteInBackground, pauseInBackground,
-             backgroundFrameLimit, closeAction, shareClipboard, shareConcealedClipboard
+             backgroundFrameLimit, closeAction, followMacKeyboard, shareClipboard, shareConcealedClipboard
         // Display
         case dpiSource, fixedDPI, fixedWidthMM, fixedHeightMM, refreshRate, followWindowSize, windowWidth, windowHeight,
              windowSizePreset, retinaResolution, renderScale, gameFrameLimit, metalHUD, superResolution, frameGeneration, fullscreenBehindNotch
@@ -305,6 +305,8 @@ final class LauncherSettings: ObservableObject {
     @Published var showOverlay = true { didSet { save(.showOverlay, showOverlay) } }
     @Published var showStallIndicator = true { didSet { save(.showStallIndicator, showStallIndicator) } }
     @Published var showShaderCompiles = true { didSet { save(.showShaderCompiles, showShaderCompiles) } }
+    /// The guest keyboard layout follows the Mac's active input source (KeyboardLayoutSync); now.
+    @Published var followMacKeyboard = true { didSet { save(.followMacKeyboard, followMacKeyboard) } }
     @Published var openFullscreen = false { didSet { save(.openFullscreen, openFullscreen) } }
     @Published var perfStats = false { didSet { save(.perfStats, perfStats) } }
     /// While the app is not active: mute the guest's sound / freeze the focused game.
@@ -437,6 +439,7 @@ final class LauncherSettings: ObservableObject {
         bool(.showOverlay, &showOverlay)
         bool(.showStallIndicator, &showStallIndicator)
         bool(.showShaderCompiles, &showShaderCompiles)
+        bool(.followMacKeyboard, &followMacKeyboard)
         bool(.asyncShaderCompile, &asyncShaderCompile)
         bool(.shaderCompilesBackground, &shaderCompilesBackground)
         bool(.openFullscreen, &openFullscreen)
@@ -536,6 +539,7 @@ final class LauncherSettings: ObservableObject {
         case .showOverlay: guard let b else { return false }; showOverlay = b
         case .showStallIndicator: guard let b else { return false }; showStallIndicator = b
         case .showShaderCompiles: guard let b else { return false }; showShaderCompiles = b
+        case .followMacKeyboard: guard let b else { return false }; followMacKeyboard = b
         case .asyncShaderCompile: guard let b else { return false }; asyncShaderCompile = b
         case .shaderCompilesBackground: guard let b else { return false }; shaderCompilesBackground = b
         case .openFullscreen: guard let b else { return false }; openFullscreen = b
@@ -614,7 +618,8 @@ final class LauncherSettings: ObservableObject {
         let fresh = LauncherSettings(blank: ())
         loading = true
         showOverlay = fresh.showOverlay; showStallIndicator = fresh.showStallIndicator
-        showShaderCompiles = fresh.showShaderCompiles; asyncShaderCompile = fresh.asyncShaderCompile
+        showShaderCompiles = fresh.showShaderCompiles; followMacKeyboard = fresh.followMacKeyboard
+        asyncShaderCompile = fresh.asyncShaderCompile
         shaderCompilesBackground = fresh.shaderCompilesBackground
         openFullscreen = fresh.openFullscreen; perfStats = fresh.perfStats
         muteInBackground = fresh.muteInBackground; pauseInBackground = fresh.pauseInBackground

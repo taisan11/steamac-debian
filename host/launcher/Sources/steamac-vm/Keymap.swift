@@ -61,7 +61,7 @@ enum Keymap {
             (kVK_ANSI_KeypadClear, KEY.NUMLOCK),
             (kVK_VolumeUp, KEY.VOLUMEUP), (kVK_VolumeDown, KEY.VOLUMEDOWN), (kVK_Mute, KEY.MUTE),
             (kVK_JIS_Yen, KEY.YEN), (kVK_JIS_Underscore, KEY.RO), (kVK_JIS_KeypadComma, KEY.KPJPCOMMA),
-            (kVK_JIS_Eisu, KEY.HANJA), (kVK_JIS_Kana, KEY.HANGEUL),
+            (kVK_JIS_Eisu, KEY.MUHENKAN), (kVK_JIS_Kana, KEY.KATAKANAHIRAGANA),
             (kVK_ContextualMenu, KEY.COMPOSE),
         ]
         var t: [UInt16: UInt16] = [:]

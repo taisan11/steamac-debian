@@ -193,7 +193,7 @@ enum SettingsSelfTest {
         let dir = o.selftestOut ?? "."
         try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
         var failures = VMSizing.selfCheck()
-            + MacTime.selfCheck() + Options.bootCmdlineSelfCheck()
+            + MacTime.selfCheck() + KeyboardLayoutSync.selfCheck() + Options.bootCmdlineSelfCheck()
             + Options.shareMountSelfCheck() + ClipboardSync.selfCheck() + GameProfile.selfCheck()
             + SteamControllerRouting.selfCheck() + GenericHIDRouting.selfCheck() + PadPort.coalesceSelfCheck()
             + HIDPlugIn.selfCheck()

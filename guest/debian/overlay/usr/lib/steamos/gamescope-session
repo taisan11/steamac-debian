@@ -62,6 +62,33 @@ case "$cursor_preset" in
     *) cursor_scale_height=$cursor_preset ;;
 esac
 
+# Keyboard layout follows the Mac's active input source: the launcher passes it as
+# steamac.xkb=<layout>[(<variant>)] (and live updates through fx.progress). Initialize
+# gamescope's and Xwayland's keymap from the same saved layout path the progress agent uses.
+xkb_spec=
+for word in $(cat /proc/cmdline); do
+    case "$word" in
+        steamac.xkb=*) xkb_spec=${word#steamac.xkb=} ;;
+    esac
+done
+xkb_file="${HOME:-/home/steam}/.config/steamac/keyboard-layout"
+if [[ -z $xkb_spec && -r $xkb_file ]]; then
+    IFS= read -r xkb_spec < "$xkb_file" || true
+fi
+[[ $xkb_spec =~ ^[a-z0-9_-]+(\([A-Za-z0-9_-]+\))?$ ]] || xkb_spec=us
+xkb_layout=${xkb_spec%%(*}
+xkb_variant=
+if [[ $xkb_spec == *"("*")" ]]; then
+    xkb_variant=${xkb_spec#*(}
+    xkb_variant=${xkb_variant%)}
+fi
+export XKB_DEFAULT_LAYOUT="$xkb_layout"
+if [[ -n $xkb_variant ]]; then
+    export XKB_DEFAULT_VARIANT="$xkb_variant"
+else
+    unset XKB_DEFAULT_VARIANT
+fi
+
 GAMESCOPE_ARGS=(
     --backend "${STEAMAC_GAMESCOPE_BACKEND:-drm}"
     -T "$stats"

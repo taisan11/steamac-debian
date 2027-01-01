@@ -27,8 +27,10 @@ Host GPU: KosmicKrisp (Metal 4) only.
 - **Modern host display path**: double-buffered scanout upload off the main thread, scanout upload skipped while an
   opaque DXMT game layer covers it, MetalFX super resolution and 2× frame generation, render scale (25–100%),
   host-side DXMT frame caps (foreground/background/hidden), and higher refresh-rate/runtime settings.
-- **Guest integration**: the Mac's time zone and 12/24-hour format are always passed to the guest; http(s) links
-  opened inside SteamOS pass through to the Mac's default browser.
+- **Guest integration**: the Mac's time zone and 12/24-hour format are always passed to the guest; the Mac's
+  keyboard layout (including Japanese JIS symbols) is applied to SteamOS's Xwayland and follows input-source
+  changes; http(s) links opened inside SteamOS pass through to the Mac's default browser. Noto CJK, Noto and
+  Noto Color Emoji fonts are bundled.
 - **Compatibility helpers**:
   - per-game GPU identity (`STEAMAC_GPU_VENDOR=amd|nvidia`, Mesa Venus patch) and per-game microphone disable;
   - DOOM Eternal launcher wrapper and `steam-title-defaults` hooks;

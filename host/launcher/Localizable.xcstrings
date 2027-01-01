@@ -7,7 +7,17 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "\"Compiling shaders…\" card in the upper left with its progress (compiled/total, %), while the KosmicKrisp driver compiles new shaders (first runs, new areas)."
+            "value" : "左上に「シェーダーをコンパイル中…」カードと進捗 (コンパイル済み/合計、%) を表示します。KosmicKrisp ドライバーが新しいシェーダーをコンパイルしている間 (初回起動や新しいエリア) に表示されます。"
+          }
+        }
+      }
+    },
+    "\"Still working — loading or compiling shaders…\"" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "処理中 — 読み込みまたはシェーダーをコンパイル中…"
           }
         }
       }
@@ -17,7 +27,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "\"Still working\" card over the picture after 2 s without GPU work from SteamOS (loading, shader compiles)."
+            "value" : "SteamOS からの GPU 処理がない状態が 2 秒続いたとき (読み込み中やシェーダー コンパイル中) に画面上に「Still working」カードを表示します。"
           }
         }
       }
@@ -962,7 +972,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Compile shaders without stopping the game"
+            "value" : "ゲームを止めずにシェーダーをコンパイル"
           }
         }
       }
@@ -2052,7 +2062,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Include background pre-compilation"
+            "value" : "バックグラウンドの事前コンパイルも含める"
           }
         }
       }
@@ -3192,7 +3202,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Shader cache size"
+            "value" : "シェーダー キャッシュのサイズ"
           }
         }
       }
@@ -3213,7 +3223,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Shaders every game and graphics path compiled, kept between starts so a game does not compile them again. When it is full, the ones used least recently go first."
+            "value" : "すべてのゲームとグラフィックス経路でコンパイルされたシェーダーを保存し、次の起動時に再コンパイルしないようにします。容量がいっぱいになると、最近使われていないものから削除されます。"
           }
         }
       }
@@ -3294,7 +3304,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Show indicator when the GPU goes idle"
+            "value" : "GPU アイドル時にインジケーターを表示"
           }
         }
       }
@@ -3304,7 +3314,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Show indicator while shaders compile"
+            "value" : "シェーダー コンパイル中にインジケーターを表示"
           }
         }
       }
@@ -3953,6 +3963,16 @@
         }
       }
     },
+    "SteamOS types with the Mac's active keyboard layout (Japanese, US, …), including its symbols. Follows input-source changes on the Mac." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SteamOS は Mac で選択中のキーボード レイアウト (日本語、US など) とその記号で入力します。Mac の入力ソースの切り替えに追従します。"
+          }
+        }
+      }
+    },
     "SteamOS was not started because home still needs repair. The shrink journal was kept for recovery on the next launch." : {
       "localizations" : {
         "ja" : {
@@ -4225,7 +4245,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The card also counts shaders compiled ahead of time: Steam's shader pre-caching for installed games, and windows not on screen. Off: only shaders the screen is waiting for."
+            "value" : "インストール済みゲームの Steam シェーダー プリキャッシュや画面外のウィンドウで事前にコンパイルされたシェーダーもカードに数えます。オフ: 画面が待っているシェーダーのみ表示します。"
           }
         }
       }
@@ -4612,6 +4632,16 @@
         }
       }
     },
+    "Use the Mac's keyboard layout" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac のキーボード レイアウトを使う"
+          }
+        }
+      }
+    },
     "Use the area behind the notch in full screen" : {
       "localizations" : {
         "ja" : {
@@ -4880,7 +4910,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "With KosmicKrisp, a draw whose shader is still compiling is left out of that frame instead of SteamOS waiting for it: no freezes, but an object or effect can be missing for a moment. Off: every draw waits, and a game's first run freezes while it compiles."
+            "value" : "KosmicKrisp では、シェーダーのコンパイル中も描画をそのフレームから省いて SteamOS を待たせません。フリーズしませんが、一時的にオブジェクトやエフェクトが欠けることがあります。オフ: すべての描画が待つため、ゲームの初回起動時にコンパイルで一時停止します。"
           }
         }
       }

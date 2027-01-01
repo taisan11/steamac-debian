@@ -29,6 +29,12 @@ Valve Corporation and contributors), installed in the guest Debian rootfs as the
 Debian package gamescope 3.16.22+ds-1~bpo13+1 from trixie-backports contrib. Source and licence
 are available from Debian (https://packages.debian.org/trixie-backports/gamescope).
 
+OFL-1.1 (LICENSES/OFL-1.1.txt) - Noto fonts installed in the guest Debian rootfs as the
+unmodified Debian packages fonts-noto-cjk, fonts-noto-core and fonts-noto-color-emoji
+(Noto Sans/Serif CJK, Noto Sans/Serif and Noto Color Emoji), Copyright Google LLC and the
+Noto Project Authors, from Debian trixie. Source and licence are available from Debian
+(https://packages.debian.org/trixie/fonts-noto-cjk).
+
 MIT (LICENSES/MIT.txt) - anime.js, vendored for the website:
   docs/assets/vendor/anime-4.5.0.umd.min.js
   Copyright (c) 2025 Julian Garnier (docs/assets/vendor/anime-LICENSE.md)

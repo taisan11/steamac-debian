@@ -1,0 +1,176 @@
+#!/usr/bin/python3
+"""Keep the guest keyboard layout in sync with the Mac's active input source.
+
+    steam-keyboard <active index> <layout[(variant)]>...
+
+The progress agent runs it for every `keyboard-layout` request of the launcher
+(the Mac's enabled keyboard layouts as XKB names, in macOS's order, and the
+one selected now). The selected layout is saved under
+~/.config/steamac/keyboard-layout and applied to gamescope's Xwayland displays
+with setxkbmap, so Steam Big Picture and the games type the symbols of the
+Mac's layout (e.g. a Japanese JIS keyboard's symbols) instead of a US one.
+
+The launcher also passes the active layout on the kernel command line
+(`steamac.xkb=...`) for the first boot before the agent connects.
+`steam-keyboard --apply-boot` applies that (or the saved layout) to the
+already running Xwayland and is called by gamescope-onready before Steam;
+`steam-keyboard --boot-spec` prints it for gamescope-session's XKB env.
+"""
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+import tempfile
+import time
+
+SPEC = re.compile(r"([a-z0-9_-]{1,40})(?:\(([A-Za-z0-9_-]{1,40})\))?")
+XKB_SYMBOLS = Path("/usr/share/X11/xkb/symbols")
+CMDLINE = Path("/proc/cmdline")
+DISPLAYS = (0, 1)
+BOOT_WAIT = 2.0
+LIVE_WAIT = 5.0
+_symbols_cache = {}
+
+
+def split_spec(spec):
+    """'us(dvorak)' -> ('us', 'dvorak'). Returns None for malformed specs."""
+    m = SPEC.fullmatch(spec or "")
+    if not m:
+        return None
+    return m.group(1), m.group(2) or ""
+
+
+def supported(spec):
+    """Whether the guest's XKB files provide this layout and variant."""
+    parsed = split_spec(spec)
+    if not parsed:
+        return False
+    layout, variant = parsed
+    if layout not in _symbols_cache:
+        try:
+            text = (XKB_SYMBOLS / layout).read_text()
+            # Ignore commented-out declarations, but leave quoted strings intact.
+            _symbols_cache[layout] = re.sub(
+                r'"(?:\\.|[^"\\])*"|//[^\n]*|/\*[\s\S]*?\*/',
+                lambda m: "" if m[0].startswith(("//", "/*")) else m[0], text)
+        except OSError:
+            _symbols_cache[layout] = None
+    text = _symbols_cache[layout]
+    if text is None:
+        return False
+    return not variant or bool(re.search(r'\bxkb_symbols\s+"' + re.escape(variant) + r'"\s*\{', text))
+
+
+def config_path():
+    return Path.home() / ".config/steamac/keyboard-layout"
+
+
+def boot_spec():
+    """Active layout from steamac.xkb=, else the saved one, else us."""
+    cmdline = ""
+    try:
+        cmdline = CMDLINE.read_text()
+    except OSError:
+        pass
+    for word in reversed(cmdline.split()):
+        if word.startswith("steamac.xkb="):
+            spec = word.split("=", 1)[1]
+            if supported(spec):
+                return spec
+            print(f"steam-keyboard: ignoring unavailable boot layout {spec!r}", file=sys.stderr)
+            break
+    try:
+        spec = config_path().read_text().strip().splitlines()[0].strip()
+        if supported(spec):
+            return spec
+    except (OSError, IndexError):
+        pass
+    return "us"
+
+
+def atomic_write(path, text):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(prefix=path.name + ".", dir=path.parent)
+    try:
+        with os.fdopen(fd, "w") as out:
+            out.write(text)
+        os.chmod(tmp, path.stat().st_mode & 0o777 if path.exists() else 0o600)
+        os.replace(tmp, path)
+    finally:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+
+
+def apply_to_display(layout, variant, display):
+    cmd = ["setxkbmap", "-display", f":{display}", "-layout", layout]
+    if variant:
+        cmd += ["-variant", variant]
+    try:
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=2)
+        return r.returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
+def apply_layout(spec, wait=LIVE_WAIT, displays=DISPLAYS):
+    """Apply to the running Xwayland display(s), retrying while they start."""
+    parsed = split_spec(spec)
+    if not parsed:
+        return False
+    layout, variant = parsed
+    deadline = time.monotonic() + wait
+    applied = set()
+    while True:
+        for display in displays:
+            if display not in applied and apply_to_display(layout, variant, display):
+                applied.add(display)
+        if len(applied) == len(displays):
+            return True
+        if time.monotonic() >= deadline:
+            return bool(applied)
+        time.sleep(0.1)
+
+
+def main(argv):
+    if len(argv) >= 2 and argv[1] == "--boot-spec":
+        print(boot_spec())
+        return 0
+    if len(argv) >= 2 and argv[1] == "--apply-boot":
+        spec = boot_spec()
+        if not apply_layout(spec, wait=BOOT_WAIT):
+            print(f"steam-keyboard: could not apply {spec} to Xwayland", file=sys.stderr)
+            return 1
+        print(f"steam-keyboard: layout {spec}")
+        return 0
+    if len(argv) < 3 or not argv[1].isdigit():
+        print("usage: steam-keyboard <active index> <layout[(variant)]>...", file=sys.stderr)
+        return 2
+    index = int(argv[1])
+    wanted = []
+    for raw in argv[2:]:
+        if not split_spec(raw):
+            print(f"steam-keyboard: bad layout {raw!r}", file=sys.stderr)
+            return 2
+        wanted.append(raw)
+    if index >= len(wanted):
+        print(f"steam-keyboard: index {index} beyond {len(wanted)} layouts", file=sys.stderr)
+        return 2
+    active = wanted[index]
+    if not supported(active):
+        print(f"steam-keyboard: ignoring unavailable {active}", file=sys.stderr)
+        return 0
+    atomic_write(config_path(), active + "\n")
+    if not apply_layout(active):
+        print(f"steam-keyboard: could not apply {active} to Xwayland", file=sys.stderr)
+        return 1
+    print(f"steam-keyboard: layout {active}")
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main(sys.argv))
+    except (OSError, ValueError, subprocess.SubprocessError) as error:
+        print("steam-keyboard: " + str(error), file=sys.stderr)
+        sys.exit(1)

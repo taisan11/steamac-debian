@@ -1,7 +1,7 @@
 //! `keyboard-layout <active index> <layout[(variant)]>...` from the launcher: the Mac's
-//! keyboard layouts for Desktop Mode. /usr/lib/steamac/desktop-keyboard applies them to the
-//! nested Plasma session (kxkbrc, KWin over D-Bus) and does nothing without one; the launcher
-//! sends them on every layout change on the Mac and whenever Desktop Mode gets the focus.
+//! keyboard layouts with the active one selected. /usr/lib/steamac/steam-keyboard saves the
+//! active layout and applies it to gamescope's Xwayland displays (Steam Big Picture and games);
+//! the launcher sends it on every layout change on the Mac and when the GUI session gets focus.
 //!
 //! One worker thread runs the helper, one request at a time and only the latest one: a burst
 //! of switches on the Mac ends on the layout selected last, and the agent never waits.
@@ -10,7 +10,7 @@ use std::process::Command;
 use std::sync::mpsc::{channel, Sender};
 use std::sync::{Mutex, OnceLock};
 
-const HELPER: &str = "/usr/lib/steamac/desktop-keyboard";
+const HELPER: &str = "/usr/lib/steamac/steam-keyboard";
 
 static WORKER: OnceLock<Mutex<Sender<Vec<String>>>> = OnceLock::new();
 
