@@ -26,7 +26,7 @@ STATE = Path(os.environ.get("XDG_STATE_HOME", HOME / ".local/state")) / "steamac
 FILES = [Path("usr/bin") / name for name in
          ("FEX", "FEXBash", "FEXGetConfig", "FEXOfflineCompiler", "FEXServer", "FEXServerManager", "FEXpidof")]
 FILES += [Path(name) for name in ("FEXCompatTool", "VERSIONS.txt", "ConfigTemplate.json")]
-FEX_EAC_SHA = "0f4058c64076c1f3dc972a12567602b2edebb7ac"
+FEX_EAC_SHA = "40da0e2643c371c6306b2a6f5ce45e3941050a4c"
 EAC_PREFIX = "/usr/lib/steamac/eac-launch 438100"
 OPTIONS = EAC_PREFIX + " %command%"
 SHELL_OPS = ("`", "$(")
@@ -275,7 +275,8 @@ def configure_vrchat():
     current = (values.get(tuple(part.lower() for part in (*key, "name"))) or [""])[0]
     written = ours.exists() or (not handed_off.exists() and Path(str(config) + ".steamac-fex-backup").exists())
     compat = runpy.run_path(str(Path(__file__).with_name("steam-compat-default")))
-    dxmt_ready = compat["dxmt_tool"](STEAM) is not None
+    # VRChat's EAC module is x86-64 Linux; only the x86-64 DXMT tool over Proton 10.0 can carry it.
+    dxmt_ready = compat["dxmt_tool"](STEAM, ("x86_64",)) is not None
     vrchat_dxmt = ("438100" not in compat["profile_not_dxmt"]()
                    and "438100" not in compat["vulkan_only"]())
     if cmdline_value("steamac.gfx", "vulkan") == "dxmt" and vrchat_dxmt and dxmt_ready:
@@ -284,6 +285,13 @@ def configure_vrchat():
             atomic_write_text(handed_off, "dxmt\n")
             print("steam-fex-eac: VRChat's profile selects DXMT; its compatibility tool is left to the DXMT setup.")
         ours.unlink(missing_ok=True)
+    elif current and current != "proton_experimental" and compat["owned_mapping"](config_text, "438100"):
+        ensure_backup(config)
+        vdf["atomic_write"](config, compat["set_mapping"](config_text, "438100",
+                                                          {"name": "proton_experimental", "config": "", "priority": "250"}))
+        compat["release_owned"]("438100")
+        mark_ours()
+        print("steam-fex-eac: VRChat uses Proton Experimental (x86-64) for EAC.")
     else:
         if not set_missing(config, (*key, "name"), "proton_experimental"):
             print("steam-fex-eac: Keeping the user's VRChat compatibility tool.")
@@ -297,6 +305,60 @@ def configure_vrchat():
             set_launch_options(account)
         except (OSError, ValueError) as error:
             print(f"steam-fex-eac: leaving account config {account}: {error}", file=sys.stderr)
+
+
+def stage_ready():
+    receipt = STAGE / ".steamac-fex-source"
+    return (complete(STAGE) and receipt.is_file()
+            and receipt.read_text(encoding="utf-8").strip() == source())
+
+
+def record_install(marker, backup):
+    install("install", backup)
+    atomic_write_text(
+        marker,
+        json.dumps({"source": source(), "backup": backup, "installed": fingerprint(TOOL)}) + "\n",
+    )
+
+
+def signature(root):
+    """Cheap change detector: Steam replaces files, so inode, size or mtime moves."""
+    result = []
+    for name in FILES:
+        try:
+            info = (root / name).stat()
+            result.append((info.st_ino, info.st_size, info.st_mtime_ns))
+        except FileNotFoundError:
+            result.append(None)
+    return tuple(result)
+
+
+def watch(interval=5, rounds=None, sleep=time.sleep):
+    """While Steam runs, restore the patched runtime after Steam updates its FEX tool."""
+    marker = STATE / "installed.json"
+    settled = seen = None
+    count = 0
+    while rounds is None or count < rounds:
+        count += 1
+        now = signature(TOOL)
+        # Hash only once two looks in a row agree: Steam may still be copying.
+        if now != settled and now == seen and None not in now:
+            try:
+                with (STATE / "lock").open("w") as lock:
+                    previous = _load_marker(marker)
+                    if previous is not None and _acquire_lock(lock):
+                        current = fingerprint(TOOL)
+                        if current == previous.get("installed"):
+                            settled = now
+                        elif (current is not None and stage_ready() and subprocess.run(
+                                ["pgrep", "-x", "FEXServer"], stdout=subprocess.DEVNULL, check=False).returncode != 0):
+                            record_install(marker, str(STATE / "backups" / current))
+                            settled = signature(TOOL)
+                            report("Runtime installed again after a Steam update. Online play and other games remain unverified.")
+            except (OSError, ValueError, StopIteration, subprocess.CalledProcessError) as error:
+                print("steam-fex-eac: runtime check deferred: " + str(error), file=sys.stderr, flush=True)
+        seen = now
+        sleep(interval)
 
 
 def _acquire_lock(lock_file, wait_seconds=0.0):
@@ -323,9 +385,14 @@ def _load_marker(marker):
 
 def main():
     action = sys.argv[1] if len(sys.argv) == 2 else "prepare" if len(sys.argv) == 1 else "invalid"
-    if action not in ("prepare", "status"):
-        raise ValueError("usage: steam-fex-eac [prepare|status]")
+    if action not in ("prepare", "status", "watch"):
+        raise ValueError("usage: steam-fex-eac [prepare|status|watch]")
     marker = STATE / "installed.json"
+    if action == "watch":
+        if enabled():
+            STATE.mkdir(parents=True, exist_ok=True)
+            watch()
+        return
     if action == "status":
         installed = _load_marker(marker)
         if installed is not None and installed.get("installed") != fingerprint(TOOL):
@@ -360,8 +427,7 @@ def main():
                 report("Experimental game support is off. The previous runtime is restored.")
                 return
             configure_vrchat()
-            receipt = STAGE / ".steamac-fex-source"
-            staged = complete(STAGE) and receipt.is_file() and receipt.read_text(encoding="utf-8").strip() == source()
+            staged = stage_ready()
             if not staged:
                 if not PREBUILT.is_file():
                     raise ValueError("the image has no prebuilt FEX runtime (prebuilt.tar.gz)")
@@ -386,11 +452,7 @@ def main():
                     return
                 else:
                     backup = str(STATE / "backups" / current)
-                install("install", backup)
-                atomic_write_text(
-                    marker,
-                    json.dumps({"source": source(), "backup": backup, "installed": fingerprint(TOOL)}) + "\n",
-                )
+                record_install(marker, backup)
                 report("Runtime installed. VRChat setup was checked; online play and other games remain unverified.")
                 return
         finally:

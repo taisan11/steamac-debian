@@ -119,9 +119,12 @@ the guest's `/usr/lib/steamac/steam-keyboard` applies it to gamescope's Xwayland
   in Steam and restoring previous values when a driver no longer supports a required feature.
 - **EAC / FEX-EAC**: `steam-fex-eac` (also run from `steamac-steam` when experimental support is
   enabled), `eac-launch`, and the `fex-eac/` scripts unpack and install the prebuilt StonkGuy/FEX
-  `eac-2611` payload into Steam's FEX compatibility tool. The payload is built by GitHub Actions
-  (`.github/workflows/fex.yml`) and shipped in the release rootfs; the guest has no FEX build
-  toolchain. This is experimental and depends on Steam's FEX tool and EAC Runtime.
+  `eac-2611.9` payload into Steam's FEX compatibility tool. VRChat gets `eac-launch` launch options and
+  stays on x86-64 Wine: `steam-compat-default` never assigns its ARM64EC DXMT tool to VRChat or other
+  detected anti-cheat titles, choosing the x86-64 DXMT tool (or Proton Experimental) instead.
+  `steamac-fex-watch.service` restores the patched runtime if Steam updates its FEX tool while running.
+  The payload is built by GitHub Actions (`.github/workflows/fex.yml`) and shipped in the release rootfs;
+  the guest has no FEX build toolchain. This is experimental and depends on Steam's FEX tool and EAC Runtime.
 - **GE-Proton**: `/usr/local/bin/steamac-ge-proton` downloads the latest GE-Proton release from
   GitHub into `~/.local/share/Steam/compatibilitytools.d`.
 - **zram / tuning**: `steamac-swap` configures zram with the kernel's LZ4 backend;

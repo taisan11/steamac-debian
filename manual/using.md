@@ -40,8 +40,10 @@ over `fx.url` to the Mac and open in its default browser.
   `~/.local/share/Steam/compatibilitytools.d`.
 - `/usr/lib/steamac/steam-fex-eac status` — show the EAC/FEX-EAC runtime state; with **Experimental game support** enabled
   the launcher unpacks and installs the prebuilt patched FEX payload shipped in the rootfs at
-  `/usr/lib/steamac/fex-eac/prebuilt.tar.gz`. Install Proton Experimental and Proton EasyAntiCheat
-  Runtime in Steam before enabling it.
+  `/usr/lib/steamac/fex-eac/prebuilt.tar.gz`, sets VRChat's launch options to `eac-launch`, and keeps the
+  patched FEX installed if Steam updates its FEX tool while running (`steamac-fex-watch.service`).
+  Install Proton Experimental and Proton EasyAntiCheat Runtime in Steam before enabling it. On the DXMT path
+  VRChat uses the x86-64 DXMT tool (never the ARM64EC tool, whose Wine cannot load EAC's x86-64 module).
 - `steam-title-defaults` prints/handles title launch options (`Dragon's Dogma 2`, `PRAGMATA`,
   `DOOM Eternal`) and per-game GPU identity/microphone helpers.
 
@@ -60,7 +62,7 @@ The bootstrap (`steamac-steam-bootstrap`) downloads the manifest for the selecte
 (cached per client under `~/.cache/steamac-client-<client>.zip`) and verifies its SHA-256. Switching clients
 later downloads the other client inside Steam (progress is shown in the boot overlay). The Debian guest runs
 Steam from the systemd user unit `steam.service` (inside `gamescope-session.target`). `steamac-steam` runs the same pre-start hooks
-(`steam-profiles-wait`, `steam-share-library`, `steam-fex-eac`, `steam-gfx-path`, `steam-shader-defaults`,
+(`steam-profiles-wait`, `steam-share-library`, `steam-gfx-path`, `steam-fex-eac`, `steam-shader-defaults`,
 `steam-idle-screensaver`, `mac-clock-format`, `steam-title-defaults`) before launching Steam.
 
 ## Signing in

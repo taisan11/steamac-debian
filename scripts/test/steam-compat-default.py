@@ -369,6 +369,41 @@ class CompatDefaultTests(unittest.TestCase):
         self.assertEqual(self.mapped(), {})
         self.assertFalse(self.marker.exists())
 
+    def test_vrchat_eac_stays_on_x86_tool_not_arm64ec(self):
+        apps = dict(APPS)
+        apps["438100"] = ("Game", "windows")
+        (self.steam / "appcache/appinfo.vdf").write_bytes(appinfo_v29(apps))
+        listing = "".join('\t\t\t"%s"\t\t"1"\n' % a for a in apps)
+        (self.steam / "steamapps/libraryfolders.vdf").write_text(
+            '"libraryfolders"\n{\n\t"0"\n\t{\n\t\t"path"\t\t"/x"\n\t\t"apps"\n\t\t{\n'
+            + listing + '\t\t}\n\t}\n}\n')
+        self.profiles.write_text(json.dumps({"v": 1, "games": {a: {"gfx": "dxmt"} for a in apps}}))
+        self.write(CONFIG % "")
+        self.thin_tool("x86_64")
+        self.thin_tool("arm64ec")
+        self.run_mode("dxmt")
+        mapped = self.mapped()
+        self.assertEqual(mapped["438100"]["name"], X86)
+        self.assertEqual(mapped["894020"]["name"], NATIVE)
+        self.assertEqual(mapped["3564860"]["name"], NATIVE)
+
+    def test_eac_launch_options_pick_x86_tool(self):
+        self.write(CONFIG % "")
+        user = self.steam / "userdata/123/config/localconfig.vdf"
+        user.parent.mkdir(parents=True)
+        user.write_text(
+            '"UserLocalConfigStore"\n{\n\t"Software"\n\t{\n\t\t"Valve"\n\t\t{\n'
+            '\t\t\t"Steam"\n\t\t\t{\n\t\t\t\t"apps"\n\t\t\t\t{\n'
+            '\t\t\t\t\t"894020"\n\t\t\t\t\t{\n'
+            '\t\t\t\t\t\t"LaunchOptions"\t\t"env EAC_LAUNCHERDIR=/x %command%"\n'
+            '\t\t\t\t\t}\n\t\t\t\t}\n\t\t\t}\n\t\t}\n\t}\n}\n')
+        self.thin_tool("x86_64")
+        self.thin_tool("arm64ec")
+        self.run_mode("dxmt")
+        mapped = self.mapped()
+        self.assertEqual(mapped["894020"]["name"], X86)
+        self.assertEqual(mapped["3564860"]["name"], NATIVE)
+
     def test_no_x86_payload_no_bootstrap(self):
         self.write(CONFIG % "")
         shutil.rmtree(self.payload / "x86_64-unix")

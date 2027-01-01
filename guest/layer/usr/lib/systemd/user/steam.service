@@ -5,6 +5,8 @@ Description=Steam Big Picture (gamescope session)
 After=gamescope-session.service
 PartOf=gamescope-session.target
 Requires=gamescope-session.service
+# Reinstalls the patched FEX when Steam replaces it while running (skips unless steamac.fex_eac=1).
+Wants=steamac-fex-watch.service
 
 [Service]
 Slice=session.slice

@@ -117,8 +117,11 @@ Mac のタイムゾーンと 12/24 時間形式は常に `steamac.tz=` と `stea
   DOOM Eternal) とプロファイル指定の環境変数語を管理し、Steam 内でのユーザー編集を保持しつつ、ドライバーが
   必要な機能をサポートしなくなった場合は以前の値を復元します。
 - **EAC / FEX-EAC**: `steam-fex-eac` (実験的サポートが有効な場合は `steamac-steam` からも実行)、
-  `eac-launch`、`fex-eac/` スクリプトが、ビルド済みの StonkGuy/FEX `eac-2611` ペイロードを展開して
-  Steam の FEX 互換ツールにインストールします。ペイロードは GitHub Actions (`.github/workflows/fex.yml`)
+  `eac-launch`、`fex-eac/` スクリプトが、ビルド済みの StonkGuy/FEX `eac-2611.9` ペイロードを展開して
+  Steam の FEX 互換ツールにインストールします。VRChat には `eac-launch` の起動オプションを設定し、
+  `steam-compat-default` は VRChat や検出したアンチチートタイトルに ARM64EC DXMT ツールを割り当てず、
+  x86-64 DXMT ツール (または Proton Experimental) を選びます。Steam 実行中に FEX ツールが更新された場合は
+  `steamac-fex-watch.service` がパッチ版を戻します。ペイロードは GitHub Actions (`.github/workflows/fex.yml`)
   でビルドされ、リリース rootfs (`/usr/lib/steamac/fex-eac/prebuilt.tar.gz`) に同梱されるとともに、
   リリースアセット `fex-eac-linux-arm64.tar.gz` としても公開されます。ゲストには FEX をビルドするための
   ツールチェーンはありません。これは実験的であり、Steam の FEX ツールと EAC Runtime に依存します。

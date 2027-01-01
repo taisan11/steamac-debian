@@ -2,7 +2,7 @@
 
 Prepare a Linux Easy Anti-Cheat runtime on a steamac Mac by replacing FEX inside Steam's own FEX compatibility tool
 (Steam app 3127680) with the patched FEX from [StonkGuy/FEX](https://github.com/StonkGuy/FEX/tree/eac-2611): branch `eac-2611` = FEX-2611.1 plus the EAC fidelity patches, pinned here to tag
-[`eac-2611.8`](https://github.com/StonkGuy/FEX/releases/tag/eac-2611.8).
+[`eac-2611.9`](https://github.com/StonkGuy/FEX/releases/tag/eac-2611.9).
 
 The patched Runtime payload is built by GitHub Actions (`.github/workflows/fex.yml`) on an arm64 Linux runner and published with each release as `fex-eac-linux-arm64.tar.gz`. The Debian rootfs carries it at `/usr/lib/steamac/fex-eac/prebuilt.tar.gz`, so enabling **Settings > Advanced > Experimental game support (EAC / FEX-EAC)** lets `steam-fex-eac` unpack and install it on the next Steam start. The Debian guest ships no FEX build toolchain and never compiles FEX locally.
 
@@ -23,14 +23,14 @@ the session never authenticates. The patched FEX passes the `ptrace` and signal-
 | 0003, 0005, 0006, 0009, 0024 | accounting and profiling only |
 
 Required for VRChat: 0001, 0002 and 0007/0008. 0004 is performance; 0003, 0005, 0006, 0009 and 0024 are accounting and profiling only.
-The GitHub Actions workflow clones StonkGuy/FEX at tag `eac-2611.8` and checks its commit (`0f4058c6`); the tag
+The GitHub Actions workflow clones StonkGuy/FEX at tag `eac-2611.9` and checks its commit (`40da0e26`); the tag
 holds patches 0001–0020, 0022–0026, 0033, 0035–0039, 0041–0056, 0060, 0065 and 0070–0073, one commit each on
 FEX-2611.1 (`4f9c1f1e`; 0059, 0061, 0064, 0066 and 0067 are in FEX-2611 itself), with the commit list in its
 [EAC-README.md](https://github.com/StonkGuy/FEX/blob/eac-2611/EAC-README.md) and the regression tests in
 [eac-tests/](https://github.com/StonkGuy/FEX/tree/eac-2611/eac-tests). Patch 0021 (`pop r/m`) was withdrawn — it broke
 the normal path and hung the EAC launcher.
 
-**Downstream forks.** FEX patches now come from StonkGuy/FEX tag `eac-2611.8` instead of `fex-eac/patches/`. A
+**Downstream forks.** FEX patches now come from StonkGuy/FEX tag `eac-2611.9` instead of `fex-eac/patches/`. A
 downstream 0027 (`/proc/<pid>/maps` for a tracer) corresponds to our 0033.
 
 **Scope.** These patches do not try to make FEX a replica of native x86-64 Linux. Like upstream FEX, they make a
@@ -57,9 +57,9 @@ env FEX_NEEDSSECCOMP=1 %command%
 
 | you need | why |
 |---|---|
-| an Apple silicon Mac running this fork (macOS 27+) | original measurements were on an M2 MacBook Air, 16 GB, macOS 27.0; this fork's Debian guest is not yet verified end-to-end |
+| an Apple silicon Mac running this fork (macOS 27+) | verified on M2 16 GB; VRChat on the DXMT path uses the x86-64 DXMT tool, never the ARM64EC tool |
 | VRChat installed in the Debian guest, and Proton Experimental available as a compat tool | ARM64 Steam otherwise installs the Android build, which no FEX change can fix |
-| the prebuilt payload in the Debian image | built by GitHub Actions from the pinned `eac-2611.8` commit and included at `/usr/lib/steamac/fex-eac/prebuilt.tar.gz` |
+| the prebuilt payload in the Debian image | built by GitHub Actions from the pinned `eac-2611.9` commit and included at `/usr/lib/steamac/fex-eac/prebuilt.tar.gz` |
 
 ## Steps
 

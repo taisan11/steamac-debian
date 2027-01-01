@@ -8,12 +8,14 @@ to Proton 10.0 (proton_10, appid 3658110) itself so that Steam downloads it: tha
 and the next Steam start builds the x86-64 tool and moves the games to it. With Proton 10.0 in
 place but no tool (one rejected or in use), DXMT games stay on Steam's default tool.
 Games whose profile selects Vulkan (and Linux-native titles) are left on Steam's
-default tool. Selection runs before Steam starts, only on a steamac.gfx=dxmt boot (the default),
-using priority 250 (the priority of a tool chosen in Steam's Properties). Eligible appinfo
-entries are game/demo/application with Windows but not Linux in oslist. Installed games are
-read from libraryfolders.vdf. A game installed while Steam runs is mapped at the
-next Steam start. Our mappings move to the best available tool at each start;
-a user's explicit tool choice is preserved.
+default tool. VRChat (438100) and titles detected as anti-cheat/EAC users take only the
+x86-64 DXMT tool, never the ARM64EC tool (ARM64 Wine cannot load EAC's x86-64 module and
+does not use the patched FEX). Selection runs before Steam starts, only on a
+steamac.gfx=dxmt boot (the default), using priority 250 (the priority of a tool chosen in
+Steam's Properties). Eligible appinfo entries are game/demo/application with Windows but
+not Linux in oslist. Installed games are read from libraryfolders.vdf. A game installed
+while Steam runs is mapped at the next Steam start. Our mappings move to the best
+available tool at each start; a user's explicit tool choice is preserved.
 
 Never the wildcard ("0"): Steam applies a high-priority wildcard to its tools too, mapped the FEX
 tool (3127680) to Proton, "updated" it to zero depots and emptied it, after which every x86-64 Proton
@@ -29,6 +31,7 @@ Test overrides: STEAMAC_STEAM_ROOT, STEAMAC_GFX_STATE, STEAMAC_DXMT_DIR.
 import json
 import os
 from pathlib import Path
+import shlex
 import struct
 import subprocess
 import sys
@@ -37,6 +40,18 @@ from steam_vdf import atomic_write, vdf_entries, vdf_set
 
 # Thin DXMT tools (steam-dxmt-tool variant, Steam tool name), best first.
 TOOLS = (("arm64ec", "steamac_dxmt_arm64ec"), ("x86_64", "steamac_dxmt_x86_64"))
+# Games whose anti-cheat needs x86-64 Wine under the patched FEX, never the ARM64EC tool
+# (its Wine cannot load x86-64 Linux anti-cheat modules, and its FEX is Valve's).
+X86_ONLY = {"438100"}  # VRChat (Easy Anti-Cheat)
+X86_LAUNCH_VARS = ("EAC_LAUNCHERDIR", "PROTON_EAC_RUNTIME", "PROTON_BATTLEYE_RUNTIME", "FEX_NEEDSSECCOMP")
+ANTI_CHEAT_LAUNCH = ("easyanticheat", "start_protected_game", "battleye", "belauncher", "beservice")
+PREFIX_MARKERS = (
+    "drive_c/users/steamuser/AppData/Roaming/EasyAntiCheat",
+    "drive_c/users/steamuser/AppData/Roaming/EasyAntiCheat_EOS",
+    "drive_c/Program Files (x86)/EasyAntiCheat",
+    "drive_c/Program Files (x86)/EasyAntiCheat_EOS",
+    "drive_c/Program Files (x86)/Common Files/BattlEye",
+)
 # Proton 10.0: mapped only for Steam to download the x86-64 tool's source.
 BOOTSTRAP = "proton_10"
 BOOTSTRAP_DIR = "Proton 10.0"
@@ -218,16 +233,136 @@ def vulkan_only():
     return ids
 
 
-def dxmt_tool(steam):
+def _has_x86_launch_words(text):
+    if not text:
+        return False
+    try:
+        words = shlex.split(text)
+    except ValueError:
+        words = text.split()
+    for word in words:
+        if word == "eac-launch" or word.endswith("/eac-launch"):
+            return True
+        if "=" in word:
+            key, value = word.split("=", 1)
+            if key in X86_LAUNCH_VARS and value not in ("", "0"):
+                return True
+    return False
+
+
+def _profile_data():
+    persistent = Path.home() / ".config/steamac/game-profiles.json"
+    runtime = Path(os.environ.get("XDG_RUNTIME_DIR") or "/run/user/" + str(os.getuid())) / "steamac/game-profiles.json"
+    path = runtime if runtime.exists() else persistent
+    try:
+        data = json.loads(path.read_text()) if path.exists() and path.stat().st_size else {}
+        games = data.get("games", {})
+        return games if isinstance(games, dict) else {}
+    except (OSError, ValueError, TypeError):
+        return {}
+
+
+def _profile_env(profiles, appid):
+    profile = profiles.get(appid) if isinstance(profiles, dict) else None
+    return profile.get("env", "") if isinstance(profile, dict) else ""
+
+
+def _launch_options(steam, appids):
+    found = {}
+    prefix = ("userlocalconfigstore", "software", "valve", "steam", "apps")
+    for config in sorted((steam / "userdata").glob("*/config/localconfig.vdf")):
+        if not config.is_file():
+            continue
+        try:
+            values, _, _ = vdf_entries(config.read_text(encoding="utf-8", errors="replace"))
+        except (OSError, ValueError):
+            continue
+        for path, (value, _, _, _) in values.items():
+            if len(path) == len(prefix) + 2 and path[:len(prefix)] == prefix \
+                    and path[-1] == "launchoptions" and path[-2] in appids:
+                found.setdefault(path[-2], []).append(value)
+    return found
+
+
+def _has_anticheat_appinfo(kv):
+    launch = kv.get("appinfo", {}).get("config", {}).get("launch", {})
+    if not isinstance(launch, dict):
+        return False
+    for entry in launch.values():
+        if not isinstance(entry, dict):
+            continue
+        text = " ".join(str(entry.get(k, "")) for k in ("executable", "arguments")).lower()
+        if any(marker in text for marker in ANTI_CHEAT_LAUNCH):
+            return True
+    return False
+
+
+def _has_anticheat_prefix(steam, appid):
+    roots = [steam]
+    folders = steam / "steamapps/libraryfolders.vdf"
+    if folders.is_file():
+        try:
+            values, _, _ = vdf_entries(folders.read_text(encoding="utf-8", errors="replace"))
+            roots = [Path(value) for path, (value, _, _, _) in values.items()
+                     if len(path) == 3 and path[0] == "libraryfolders" and path[2] == "path"]
+            if steam not in roots:
+                roots.append(steam)
+        except (OSError, ValueError):
+            pass
+    return any((root / "steamapps/compatdata" / appid / "pfx" / marker).exists()
+               for root in roots for marker in PREFIX_MARKERS)
+
+
+def x86_only_games(steam, candidates, profiles, appinfos):
+    """Candidates that must use x86-64 Wine (VRChat/EAC and titles configured for EAC)."""
+    if not candidates:
+        return set()
+    launch = _launch_options(steam, candidates)
+    return {appid for appid in candidates
+            if appid in X86_ONLY
+            or _has_anticheat_appinfo(appinfos.get(appid, {}))
+            or _has_x86_launch_words(_profile_env(profiles, appid))
+            or any(_has_x86_launch_words(opt) for opt in launch.get(appid, ()))
+            or _has_anticheat_prefix(steam, appid)}
+
+
+def dxmt_tool(steam, variants=None):
     """The tool DXMT games go to now, or None (they stay on Steam's default tool)."""
     builder = Path(__file__).with_name("steam-dxmt-tool")
     for variant, name in TOOLS:
+        if variants is not None and variant not in variants:
+            continue
         if subprocess.run([sys.executable, str(builder), "--check", variant]).returncode == 0:
             return name
     payload = Path(os.environ.get("STEAMAC_DXMT_DIR") or "/usr/lib/steamac/dxmt")
     if (payload / "x86_64-unix/winemetal.so").is_file() and not (steam / "steamapps/common" / BOOTSTRAP_DIR / "proton").is_file():
         return BOOTSTRAP
     return None
+
+
+def default_state_dir():
+    return Path(os.environ.get("STEAMAC_GFX_STATE")
+                or (Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share") / "steamac/gfx-path"))
+
+
+def owned_mapping(text, appid, state_dir=None):
+    """True if compat-default.json still owns appid's current CompatToolMapping entry."""
+    try:
+        tool = recorded_mappings((state_dir or default_state_dir()) / "compat-default.json").get(appid)
+    except (OSError, ValueError, AttributeError):
+        return False
+    return tool is not None and mappings(text).get(appid) == {**OURS, "name": tool}
+
+
+def release_owned(appid, state_dir=None):
+    marker = (state_dir or default_state_dir()) / "compat-default.json"
+    mapped = recorded_mappings(marker)
+    if mapped.pop(appid, None) is None:
+        return
+    if mapped:
+        atomic_write(marker, json.dumps({"mapped": mapped}, sort_keys=True) + "\n")
+    else:
+        marker.unlink()
 
 
 def recorded_mappings(marker):
@@ -251,6 +386,7 @@ def main(mode):
     previous = recorded_mappings(marker)
     chosen = failed_linux_versions(steam)
     tool = dxmt_tool(steam) if mode == "dxmt" else None
+    x86_tool = dxmt_tool(steam, ("x86_64",)) if mode == "dxmt" else None
     if not config.exists():
         if mode == "dxmt":
             log("no " + str(config) + " yet; games are mapped at the next start")
@@ -273,7 +409,17 @@ def main(mode):
         log("Vulkan fallback list keeps on Steam's default tool: " + " ".join(sorted(fallback & win)))
     wanted = dict(chosen)
     if tool:
-        wanted.update({appid: tool for appid in dxmt_wanted})
+        profiles = _profile_data()
+        appinfos = read_appinfo(steam / "appcache/appinfo.vdf", dxmt_wanted) if (steam / "appcache/appinfo.vdf").exists() else {}
+        x86_only = x86_only_games(steam, dxmt_wanted, profiles, appinfos)
+        for appid in sorted(dxmt_wanted):
+            if appid in x86_only:
+                if x86_tool:
+                    wanted[appid] = x86_tool
+            else:
+                wanted[appid] = tool
+        if x86_only:
+            log("x86-64 anti-cheat/compat tool: " + " ".join(sorted(x86_only)))
 
     retained = owned.keys() & wanted.keys()
     removed = sorted(owned.keys() - wanted.keys())

@@ -40,8 +40,11 @@ Mac へ転送され、Mac の既定ブラウザで開きます。
   `~/.local/share/Steam/compatibilitytools.d` に展開します。
 - `/usr/lib/steamac/steam-fex-eac status` — EAC/FEX-EAC ランタイムの状態を表示します。**Experimental game support** が
   有効な場合、ランチャーは rootfs に同梱された `/usr/lib/steamac/fex-eac/prebuilt.tar.gz` の
-  パッチ済み FEX のビルド済みペイロードを展開してインストールします。
+  パッチ済み FEX のビルド済みペイロードを展開してインストールし、VRChat の起動オプションを `eac-launch` に設定し、
+  Steam 実行中に FEX ツールが更新されても `steamac-fex-watch.service` がパッチ版を戻します。
   有効にする前に Steam で Proton Experimental と Proton EasyAntiCheat Runtime をインストールしてください。
+  DXMT パスでは VRChat は x86-64 DXMT ツールを使います (ARM64EC ツールの Wine は EAC の x86-64 モジュールを
+  ロードできないため、ARM64EC ツールは使いません)。
 - `steam-title-defaults` はタイトル別の起動オプション (`Dragon's Dogma 2`、`PRAGMATA`、
   `DOOM Eternal`) と、ゲーム別の GPU identity/マイク用ヘルパーを表示/処理します。
 
@@ -62,7 +65,7 @@ Settings → Advanced → Steam client (次回起動に反映) または `--stea
 します。後からクライアントを切り替えると、Steam 内で別のクライアントがダウンロードされます (進捗は
 起動オーバーレイに表示)。Debian ゲストは systemd ユーザーユニット `steam.service` から Steam を起動します
 (`gamescope-session.target` 内)。`steamac-steam` が
-Steam 起動前に同じ開始前フック (`steam-profiles-wait`、`steam-share-library`、`steam-fex-eac`、`steam-gfx-path`、
+Steam 起動前に同じ開始前フック (`steam-profiles-wait`、`steam-share-library`、`steam-gfx-path`、`steam-fex-eac`、
 `steam-shader-defaults`、`steam-idle-screensaver`、`mac-clock-format`、`steam-title-defaults`) を実行します。
 
 ## サインイン

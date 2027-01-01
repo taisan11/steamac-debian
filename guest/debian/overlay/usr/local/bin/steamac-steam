@@ -54,8 +54,10 @@ account_remembered() {
 # steam.service's ExecStartPre snapshots the game profiles and trims torn FEX caches before this
 # script starts.
 "/usr/lib/steamac/steam-share-library" || true
-"/usr/lib/steamac/steam-fex-eac" || true
+# Restore stock Protons and stage the DXMT tools authorized by this boot before steam-fex-eac:
+# it leaves VRChat to the x86-64 DXMT tool only when that tool is up to date.
 "/usr/lib/steamac/steam-gfx-path" >/dev/null 2>&1 || true
+"/usr/lib/steamac/steam-fex-eac" || true
 "/usr/lib/steamac/steam-shader-defaults" || true
 "/usr/lib/steamac/steam-idle-screensaver" || true
 "/usr/lib/steamac/mac-clock-format" || true

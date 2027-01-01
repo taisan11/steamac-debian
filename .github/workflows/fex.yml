@@ -1,6 +1,6 @@
 name: Patched FEX payload (linux-arm64)
 
-# Builds the EAC patched FEX (StonkGuy/FEX eac-2611.8) for the Debian arm64 guest in
+# Builds the EAC patched FEX (StonkGuy/FEX eac-2611.9) for the Debian arm64 guest in
 # a Debian trixie container and uploads the staged Runtime payload.
 # The release workflow calls this workflow and embeds the payload in the guest rootfs;
 # the tarball is also published as the fex-eac-linux-arm64.tar.gz release asset.
@@ -42,9 +42,9 @@ jobs:
           stage=$work/stage
           rm -rf "$work"
           mkdir -p "$work"
-          git clone --depth 1 --branch eac-2611.8 https://github.com/StonkGuy/FEX.git "$src"
+          git clone --depth 1 --branch eac-2611.9 https://github.com/StonkGuy/FEX.git "$src"
           cd "$src"
-          test "$(git rev-parse HEAD)" = "0f4058c64076c1f3dc972a12567602b2edebb7ac"
+          test "$(git rev-parse HEAD)" = "40da0e2643c371c6306b2a6f5ce45e3941050a4c"
           if grep -q 'path = External/fmt' .gitmodules 2>/dev/null; then
             git submodule update --init --recursive --depth 1 -- \
               Source/Common/cpp-optparse External/fmt External/drm-headers External/xxhash \
@@ -84,7 +84,7 @@ jobs:
             --target FEX FEXBash FEXGetConfig FEXOfflineCompiler FEXServer FEXServerManager FEXpidof FEXCompatTool \
             -j"${JOBS:-$(nproc)}"
           DESTDIR="$stage" cmake --install build-steam --component Runtime --strip
-          printf '%s\n' "0f4058c64076c1f3dc972a12567602b2edebb7ac" > "$stage/.steamac-fex-source"
+          printf '%s\n' "40da0e2643c371c6306b2a6f5ce45e3941050a4c" > "$stage/.steamac-fex-source"
           tar -C "$stage" -czf /work/out/fex-eac/fex-eac-linux-arm64.tar.gz .
           EOF
       - uses: actions/upload-artifact@v4
