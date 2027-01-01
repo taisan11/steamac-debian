@@ -92,8 +92,9 @@ def installed_apps(steam):
     return {path[3] for path in values if len(path) == 4 and path[0] == "libraryfolders" and path[2] == "apps"}
 
 
-def read_appinfo(path, wanted):
-    """appid -> its appinfo KV (nested dicts, lowercase keys) for the appids in `wanted`.
+def read_appinfo(path, wanted, words=()):
+    """appid -> its appinfo KV (nested dicts, lowercase keys) for the appids in `wanted` (None: all)
+    whose entry has every one of `words`.
 
     appcache/appinfo.vdf: magic 0x07564428 (v28, keys inline) or 0x07564429 (v29, keys index a string
     table at the offset after the header); per app: appid, size, then size bytes (state, last updated,
@@ -148,9 +149,29 @@ def read_appinfo(path, wanted):
         if appid == 0:
             return found
         size, = struct.unpack_from("<I", data, pos + 4)
-        if str(appid) in wanted:
+        if (wanted is None or str(appid) in wanted) and all(data.find(word, pos, pos + 8 + size) >= 0 for word in words):
             found[str(appid)], _ = kv(pos + 8 + 60)
         pos += 8 + size
+
+
+def failed_linux_versions(steam):
+    """Appid -> the Deck's Proton, for the games whose Linux version failed Valve's test on ARM."""
+    info = steam / "appcache/appinfo.vdf"
+    if not info.exists():
+        return {}
+    chosen = {}
+    for appid, kv in read_appinfo(info, None, (b"UnsupportedGraphicsPerformance",)).items():
+        common = kv.get("appinfo", {}).get("common", {})
+        systems = {os_name.strip() for os_name in str(common.get("oslist", "")).lower().split(",")}
+        frame, deck = (common.get(f"steam_{device}_compatibility", {}) for device in ("frame", "deck"))
+        runtime = str(deck.get("configuration", {}).get("recommended_runtime", ""))
+        if (str(common.get("type", "")).lower() in GAME_TYPES and {"windows", "linux"} <= systems
+                and frame.get("configuration", {}).get("recommended_runtime") == "native"
+                and any(str(test.get("token", "")).endswith("_UnsupportedGraphicsPerformance")
+                        for test in frame.get("tests", {}).values())
+                and runtime.startswith("proton")):
+            chosen[appid] = runtime
+    return chosen
 
 
 def windows_games(steam):
@@ -209,55 +230,72 @@ def dxmt_tool(steam):
     return None
 
 
+def recorded_mappings(marker):
+    if not marker.exists():
+        return {}
+    previous = json.loads(marker.read_text())
+    mapped = previous.get("mapped", {})
+    if isinstance(mapped, list):
+        # Older launcher stored one tool for the complete list.
+        mapped = dict.fromkeys(mapped, previous.get("tool", BOOTSTRAP))
+    mapped.pop("0", None)
+    return mapped
+
+
 def main(mode):
     steam = Path(os.environ.get("STEAMAC_STEAM_ROOT") or Path.home() / ".local/share/Steam")
     state_dir = Path(os.environ.get("STEAMAC_GFX_STATE")
                      or Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share") / "steamac/gfx-path")
     config = steam / "config/config.vdf"
     marker = state_dir / "compat-default.json"
-    previous = json.loads(marker.read_text()) if marker.exists() else {}
-    mapped = set(previous.get("mapped", []))
-    previous_mapping = {**OURS, "name": previous.get("tool", BOOTSTRAP)}
+    previous = recorded_mappings(marker)
+    chosen = failed_linux_versions(steam)
     tool = dxmt_tool(steam) if mode == "dxmt" else None
-    desired = {**OURS, "name": tool}
     if not config.exists():
         if mode == "dxmt":
             log("no " + str(config) + " yet; games are mapped at the next start")
         return
     text = config.read_text()
     current = mappings(text)
-    # Entries changed in Steam since we wrote them belong to the user now.
-    for appid in sorted(mapped):
-        if current.get(appid) != previous_mapping:
+    owned = {}
+    for appid, previous_tool in previous.items():
+        if current.get(appid) == {**OURS, "name": previous_tool}:
+            owned[appid] = previous_tool
+        elif appid in current:
             log("compatibility tool of " + appid + " changed in Steam; leaving it")
-            mapped.discard(appid)
 
     if mode == "dxmt" and tool is None:
         log("no DXMT compatibility tool available; DXMT games stay on Steam's default tool")
     fallback = vulkan_only()
-    wanted = (windows_games(steam) - profile_not_dxmt() - fallback) if tool else set()
-    if fallback & windows_games(steam):
-        log("Vulkan fallback list keeps on Steam's default tool: " + " ".join(sorted(fallback & windows_games(steam))))
-    removed = sorted(mapped - wanted)
+    win = windows_games(steam)
+    dxmt_wanted = (win - profile_not_dxmt() - fallback) if tool else set()
+    if fallback & win:
+        log("Vulkan fallback list keeps on Steam's default tool: " + " ".join(sorted(fallback & win)))
+    wanted = dict(chosen)
+    if tool:
+        wanted.update({appid: tool for appid in dxmt_wanted})
+
+    retained = owned.keys() & wanted.keys()
+    removed = sorted(owned.keys() - wanted.keys())
+    migrated = {appid: wanted[appid] for appid in sorted(retained) if wanted[appid] != owned[appid]}
+    added = {appid: wanted[appid] for appid in sorted(wanted) if appid not in current}
     for appid in removed:
         text = set_mapping(text, appid, None)
-        mapped.remove(appid)
     if removed:
         log("Steam's own compatibility tool again for " + " ".join(removed))
-    migrated = sorted(mapped & wanted) if previous_mapping != desired else []
-    for appid in migrated:
-        text = set_mapping(text, appid, desired)
-    added = sorted(wanted - set(current))
-    for appid in added:
-        text = set_mapping(text, appid, desired)
-        mapped.add(appid)
-    if added or migrated:
-        log(tool + " for " + " ".join(added + migrated))
-    changed = added + removed + migrated
-    if changed:
+    for appid in sorted(added) + sorted(migrated):
+        text = set_mapping(text, appid, {**OURS, "name": wanted[appid]})
+    by_tool = {}
+    for appid, selected in sorted({**added, **migrated}.items()):
+        by_tool.setdefault(selected, []).append(appid)
+    for selected, appids in by_tool.items():
+        log(selected + " for " + " ".join(appids))
+    if removed or added or migrated:
         atomic_write(config, text)
+    mapped = {appid: wanted[appid] for appid in (retained | added.keys())}
     if mapped:
-        atomic_write(marker, json.dumps({"mapped": sorted(mapped), "tool": tool}) + "\n")
+        if mapped != previous or not marker.exists():
+            atomic_write(marker, json.dumps({"mapped": mapped}, sort_keys=True) + "\n")
     elif marker.exists():
         marker.unlink()
 

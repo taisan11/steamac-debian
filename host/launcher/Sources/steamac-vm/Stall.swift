@@ -28,6 +28,9 @@ final class StallMonitor {
     // Missing two one-second heartbeats on the main queue breaks the observation,
     // even if the gap itself falls just short of the five-second timeout.
     private static let maxPollGap: TimeInterval = 2
+    /// Polls this late mean macOS holds the whole process back (a hidden window on a busy or idle
+    /// Mac): the guest's heartbeats are late for the same reason (STEAMAC-8 1844cc7e, c481e7bc).
+    static let throttledPollGap: TimeInterval = 0.8
     static let tick: TimeInterval = 0.25
     static let perfPeriod: TimeInterval = 5
 
@@ -170,6 +173,8 @@ final class StallMonitor {
         if lastPoll > 0 && now - lastPoll > Self.maxPollGap {
             heartbeatObservationStarted = now
             log("stall: host polling gap \(String(format: "%.2f", now - lastPoll)) s; observing fresh heartbeat window")
+        } else if lastPoll > 0 && now - lastPoll > Self.throttledPollGap {
+            heartbeatObservationStarted = now
         }
         let c = sample()
         let active: Bool
@@ -391,14 +396,15 @@ final class StallMonitor {
     }
 }
 
-/// The indicator: a translucent card with a spinner and two lines of text over the last guest
+/// The indicator: a translucent card with an activity glyph and two lines of text over the last guest
 /// frame (FX overlay colors), in the lower third (GPU idle) or the upper left corner (shader
 /// compiles, ShaderCompileMonitor). Never takes mouse events; when hidden it is `isHidden` with
 /// every animation removed.
 final class StallIndicatorView: OverlayCardView {
     enum Placement { case lowerThird, topLeft }
     let placement: Placement
-    private let spinner = OverlaySpinner()
+    private let shaderWave: ShaderWave?
+    private lazy var spinner = OverlaySpinner()
     private let titleLayer = CATextLayer()
     private let detailLayer = CATextLayer()
     private let barTrack = CALayer()
@@ -419,6 +425,7 @@ final class StallIndicatorView: OverlayCardView {
 
     init(frame: NSRect, placement: Placement = .lowerThird) {
         self.placement = placement
+        shaderWave = placement == .topLeft ? ShaderWave() : nil
         super.init(frame: frame, fillAlpha: 0.86)
         addTextLayers([titleLayer, detailLayer])
         barTrack.backgroundColor = OverlayView.color(0xffffff, 0.1)
@@ -427,12 +434,24 @@ final class StallIndicatorView: OverlayCardView {
         barFill.isHidden = true
         card.addSublayer(barTrack)
         card.addSublayer(barFill)
-        spinner.add(to: card)
+        if let shaderWave {
+            card.addSublayer(shaderWave.layer)
+        } else {
+            spinner.add(to: card)
+        }
     }
 
     required init?(coder: NSCoder) { fatalError() }
 
-    func show() { showCard { spinner.start() } }
+    func show() {
+        showCard {
+            if let shaderWave {
+                shaderWave.start(in: self)
+            } else {
+                spinner.start()
+            }
+        }
+    }
 
     func hide() { hideCard(duration: 0.2) }
 
@@ -469,9 +488,9 @@ final class StallIndicatorView: OverlayCardView {
         let k = scaleFactor
         let scale = window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 2
         let t = titleString, d = detailString
-        let pad = 18 * k, spin = 26 * k, gap = 14 * k
+        let pad = 18 * k, icon = (shaderWave == nil ? 26 : 44) * k, gap = 14 * k
         let textWidth = ceil(max(t.size().width, d.size().width)) + 2
-        let width = min(b.width - 32, pad + spin + gap + textWidth + pad + 4 * k)
+        let width = min(b.width - 32, pad + icon + gap + textWidth + pad + 4 * k)
         // A progress bar adds a row under the text.
         let bar = progress != nil
         let height = (bar ? 72 : 62) * k
@@ -484,9 +503,13 @@ final class StallIndicatorView: OverlayCardView {
             ? b.height - ((window as? VMWindow)?.notchInset ?? 0) - height - 16 * k
             : (b.height * 0.26 - height / 2).rounded()
         placeCard(CGRect(x: x, y: y, width: width, height: height).integral)
-        let spinFrame = CGRect(x: pad, y: (height - spin) / 2, width: spin, height: spin)
-        spinner.layout(in: spinFrame, lineWidth: max(2, 2.6 * k), scale: scale)
-        let textX = pad + spin + gap
+        let iconFrame = CGRect(x: pad, y: (height - icon) / 2, width: icon, height: icon)
+        if let shaderWave {
+            shaderWave.layout(in: iconFrame, scale: scale)
+        } else {
+            spinner.layout(in: iconFrame, lineWidth: max(2, 2.6 * k), scale: scale)
+        }
+        let textX = pad + icon + gap
         let textW = max(0, width - textX - pad)
         titleLayer.frame = CGRect(x: textX, y: height / 2 + 1 * k + lift, width: textW, height: 20 * k)
         detailLayer.frame = CGRect(x: textX, y: height / 2 - 18 * k + lift, width: textW, height: 16 * k)

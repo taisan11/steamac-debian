@@ -37,6 +37,9 @@ rebuilt on the first start after an update.
   available, else x86-64) when DXMT is allowed. Eligible titles are installed Windows games
   (`libraryfolders.vdf`/`appcache`), excluding titles with a user-chosen Steam compatibility tool.
   The `0` wildcard is never used. Turning DXMT off removes these mappings on the next Steam start.
+  A game with both Windows and Linux builds uses Proton where Valve's ARM test on the Steam Frame
+  found the Linux version unsupported but the Steam Deck runs it with Proton (`appinfo.vdf`;
+  BeamNG.drive), on both DXMT and Vulkan boots.
 - `steam-gfx-path` puts back Proton files that older layers swapped in place.
 - Native Vulkan and D3D12 (vkd3d-proton) stay on Venus. DXMT is for D3D11/D3D10 (not D3D9).
   DXMT has no stream output and other compatibility gaps; expect first-use Metal shader
@@ -58,14 +61,14 @@ the profile's launch environment. Before Steam starts, `steam-title-defaults` co
 - `amd`: `dxgi.customVendorId=1002;dxgi.customDeviceId=73bf;dxgi.customDeviceDesc="AMD Radeon RX 6800 XT"`
 - `nvidia`: `dxgi.customVendorId=10de;dxgi.customDeviceId=2484;dxgi.customDeviceDesc="NVIDIA GeForce RTX 3070"`
 
-The Venus guest driver patch `guest/mesa/patches/0009-venus-per-game-gpu-identity.patch` also makes
+The Venus guest driver patch `guest/mesa/patches/0011-venus-per-game-gpu-identity.patch` also makes
 the Vulkan physical device report that PCI vendor/device/name when the process has
 `STEAMAC_GPU_VENDOR` set (the underlying device UUID is preserved for adapter matching). Rebuild
 the Debian Mesa (`scripts/debian/build-mesa.sh`) after changing Mesa patches.
 
 ## DOOM Eternal and title defaults
 
-- Patch `guest/mesa/patches/0010-venus-DOOM-Eternal-optional-device-features.patch` normalizes
+- Patch `guest/mesa/patches/0012-venus-DOOM-Eternal-optional-device-features.patch` normalizes
   DOOM Eternal's optional device feature requests on Venus.
 - `/usr/lib/steamac/doom-eternal` launches `DOOMEternalx64vk.exe` directly instead of the optional
   idTech launcher, defaults `STEAMAC_GPU_VENDOR=amd`, and sets `VN_PERF=no_async_set_alloc` so the

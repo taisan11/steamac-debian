@@ -42,6 +42,13 @@ until git -C "$vp_dir" fetch -q --depth 1 origin "$VENUS_PROTOCOL_COMMIT"; do
     n=$((n + 1)); [ "$n" -ge 5 ] && { echo "venus-protocol fetch failed" >&2; exit 1; }; sleep 5
 done
 git -C "$vp_dir" checkout -q FETCH_HEAD
+# Generate the renderer headers from the pinned 1.1.3 generator plus DGC (guest/mesa 0010).
+protocol_diff=/src/host/virglrenderer/patches/venus-protocol-dgc.diff
+if patch -d "$vp_dir" -p1 --dry-run -f --fuzz=0 < "$protocol_diff" >/dev/null; then
+    patch -d "$vp_dir" -p1 -f --fuzz=0 --no-backup-if-mismatch < "$protocol_diff"
+else
+    patch -d "$vp_dir" -p1 --dry-run -R -f --fuzz=0 < "$protocol_diff"
+fi
 
 # Preload the wayland-protocols wrap into packagecache if its version is missing.
 wpwrap=/src-mesa/subprojects/wayland-protocols.wrap
@@ -62,7 +69,7 @@ for p in /src/guest/mesa/patches/*.patch; do
 done
 
 MESA_OPTS=(
-    --prefix=/usr --buildtype=release -Db_ndebug=true
+    --prefix=/usr --buildtype=release -Db_ndebug=true --force-fallback-for=venus-protocol
     -Dvulkan-drivers=virtio -Dgallium-drivers= -Dplatforms=x11,wayland -Dllvm=disabled
     -Dvideo-codecs= -Dopengl=false -Dglx=disabled -Degl=disabled -Dgbm=disabled
     -Dgles1=disabled -Dgles2=disabled -Dvulkan-layers= -Dtools= -Dbuild-tests=false

@@ -12,16 +12,6 @@
         }
       }
     },
-    "\"Still working — loading or compiling shaders…\"" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "処理中 — 読み込みまたはシェーダーをコンパイル中…"
-          }
-        }
-      }
-    },
     "\"Still working\" card over the picture after 2 s without GPU work from SteamOS (loading, shader compiles)." : {
       "localizations" : {
         "ja" : {
@@ -330,22 +320,22 @@
         }
       }
     },
+    "%lld compiled" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 個コンパイル済み"
+          }
+        }
+      }
+    },
     "%lld fps" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld fps"
-          }
-        }
-      }
-    },
-    "%lld/%lld · %lld%%" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld/%lld · %lld%%"
           }
         }
       }
@@ -3258,6 +3248,16 @@
         }
       }
     },
+    "Shaders: %lld of %lld · %lld%%" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "シェーダー: %lld / %lld · %lld%%"
+          }
+        }
+      }
+    },
     "Share clipboard with SteamOS" : {
       "localizations" : {
         "ja" : {
@@ -3908,16 +3908,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "SteamOS must be stopped. The partition and filesystem grow on its next boot."
-          }
-        }
-      }
-    },
-    "SteamOS must be stopped. The update is written while it is stopped." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "SteamOS は停止している必要があります。更新は停止中に書き込まれます。"
           }
         }
       }

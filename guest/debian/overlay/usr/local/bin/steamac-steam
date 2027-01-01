@@ -51,7 +51,8 @@ account_remembered() {
     grep -Eqs '"(Allow)?AutoLogin"[[:space:]]+"1"' "$STEAMROOT/config/loginusers.vdf"
 }
 # Hooks the SteamOS steam.service runs before starting Steam (without a SteamOS service here).
-# steam.service's ExecStartPre snapshots the game profiles before this script starts.
+# steam.service's ExecStartPre snapshots the game profiles and trims torn FEX caches before this
+# script starts.
 "/usr/lib/steamac/steam-share-library" || true
 "/usr/lib/steamac/steam-fex-eac" || true
 "/usr/lib/steamac/steam-gfx-path" >/dev/null 2>&1 || true

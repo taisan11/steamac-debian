@@ -23,7 +23,8 @@ SPECS = {
     "libepoxy": ["host/libepoxy/build.sh"],
     "virglrenderer": [
         "host/virglrenderer/build.sh", "host/virglrenderer/merge-resolve.py",
-        "host/virglrenderer/patches/*.patch", "host/virglrenderer/test/**",
+        "host/virglrenderer/patches/*.patch", "host/virglrenderer/patches/venus-protocol-dgc.diff",
+        "host/virglrenderer/test/**",
     ],
     "libkrun": [
         "host/libkrun/build.sh", "host/libkrun/patches/*.patch", "host/libkrun/test/**",

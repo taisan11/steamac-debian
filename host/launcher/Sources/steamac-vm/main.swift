@@ -387,9 +387,11 @@ do {
     // Compact-disk and memory-reclaim replies share fx.progress with BootProgress.
     let diskCompact = DiskCompact(port: progressPort)
     let memoryReclaim = MemoryReclaim(port: progressPort, automatic: options.memoryReclaim)
+    var shaderProgress: (String) -> Bool = { _ in false }
     progressPort.start { line in
         if diskCompact.handle(line) { return }
         if memoryReclaim.handle(line) { return }
+        if shaderProgress(line) { return }
         progress.guestLine(line)
     }
     progress.onRebootIntent = {
@@ -402,7 +404,7 @@ do {
     }
     progress.onGameName = { id, name in settings.setGameName(name, for: id) }
     progress.onFocus = { focus in
-        if case .game(let appid) = focus { ShaderStore.setApp(appid) } else { ShaderStore.setApp(nil) }
+        if case .game(let appid) = focus { ShaderStore.focusedApp = appid } else { ShaderStore.focusedApp = nil }
         keyboardLayouts.focused(focus)
     }
     let keyboardReady = progress.onReady
@@ -558,6 +560,7 @@ do {
     // "Compiling shaders…" while the Vulkan driver compiles Metal programs (KosmicKrisp).
     let compiles = ShaderCompileMonitor(view: wc.compileView)
     wc.attach(compiles: compiles, start: false)
+    shaderProgress = { [weak compiles] in compiles?.handle($0) ?? false }
     // After `ready`: "Waiting for SteamOS to draw…" when the window shows no / a black picture.
     let noPicture = NoPictureGuard { presenter.scanout.probe(sampleIfNewerThan: $0) }
     wc.attach(noPicture: noPicture, start: false)

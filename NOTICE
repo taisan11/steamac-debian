@@ -70,8 +70,8 @@ copyright in their contributions; see also the individual Mesa patch headers):
   guest/layer/usr/lib/steamac/steam-fex-eac, eac-launch and fex-eac/: adapted from
     StonkGuy/steamac EAC/FEX-EAC helpers (FEX patches themselves come from StonkGuy/FEX,
     built by GitHub Actions as the prebuilt release payload).
-  guest/mesa/patches/0009-venus-per-game-gpu-identity.patch and
-    0010-venus-DOOM-Eternal-optional-device-features.patch: adapted from Ralsei-x64/Stella.
+  guest/mesa/patches/0011-venus-per-game-gpu-identity.patch and
+    0012-venus-DOOM-Eternal-optional-device-features.patch: adapted from Ralsei-x64/Stella.
   host/launcher/Sources/steamac-vm/FrameCap.swift, wmtr/src/wmtr_host.m present pacing, and
     scanout/display performance changes in host/launcher: adapted from r-fallingstar/steamac-lite
     and Ralsei-x64/Stella.

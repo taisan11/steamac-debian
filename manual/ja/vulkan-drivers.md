@@ -37,7 +37,9 @@ Mesa/KosmicKrisp のバージョンを切り替えると Venus パイプライ�
   (ARM64EC が利用可能ならそれ、なければ x86-64) に割り当てます。対象はインストール済みの Windows ゲーム
   (`libraryfolders.vdf`/`appcache`) で、ユーザーが Steam の互換ツールを選択したタイトルは除外されます。
   ワイルドカード `0` は使用されません。DXMT をオフにすると、次回の Steam 起動時にこれらの割り当てが
-  削除されます。
+  削除されます。Windows 版と Linux 版の両方があるゲームでも、Steam Frame の ARM テストで Linux 版が
+  非対応と判定され、Steam Deck が Proton で実行するタイトル (`appinfo.vdf`、BeamNG.drive など) は
+  DXMT/Vulkan のどちらの起動でも Proton が割り当てられます。
 - `steam-gfx-path` は古いレイヤーがその場で入れ替えた Proton ファイルを元に戻します。
 - ネイティブ Vulkan と D3D12 (vkd3d-proton) は Venus のままです。DXMT は D3D11/D3D10 向けです
   (D3D9 は対象外)。DXMT には stream output などの互換性の不足があり、初回利用時の Metal シェーダー
@@ -60,14 +62,14 @@ Settings → Games (ゲーム別プロファイル) → **GPU identity** は `ST
 - `amd`: `dxgi.customVendorId=1002;dxgi.customDeviceId=73bf;dxgi.customDeviceDesc="AMD Radeon RX 6800 XT"`
 - `nvidia`: `dxgi.customVendorId=10de;dxgi.customDeviceId=2484;dxgi.customDeviceDesc="NVIDIA GeForce RTX 3070"`
 
-Venus ゲストドライバーのパッチ `guest/mesa/patches/0009-venus-per-game-gpu-identity.patch` はさらに、
+Venus ゲストドライバーのパッチ `guest/mesa/patches/0011-venus-per-game-gpu-identity.patch` はさらに、
 プロセスに `STEAMAC_GPU_VENDOR` が設定されているとき、Vulkan 物理デバイスがその PCI vendor/device/name を
 報告するようにします (アダプター照合用に基盤デバイスの UUID は保持されます)。Mesa パッチを変更した後は
 Debian Mesa を再ビルドしてください (`scripts/debian/build-mesa.sh`)。
 
 ## DOOM Eternal と title defaults
 
-- パッチ `guest/mesa/patches/0010-venus-DOOM-Eternal-optional-device-features.patch` は DOOM Eternal の
+- パッチ `guest/mesa/patches/0012-venus-DOOM-Eternal-optional-device-features.patch` は DOOM Eternal の
   任意デバイス機能要求を Venus 上で正規化します。
 - `/usr/lib/steamac/doom-eternal` は任意の idTech ランチャーではなく `DOOMEternalx64vk.exe` を直接起動し、
   `STEAMAC_GPU_VENDOR=amd` を既定にし、`VN_PERF=no_async_set_alloc` を設定してホストがフレームプールの
