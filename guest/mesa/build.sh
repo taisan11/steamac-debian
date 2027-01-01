@@ -44,6 +44,13 @@ set +a
 
 OUT=$REPO/work/out/mesa-venus
 WORK=$REPO/work/build/mesa-venus
+# The pinned Alpine digest is arm64 for the macOS build; CI on an x86_64 runner can point
+# STEAMAC_TOOLS_IMAGE at a multi-arch image (default stays the pinned digest).
+TOOLS_IMAGE=${STEAMAC_TOOLS_IMAGE:-$TOOLS_IMAGE}
+case "$(uname -m)" in
+    x86_64|amd64) TOOLS_PLATFORM=linux/amd64 ;;
+    *) TOOLS_PLATFORM=linux/arm64 ;;
+esac
 STEAMOS_BUILDID=$(. "$REPO/scripts/config.env" && echo "$STEAMOS_BUILDID")
 ROOTFS_IMG=${ROOTFS_IMG:-$REPO/work/cache/rootfs/$STEAMOS_BUILDID/rootfs.img}
 SRC_VOLUME=steamac-mesa-src
@@ -72,7 +79,7 @@ artifacts() { python3 "$REPO/scripts/guest-artifacts.py" "$@"; }
 artifacts invalidate mesa
 fetched=0
 fetch_sources() {
-    docker run --rm --platform linux/arm64 \
+    docker run --rm --platform "$TOOLS_PLATFORM" \
         -e MESA_URL -e MESA_COMMIT -e VENUS_PROTOCOL_URL -e VENUS_PROTOCOL_COMMIT \
         -v "$SRC_VOLUME:/src" -v "$HERE/container:/scripts:ro" \
         "$TOOLS_IMAGE" sh /scripts/fetch-mesa.sh

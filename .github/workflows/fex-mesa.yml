@@ -30,7 +30,7 @@ jobs:
       - name: Build x86_64/i386 FEX graphics provider
         if: steps.cache.outputs.cache-hit != 'true'
         run: |
-          bash guest/mesa/build.sh fetch x86
+          STEAMAC_TOOLS_IMAGE=docker.io/library/alpine:3.22 bash guest/mesa/build.sh fetch x86
       - uses: actions/upload-artifact@v4
         with:
           name: fex-mesa
