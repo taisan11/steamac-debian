@@ -4,17 +4,37 @@
 
 <p align="center">
 <a href="https://github.com/fxgl/steamac">steamac</a> のフォーク: Apple Silicon 上の軽量 VM で、
-最小構成の Debian trixie ゲストを起動し、Valve の ARM64 Steam クライアントを <code>gamescope</code>
-DRM セッションの下で Steam Big Picture として直接起動します。ホスト GPU は KosmicKrisp (Metal 4) 専用です。
+最小構成の Debian OSを起動し、Valve の ARM64 Steam クライアントを Steam Big Picture として直接起動します。
+ホスト は macOS 26以降のみに対応しています。
 </p>
 
 <p align="center">
 <a href="manual/ja/README.md">マニュアル</a> · <a href="manual/README.md">Manual (English)</a>
 </p>
 
+## 動作要件
+
+- Apple Silicon 搭載 Mac、macOS 26 以降
+- Steam アカウント
+
+## ヘルパーコマンド (Debian ゲスト内)
+
+- `steamac-ge-proton` — 最新の GE-Proton をダウンロードし、Steam の `compatibilitytools.d` に展開します。
+- `/usr/lib/steamac/steam-fex-eac status` / `/usr/lib/steamac/steam-fex-eac` — **Settings → Advanced → Experimental game support** を有効にしたときの
+  パッチ済み FEX のビルド済みランタイムをインストール、またはその状態を確認します。パッチ済みの FEX は GitHub Actions でビルドされ
+  rootfs に同梱されています。ゲストに FEX をビルドするためのツールチェーンは含まれません。
+
+## ドキュメント
+
+- [マニュアル](manual/ja/README.md) ([English](manual/README.md))
+- [ソースからのビルド](manual/ja/building.md)
+- [設定](manual/ja/settings.md)
+- [仕組み](manual/ja/architecture.md)
+- [ステータスと制限事項](manual/ja/status.md)
+
 ## 上流からの変更点
 
-- **KosmicKrisp 専用**: MoltenVK を削除。Apple Silicon の **macOS 27 以降**が必要です。
+- **KosmicKrisp 専用**: MoltenVK を削除。Apple Silicon の **macOS 26 以降**が必要です。
 - **Debian ゲスト・Big Picture のみ**: Debian trixie minimal を単一の rootfs + home GPT ディスク (ext4) で運用。
   Desktop Mode、Plasma、A/B スロット、initramfs はありません。`gamescope` DRM セッション
   (`trixie-backports` contrib の 3.16.22) が `--steam` 統合付きで Steam Big Picture を実行します。
@@ -40,30 +60,6 @@ DRM セッションの下で Steam Big Picture として直接起動します。
   フォークの GitHub Release から SHA-256 検証付きで
   `~/Library/Application Support/es.fxgam.steamac/guest-assets` にダウンロードします。
   `debian-rootfs.img` は OS のインストール/再イメージ時だけ取得し、ディスク作成・更新後に破棄します。
-
-## 動作要件
-
-- Apple Silicon 搭載 Mac、macOS 27 以降
-- Steam アカウント
-- ソースからビルドする場合: Xcode、Homebrew、Rust、Docker または Apple `container` (ゲストイメージ作成用)
-
-## ヘルパーコマンド (Debian ゲスト内)
-
-- `steamac-ge-proton` — 最新の GE-Proton をダウンロードし、Steam の `compatibilitytools.d` に展開します。
-- `/usr/lib/steamac/steam-fex-eac status` / `/usr/lib/steamac/steam-fex-eac` — **Settings → Advanced → Experimental game support** を有効にしたときの
-  パッチ済み FEX のビルド済みランタイムをインストール、またはその状態を確認します。ペイロードは GitHub Actions でビルドされ
-  rootfs に同梱されています。ゲストに FEX をビルドするためのツールチェーンは含まれません。
-- `steam-title-defaults`、`steam-dxmt-tool`、`steam-compat-default`、`steam-gfx-path`、`steam-profiles-wait` は
-  Steam 起動前に自動実行されます。
-
-## ドキュメント
-
-- [マニュアル](manual/ja/README.md) ([English](manual/README.md))
-- [ソースからのビルド](manual/ja/building.md)
-- [設定](manual/ja/settings.md)
-- [仕組み](manual/ja/architecture.md)
-- [ステータスと制限事項](manual/ja/status.md)
-
 
 ## クレジットとライセンス
 

@@ -4,17 +4,35 @@
 
 <p align="center">
 A fork of <a href="https://github.com/fxgl/steamac">steamac</a>: a lightweight VM on Apple Silicon that boots a
-minimal Debian trixie guest and starts Valve's ARM64 Steam client directly in Steam Big Picture under a <code>gamescope</code> DRM session.
-Host GPU: KosmicKrisp (Metal 4) only.
+minimal Debian OS and starts Valve's ARM64 Steam client directly as Steam Big Picture.
+The host supports macOS 26 or later only.
 </p>
 
 <p align="center">
 <a href="manual/README.md">Manual</a> · <a href="manual/ja/README.md">マニュアル (日本語)</a>
 </p>
 
+## Requirements
+
+- Apple silicon Mac, macOS 26 or later
+- A Steam account
+
+## Helper commands (inside the Debian guest)
+
+- `steamac-ge-proton` — download and install the latest GE-Proton into Steam's `compatibilitytools.d`.
+- `/usr/lib/steamac/steam-fex-eac status` / `/usr/lib/steamac/steam-fex-eac` — install the prebuilt patched FEX runtime or inspect its state when **Settings → Advanced → Experimental game support** is enabled. The patched FEX is built by GitHub Actions and shipped in the rootfs. No FEX build toolchain is included in the guest.
+
+## Documentation
+
+- [Manual](manual/README.md) ([日本語](manual/ja/README.md))
+- [Building from source](manual/building.md)
+- [Settings](manual/settings.md)
+- [How it works](manual/architecture.md)
+- [Status and limitations](manual/status.md)
+
 ## What is different from upstream
 
-- **KosmicKrisp only**: MoltenVK is removed. Requires **macOS 27 or newer** on Apple silicon.
+- **KosmicKrisp only**: MoltenVK is removed. Requires **macOS 26 or newer** on Apple silicon.
 - **Debian guest, Big Picture only**: Debian trixie minimal in a single rootfs + home GPT disk (ext4). No Desktop
   Mode, no Plasma, no A/B slots or initramfs. A `gamescope` DRM session (3.16.22 from trixie-backports contrib) runs
   Steam Big Picture with `--steam` integration; SteamOS boots only after pressing **Start SteamOS** in the launcher's
@@ -41,29 +59,6 @@ Host GPU: KosmicKrisp (Metal 4) only.
   The app downloads them from this fork's GitHub Releases (SHA-256 verified) into
   `~/Library/Application Support/es.fxgam.steamac/guest-assets`. `debian-rootfs.img` is fetched only for
   installation/re-image and discarded after the disk has been created/updated.
-
-## Requirements
-
-- Apple silicon Mac running macOS 27 or later.
-- A Steam account.
-- For building from source: Xcode, Homebrew, Rust, Docker or Apple `container` (guest image build).
-
-## Helper commands (inside the Debian guest)
-
-- `steamac-ge-proton` — download and install the latest GE-Proton into Steam's `compatibilitytools.d`.
-- `/usr/lib/steamac/steam-fex-eac status` / `/usr/lib/steamac/steam-fex-eac` — install the prebuilt patched FEX runtime or inspect its state when **Settings → Advanced
-  → Experimental game support** is enabled. The payload is built by GitHub Actions and shipped in the rootfs; no guest build tools are installed.
-- `steam-title-defaults`, `steam-dxmt-tool`, `steam-compat-default`, `steam-gfx-path`, `steam-profiles-wait` are run
-  automatically before Steam starts.
-
-## Documentation
-
-- [Manual](manual/README.md) ([日本語](manual/ja/README.md))
-- [Building from source](manual/building.md)
-- [Settings](manual/settings.md)
-- [How it works](manual/architecture.md)
-- [Status and limitations](manual/status.md)
-
 
 ## Credits and license
 
