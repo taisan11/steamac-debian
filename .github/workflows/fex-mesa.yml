@@ -27,10 +27,27 @@ jobs:
         with:
           path: work/out/mesa-venus
           key: fex-mesa-${{ hashFiles('guest/mesa/versions.env', 'guest/mesa/patches/*', 'guest/mesa/container/*', 'guest/mesa/build.sh', 'host/virglrenderer/patches/venus-protocol-dgc.diff', '.github/workflows/fex-mesa.yml') }}
+      - name: Install package tools
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq zstd
       - name: Build x86_64/i386 FEX graphics provider
         if: steps.cache.outputs.cache-hit != 'true'
         run: |
-          STEAMAC_TOOLS_IMAGE=docker.io/library/alpine:3.22 bash guest/mesa/build.sh fetch x86
+          STEAMAC_TOOLS_IMAGE=docker.io/library/alpine:3.22 \
+            bash guest/mesa/build.sh fetch provider x86
+      - name: Check provider tree
+        run: |
+          P=work/out/mesa-venus/usr/share/guestos/fex-mesa
+          test -f "$P/graphics_provider.json"
+          test -x "$P/usr/lib/ld-linux-x86-64.so.2"
+          test -x "$P/usr/lib32/ld-linux.so.2"
+          test -f "$P/usr/lib/libvulkan_virtio.so"
+          test -f "$P/usr/lib32/libvulkan_virtio.so"
+          test -f "$P/usr/lib/dri/zink_dri.so"
+          test -f "$P/usr/share/vulkan/icd.d/virtio_icd.x86_64.json"
+          test -f work/out/mesa-venus/usr/lib/steamac/x86_64/fault-report.so
       - uses: actions/upload-artifact@v4
         with:
           name: fex-mesa

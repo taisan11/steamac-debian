@@ -121,6 +121,10 @@ build_gl() {
 install_gl() {
     local src=$1/usr/$2 dst=$3/usr/$2 share=$3/usr/share
     mkdir -p "$dst/dri" "$dst/gbm" "$share/glvnd/egl_vendor.d" "$share/drirc.d"
+    # The provider rootfs already carries stock Mesa files of these names (and symlinked DRI
+    # stubs plus a libgallium of another version): drop them so only this build is installed.
+    rm -f "$dst"/libgallium-*.so "$dst"/libGLX_mesa.so* "$dst"/libEGL_mesa.so* "$dst"/libgbm.so* \
+          "$dst"/gbm/dri_gbm.so "$dst"/dri/*_dri.so
     cp -a "$src"/libgallium-*.so "$src"/libGLX_mesa.so* "$src"/libEGL_mesa.so* "$src"/libgbm.so* "$dst/"
     cp -a "$src"/dri/*_dri.so "$dst/dri/"
     cp -a "$src"/gbm/dri_gbm.so "$dst/gbm/"
