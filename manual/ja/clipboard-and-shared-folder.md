@@ -13,8 +13,9 @@ Settings → General → **Share clipboard with SteamOS** (既定オン、即時
 (`org.nspasteboard.ConcealedType` / `TransientType`) は、**Include concealed (password manager) items**
 がオンの場合を除き Mac に留まります。ランチャーはペーストボードの `changeCount` を、アプリがアクティブで
 VM が動作している間のみ 0.5 秒タイマーで確認し、アクティブ化のたびにも 1 回確認します — バックグラウンド
-時、サスペンド中、スリープ中は決して確認しません。ゲストからの画像は Mac では PNG + TIFF として
-届きます。
+時、サスペンド中、スリープ中は決して確認しません。ランチャー起動時・ゲストエージェント接続時・
+共有をオンにした時点ですでにクリップボードにある内容は自動送信せず、それ以降にコピーした項目だけを
+送ります。ゲストからの画像は Mac では PNG + TIFF として届きます。
 
 転送: virtio-console ポート `fx.clipboard` でフレーム化されたバイナリメッセージ (`HELLO` / `STATE` /
 `SET` (シーケンス番号付き) / `ACK`; `host/launcher/Sources/steamac-vm/Clipboard.swift`、

@@ -11,6 +11,8 @@ enum HostMemory {
         var summary: String
         var swapUsed: UInt64?
         var swapTotal: UInt64?
+        /// Bytes held by the kernel's memory compressor (vm_statistics64.compressor_page_count).
+        var compressedBytes: UInt64?
     }
 
     static func gib(_ bytes: UInt64) -> String {
@@ -44,13 +46,16 @@ enum HostMemory {
         let kr = withUnsafeMutablePointer(to: &vm) {
             $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) { host_statistics64(mach_host_self(), HOST_VM_INFO64, $0, &count) }
         }
+        var compressedBytes: UInt64?
         if kr == KERN_SUCCESS {
             let page = UInt64(vm_kernel_page_size)
+            let compressed = UInt64(vm.compressor_page_count) * page
+            compressedBytes = compressed
             parts.append("free \(gib(UInt64(vm.free_count) * page))")
             parts.append("active \(gib(UInt64(vm.active_count) * page))")
             parts.append("inactive \(gib(UInt64(vm.inactive_count) * page))")
             parts.append("wired \(gib(UInt64(vm.wire_count) * page))")
-            parts.append("compressed \(gib(UInt64(vm.compressor_page_count) * page))")
+            parts.append("compressed \(gib(compressed))")
         }
         var swap = xsw_usage()
         var size = MemoryLayout<xsw_usage>.size
@@ -61,7 +66,8 @@ enum HostMemory {
         parts.append("available \(available.map { "\($0) %" } ?? "?")")
         parts.append("pressure \(pressure)")
         return Snapshot(pressure: pressure, availablePercent: available, summary: parts.joined(separator: ", "),
-                        swapUsed: hasSwap ? swap.xsu_used : nil, swapTotal: hasSwap ? swap.xsu_total : nil)
+                        swapUsed: hasSwap ? swap.xsu_used : nil, swapTotal: hasSwap ? swap.xsu_total : nil,
+                        compressedBytes: compressedBytes)
     }
 
     private static func sysctlInt(_ name: String) -> Int? {

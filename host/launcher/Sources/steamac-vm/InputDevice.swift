@@ -57,8 +57,11 @@ final class InputDevice {
 
     typealias Event = (UInt16, UInt16, Int32)
 
-    /// Pointer motion and individual buttons need no temporary array.
-    func send(_ first: Event, _ second: Event? = nil) {
+    /// Pointer motion and individual buttons need no temporary array. Returns false when the
+    /// batch could not be queued (device inactive or queue full); callers that keep a model of
+    /// the guest cursor must invalidate it in that case.
+    @discardableResult
+    func send(_ first: Event, _ second: Event? = nil) -> Bool {
         enqueue(second == nil ? 1 : 2) {
             push(KrunInputEvent(type_: first.0, code: first.1, value: first.2))
             if let second {
@@ -67,9 +70,10 @@ final class InputDevice {
         }
     }
 
-    func send(_ events: [Event]) {
-        guard !events.isEmpty else { return }
-        enqueue(events.count) {
+    @discardableResult
+    func send(_ events: [Event]) -> Bool {
+        guard !events.isEmpty else { return true }
+        return enqueue(events.count) {
             for (type, code, value) in events {
                 push(KrunInputEvent(type_: type, code: code, value: value))
             }
@@ -77,10 +81,10 @@ final class InputDevice {
     }
 
     /// Reserve the whole batch including SYN_REPORT under the lock, or drop it intact.
-    private func enqueue(_ size: Int, _ appendEvents: () -> Void) {
+    private func enqueue(_ size: Int, _ appendEvents: () -> Void) -> Bool {
         os_unfair_lock_lock(&lock)
         defer { os_unfair_lock_unlock(&lock) }
-        guard active, count + size + 1 <= InputDevice.capacity else { return }
+        guard active, count + size + 1 <= InputDevice.capacity else { return false }
         let wasEmpty = count == 0
         appendEvents()
         push(KrunInputEvent(type_: EV.SYN, code: SYN.REPORT, value: 0))
@@ -88,6 +92,7 @@ final class InputDevice {
             var b: UInt8 = 1
             while Darwin.write(writeFd, &b, 1) < 0 && errno == EINTR {}
         }
+        return true
     }
 
     private func push(_ e: KrunInputEvent) {

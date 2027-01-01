@@ -386,7 +386,8 @@ do {
     }
     // Compact-disk and memory-reclaim replies share fx.progress with BootProgress.
     let diskCompact = DiskCompact(port: progressPort)
-    let memoryReclaim = MemoryReclaim(port: progressPort, automatic: options.memoryReclaim)
+    let memoryReclaim = MemoryReclaim(port: progressPort, automatic: options.memoryReclaim,
+                                      canReclaim: { progress.state.phase == .running })
     var shaderProgress: (String) -> Bool = { _ in false }
     progressPort.start { line in
         if diskCompact.handle(line) { return }

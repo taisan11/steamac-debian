@@ -217,6 +217,8 @@ final class ClipboardPort {
 /// clipboard (text both ways; PNG images, written to the Mac as PNG + TIFF). The pasteboard's
 /// changeCount is checked on a 0.5 s timer only while the app is active, the VM runs and the
 /// guest agent is connected, and once on every activation — nothing polls in the background.
+/// The content already on the pasteboard when the launcher starts, the guest agent connects
+/// or sharing is turned on is never pushed by itself; only a copy made after that is shared.
 /// Items marked concealed or transient (org.nspasteboard.ConcealedType / TransientType: password
 /// managers) stay on the Mac unless "Include concealed (password manager) items" is on.
 /// Echo suppression: the content last sent or taken over (hash) is never sent again, and the
@@ -290,7 +292,12 @@ final class ClipboardSync {
         log("clipboard: sharing \(on ? "on" : "off")")
         if guestConnected {
             sendState()
-            if on { check(force: true) }
+            // Turning sharing on must not push whatever happens to be on the pasteboard:
+            // only copies made from now on are shared.
+            if on {
+                lastChangeCount = pasteboard.changeCount
+                lastHash = nil
+            }
         }
         updateTimer()
     }
@@ -369,10 +376,11 @@ final class ClipboardSync {
             let agent = String(decoding: f.payload.dropFirst(4), as: UTF8.self)
             log("clipboard: guest agent connected (\(agent), protocol \(version)); sharing \(enabled ? "on" : "off")")
             guestConnected = true
-            // A restarted agent has no content: the Mac's current one goes to it.
+            // The current pasteboard is not pushed to a newly connected agent: only items
+            // copied while sharing is active are shared. Forget the old echo hash so a new
+            // copy of the same content after an agent restart is still sent.
             lastHash = nil
             sendState()
-            if enabled { check(force: true) }
             updateTimer()
         case .set:
             guestSet(f)

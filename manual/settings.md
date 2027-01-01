@@ -103,8 +103,10 @@ the guest persists them in `~/.config/steamac/game-profiles.json` and asks for a
   `steam-fex-eac` helper to install the prebuilt patched FEX (install Proton Experimental + Proton EasyAntiCheat
   Runtime first).
 - VM RAM/GPU: KosmicKrisp advertises the GPU budget as the Venus device-local heap; Steam/Proton VRAM reports
-  follow `steamac.gpu_mib=`. Free page reporting returns freed guest pages to macOS; memory-pressure reclaim
-  drops caches while no game runs (`--no-free-page-replace`, `--no-memory-reclaim` disable these).
+  follow `steamac.gpu_mib=`. Free page reporting returns freed guest pages to macOS; cache reclaim
+  drops caches while no game runs and SteamOS is ready (under host memory pressure, after a game quits
+  when the Mac is compressed/low on memory or the cache is large, and periodically while idle when
+  SteamOS holds >= 1 GiB of page cache) (`--no-free-page-replace`, `--no-memory-reclaim` disable these).
 
 ### Helper commands inside the guest
 

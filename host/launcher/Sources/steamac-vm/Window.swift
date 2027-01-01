@@ -200,6 +200,10 @@ final class WindowController: NSObject, NSWindowDelegate {
     private static let relInterval: CFTimeInterval = 0.004
     /// Auto mode: where the guest cursor is (guest pixels); nil = unknown, re-anchor first.
     private var guestCursor: (Int, Int)?
+    /// The host pointer left the picture and guestCursor is the clamped edge position. Kept
+    /// across a long pause outside the picture, unlike an estimate made while moving inside it
+    /// (the guest UI may warp its cursor, so an old interior estimate must be re-anchored).
+    private var guestCursorAtEdge = false
     /// Last position in the game's X window coordinates, including when its X cursor is blank.
     private var gameCursorReport: GuestCursorReport?
     private var lastPointerMotion = Date.distantPast
@@ -958,6 +962,7 @@ final class WindowController: NSObject, NSWindowDelegate {
         guestSurface = s
         log("input: guest pointer surface " + (s.map { "\($0.0)x\($0.1)" } ?? "= display"))
         guestCursor = nil
+        guestCursorAtEdge = false
         gameCursorReport = nil
         refreshHostCursor()   // auto mode: the picture is this surface's rectangle
     }
@@ -1001,6 +1006,7 @@ final class WindowController: NSObject, NSWindowDelegate {
         updateNoPictureGate()
         log("input: guest focus \(f)")
         guestCursor = nil
+        guestCursorAtEdge = false
         gameCursorReport = nil
         // Back in Steam / desktop: give the pointer back.
         if captured && mouseMode == .auto && !clickCaptures { releasePointer() }
@@ -1076,6 +1082,7 @@ extension WindowController {
         NSCursor.unhide()
         lastAbs = (-1, -1)
         guestCursor = nil
+        guestCursorAtEdge = false
         log("input: mouse released")
         updateTitle()
         window.invalidateCursorRects(for: pill)
@@ -1098,6 +1105,7 @@ extension WindowController {
         setHostCursorHidden(false)
         reportCursorPresentation(covered: guestCursorCovered(at: window.mouseLocationOutsideOfEventStream), hidden: false)
         guestCursor = nil
+        guestCursorAtEdge = false
     }
 
     /// gamescope draws the SteamOS cursor into scanout; auto mode hides the Mac cursor to avoid
@@ -1220,14 +1228,16 @@ extension WindowController {
         pointerMap.surfacePoint(view.convert(e.locationInWindow, from: nil))
     }
 
-    private func sendRel(_ dev: InputDevice, _ dx: Int32, _ dy: Int32) {
+    @discardableResult
+    private func sendRel(_ dev: InputDevice, _ dx: Int32, _ dy: Int32) -> Bool {
         if dx != 0 && dy != 0 {
-            dev.send((EV.REL, REL.X, dx), (EV.REL, REL.Y, dy))
+            return dev.send((EV.REL, REL.X, dx), (EV.REL, REL.Y, dy))
         } else if dx != 0 {
-            dev.send((EV.REL, REL.X, dx))
+            return dev.send((EV.REL, REL.X, dx))
         } else if dy != 0 {
-            dev.send((EV.REL, REL.Y, dy))
+            return dev.send((EV.REL, REL.Y, dy))
         }
+        return true
     }
 
     private func moveTablet(_ e: NSEvent) {
@@ -1240,39 +1250,57 @@ extension WindowController {
         inputs.tablet.send((EV.ABS, ABS.X, x), (EV.ABS, ABS.Y, y))
     }
 
-    /// Starting point for the next emulated move, or nil to anchor with a jump. A game's blank
-    /// X cursor may mean mouse-look or a self-drawn cursor. In either case use its actual position
-    /// if known, rather than jumping to a corner or assuming it is under the Mac pointer.
-    func guestCursorStart(current: (Int, Int)?, idle: TimeInterval) -> (Int, Int)? {
-        // In Steam UI / elsewhere outside a game the cursor is only moved by our own events, so
-        // the edge position kept across leaving the picture stays valid even after a long pause.
-        if let current, idle <= Self.reanchorAfterIdle || focusedGame == nil { return current }
-        guard view.cursorTracking, let report = gameCursorReport, report.appid == focusedGame else { return nil }
+    /// Starting point for the next emulated move, or nil to anchor with a jump. A short pause
+    /// keeps the tracked estimate. At the clamped picture edge (`atEdge`) it also stays valid
+    /// across a long pause outside the picture because no host motion reached the guest there.
+    /// Anywhere else inside the picture (including Steam UI) a long pause invalidates the
+    /// estimate: the guest may have warped its cursor, so use a game's reported blank-cursor
+    /// position if available, else re-anchor instead of drifting.
+    func guestCursorStart(current: (Int, Int)?, idle: TimeInterval, atEdge: Bool = false) -> (Int, Int)? {
+        if let current, atEdge || idle <= Self.reanchorAfterIdle { return current }
+        guard focusedGame != nil, view.cursorTracking, let report = gameCursorReport,
+              report.appid == focusedGame else { return nil }
         let (w, h) = pointerMap.surface
         let x = min(max(0, report.x), report.width) * w / report.width
         let y = min(max(0, report.y), report.height) * h / report.height
         return (min(x, w - 1), min(y, h - 1))
     }
 
-    /// Auto mode: steer the guest cursor onto the host pointer with relative motion.
-    private func moveEmulated(_ e: NSEvent) {
+    /// Auto mode: steer the guest cursor onto the host pointer with relative motion. A dropped
+    /// batch invalidates the estimate so the next event re-anchors instead of drifting.
+    /// `forceAnchor` (buttons) re-anchors even before the idle timeout so a click cannot land at
+    /// a stale estimate after the guest moved its own cursor.
+    private func moveEmulated(_ e: NSEvent, forceAnchor: Bool = false) {
         guard let inputs else { return }
         let target = guestPoint(e)
+        let inside = inPicture(e)
         let now = Date()
-        if let start = guestCursorStart(current: guestCursor, idle: now.timeIntervalSince(lastPointerMotion)) {
+        if !forceAnchor,
+           let start = guestCursorStart(current: guestCursor, idle: now.timeIntervalSince(lastPointerMotion),
+                                        atEdge: guestCursorAtEdge) {
             guestCursor = start
         } else {
             let (sw, sh) = pointerMap.surface
             let far = -Int32(4 * (max(sw, scanoutSize.0) + max(sh, scanoutSize.1)))
-            inputs.mouse.send((EV.REL, REL.X, far), (EV.REL, REL.Y, far))
+            guard inputs.mouse.send((EV.REL, REL.X, far), (EV.REL, REL.Y, far)) else {
+                guestCursor = nil
+                guestCursorAtEdge = false
+                return
+            }
             guestCursor = (0, 0)
         }
         lastPointerMotion = now
         let (cx, cy) = guestCursor!
         let dx = Int32(target.0 - cx), dy = Int32(target.1 - cy)
-        guard dx != 0 || dy != 0 else { return }
-        sendRel(inputs.mouse, dx, dy)
+        if dx != 0 || dy != 0 {
+            guard sendRel(inputs.mouse, dx, dy) else {
+                guestCursor = nil
+                guestCursorAtEdge = false
+                return
+            }
+        }
         guestCursor = target
+        guestCursorAtEdge = !inside
     }
 
     /// Captured: raw relative motion, one count per host point (also with Retina resolution: games
@@ -1360,7 +1388,7 @@ extension WindowController {
             return
         }
         if down {
-            if !usesTablet { moveEmulated(e) }
+            if !usesTablet { moveEmulated(e, forceAnchor: true) }
             if mouseButtons.insert(b).inserted { inputs.mouse.send((EV.KEY, b, 1)) }
         } else if mouseButtons.remove(b) != nil {
             inputs.mouse.send((EV.KEY, b, 0))

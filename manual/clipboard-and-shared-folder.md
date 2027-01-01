@@ -13,7 +13,9 @@ are skipped with a log line). Items that password managers mark as concealed or 
 (`org.nspasteboard.ConcealedType` / `TransientType`) stay on the Mac unless **Include concealed
 (password manager) items** is on. The launcher checks the pasteboard's `changeCount` on a 0.5 s
 timer only while the app is active and the VM runs, and once on every activation — never in the
-background, while suspended or asleep; images from the guest land on the Mac as PNG + TIFF.
+background, while suspended or asleep. The clipboard content already present when the launcher
+starts, when the guest agent connects, or when sharing is switched on is not pushed by itself:
+only items copied after that are sent. Images from the guest land on the Mac as PNG + TIFF.
 
 Transport: the virtio-console port `fx.clipboard`, framed binary messages (`HELLO` / `STATE` /
 `SET` with sequence numbers / `ACK`; `host/launcher/Sources/steamac-vm/Clipboard.swift`,

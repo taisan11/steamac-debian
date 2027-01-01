@@ -122,7 +122,8 @@ struct Options {
     /// Pages the guest reports free (virtio-balloon free page reporting) are replaced with fresh
     /// memory, which gives them back to macOS (VM.swift). --no-free-page-replace madvise()s them.
     var freePageReplace = true
-    /// SteamOS drops its page cache under host memory pressure with no game running (MemoryReclaim).
+    /// SteamOS drops its page cache with no game running when macOS is short of memory or its own
+    /// page cache grows large (including while idle); MemoryReclaim.
     var memoryReclaim = true
     var sshPort = 2222
     /// Steam client of this boot (kernel cmdline `steamac.steam_client=`).
@@ -311,9 +312,11 @@ struct Options {
       --no-experimental-game-support disable it for this boot even if enabled in Settings
       --no-free-page-replace  keep the RAM that SteamOS frees charged to this Mac (libkrun's default
                            madvise()); by default it is replaced with fresh memory and given back
-      --no-memory-reclaim  SteamOS keeps its page cache; by default, while macOS is under memory pressure
-                           and no game runs (also 15 s after the last game quits), it drops it and
-                           compacts memory, so free page reporting gives that RAM back to the Mac
+      --no-memory-reclaim  SteamOS keeps its page cache; by default, while no game runs (under host
+                           memory pressure, periodically when SteamOS has >= 1 GiB of page cache
+                           after Steam is ready, and 15 s after the last game quits when the Mac is
+                           compressed/low on memory or SteamOS keeps a large cache) it drops the
+                           cache and compacts memory, so free page reporting gives that RAM back
 
     Creating a steamac-debian disk (the same code as Settings > Advanced "Create New Disk…"):
       --create-disk PATH   write a sparse GPT disk to PATH (never overwritten): p1 "rootfs" gets the

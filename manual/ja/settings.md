@@ -114,7 +114,9 @@ Steam アプリ ID ごとに保存されます:
   (先に Proton Experimental と Proton EasyAntiCheat Runtime をインストールしてください)。
 - VM RAM/GPU: KosmicKrisp は GPU 予算を Venus の device-local ヒープとして通知し、Steam/Proton の VRAM
   報告は `steamac.gpu_mib=` に従います。Free page reporting は解放されたゲストページを macOS に返し、
-  メモリプレッシャー時の回収はゲームが動いていない間にキャッシュを落とします
+  キャッシュ回収はゲームが動いておらず SteamOS の準備ができている間にキャッシュを落とします
+  (メモリプレッシャー時、ゲーム終了後に Mac の圧縮メモリが多い/空きが少ない/ページキャッシュが
+  1GiB 以上の場合、およびアイドル中も 1GiB 以上のページキャッシュを定期確認)
   (`--no-free-page-replace`、`--no-memory-reclaim` で無効化)。
 
 ### ゲスト内のヘルパーコマンド

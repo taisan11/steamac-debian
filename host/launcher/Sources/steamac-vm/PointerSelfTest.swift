@@ -154,8 +154,8 @@ enum PointerSelfTest {
             game.frame = wc.view.bounds
             wc.view.metalLayer.addSublayer(game)
             progress.guestLine("focus game 4242")
-            func start(_ current: (Int, Int)? = nil, idle: TimeInterval = 0) -> (Int, Int)? {
-                wc.guestCursorStart(current: current, idle: idle)
+            func start(_ current: (Int, Int)? = nil, idle: TimeInterval = 0, atEdge: Bool = false) -> (Int, Int)? {
+                wc.guestCursorStart(current: current, idle: idle, atEdge: atEdge)
             }
             progress.guestLine("cursor 0")
             check("tracking acknowledgement without a position: anchoring jump", start() == nil)
@@ -181,8 +181,10 @@ enum PointerSelfTest {
             progress.guestLine("cursor-report 4242 250 160 1000 600")
             progress.guestLine("focus steam 1280x720")
             progress.guestLine("focus steam")
-            expect("Steam UI keeps its edge position after leaving the picture for long",
-                   start((10, 10), idle: 5) ?? (-1, -1), (10, 10))
+            check("Steam UI long idle inside the picture re-anchors", start((10, 10), idle: 5) == nil)
+            expect("Steam UI short pause keeps the estimate", start((10, 10), idle: 0.2) ?? (-1, -1), (10, 10))
+            expect("Steam UI keeps its clamped edge position after leaving the picture for long",
+                   start((10, 10), idle: 5, atEdge: true) ?? (-1, -1), (10, 10))
             progress.guestLine("focus game 4242 1280x720")
             check("returning to the same game needs a new report", start() == nil)
             wc.window.close()
