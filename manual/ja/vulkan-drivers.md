@@ -31,8 +31,9 @@ Mesa/KosmicKrisp のバージョンを切り替えると Venus パイプライ�
   両ペイロードからビルドされます (`guest/layer` が `/usr/lib/steamac/dxmt/` にインストールします)。
 - Steam 起動前に、`steam-dxmt-tool` がインストール済みの Proton 上に薄い互換ツールを作成します:
   ARM64EC ペイロードを使う **Proton 11.0 (ARM64)** からの **SteamMac DXMT (ARM64EC)**、および
-  x86-64 ペイロードを使う **Proton 10.0** からの **SteamMac DXMT (x86-64)**。ツールはインストール済み
-  Proton へのシンボリックリンクを使うため、Proton の更新は自動的に反映されます。
+  x86-64 ペイロードを使う **Proton 10.0** (未インストールなら x86-64 **Proton Experimental**)
+  からの **SteamMac DXMT (x86-64)**。ツールはインストール済み Proton へのシンボリックリンクを使うため、
+  Proton の更新は自動的に反映されます。
 - `steam-compat-default` は DXMT が許可されている場合、対象の Windows ゲームを対応する DXMT ツール
   (ARM64EC が利用可能ならそれ、なければ x86-64) に割り当てます。対象はインストール済みの Windows ゲーム
   (`libraryfolders.vdf`/`appcache`) で、ユーザーが Steam の互換ツールを選択したタイトルは除外されます。

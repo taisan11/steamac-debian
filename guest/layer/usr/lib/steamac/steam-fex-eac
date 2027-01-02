@@ -275,7 +275,7 @@ def configure_vrchat():
     current = (values.get(tuple(part.lower() for part in (*key, "name"))) or [""])[0]
     written = ours.exists() or (not handed_off.exists() and Path(str(config) + ".steamac-fex-backup").exists())
     compat = runpy.run_path(str(Path(__file__).with_name("steam-compat-default")))
-    # VRChat's EAC module is x86-64 Linux; only the x86-64 DXMT tool over Proton 10.0 can carry it.
+    # VRChat's EAC module is x86-64 Linux; only the x86-64 DXMT tool (Proton 10.0 or x86-64 Proton Experimental) can carry it.
     dxmt_ready = compat["dxmt_tool"](STEAM, ("x86_64",)) is not None
     vrchat_dxmt = ("438100" not in compat["profile_not_dxmt"]()
                    and "438100" not in compat["vulkan_only"]())

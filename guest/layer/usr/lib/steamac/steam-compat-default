@@ -2,7 +2,7 @@
 """steamac-debian: select a DXMT tool for every installed Windows game (DXMT is the default).
 
 Prefer the thin ARM64EC tool built by steam-dxmt-tool over Proton 11.0 (ARM64), then its thin
-x86-64 tool over Proton 10.0 (x86-64 under FEX). Neither changes a stock Proton, so a game the
+x86-64 tool over Proton 10.0 or x86-64 Proton Experimental (x86-64 under FEX). Neither changes a stock Proton, so a game the
 user sets to any stock Proton keeps DXVK. Without either tool and without Proton 10.0, games go
 to Proton 10.0 (proton_10, appid 3658110) itself so that Steam downloads it: that run has DXVK,
 and the next Steam start builds the x86-64 tool and moves the games to it. With Proton 10.0 in

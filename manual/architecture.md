@@ -104,7 +104,7 @@ the guest's `/usr/lib/steamac/steam-keyboard` applies it to gamescope's Xwayland
 - **KosmicKrisp only**: MoltenVK and `--vulkan-driver moltenvk` are removed. All Vulkan work goes
   through Venus → virglrenderer → KosmicKrisp → Metal.
 - **DXMT by default**: `Allow DXMT` is on by default. `steam-dxmt-tool` builds thin compatibility
-  tools over installed Protons (ARM64EC over Proton 11 ARM64, x86-64 over Proton 10.0);
+  tools over installed Protons (ARM64EC over Proton 11 ARM64, x86-64 over Proton 10.0 or x86-64 Proton Experimental);
   `steam-compat-default` assigns DXMT games to the matching tool. `steam-gfx-path` restores
   Proton files in older swapped layers. D3D12 and native Vulkan remain on Venus; DXMT handles
   D3D11/D3D10. DXMT's in-process executor is not a VM security boundary.

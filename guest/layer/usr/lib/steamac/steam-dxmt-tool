@@ -6,8 +6,12 @@ plus DXMT's own files; the stock Proton is never written, so a game on it keeps 
 
 - arm64ec: SteamMac DXMT (ARM64EC) over Proton 11.0 (ARM64): upstream DXMT's ARM64X DLLs and an
   AArch64 winemetal.so, so Wine and DXMT stay native and FEX translates only the game.
-- x86_64: SteamMac DXMT (x86-64) over Proton 10.0: DXMT's x86-64 DLLs and winemetal.so, all
-  under FEX; steam-compat-default's fallback when the ARM64EC tool is not available.
+- x86_64: SteamMac DXMT (x86-64) over Proton 10.0, or over x86-64 Proton Experimental when
+  Proton 10.0 is not installed: DXMT's x86-64 DLLs and winemetal.so, all under FEX;
+  steam-compat-default's fallback when the ARM64EC tool is not available.
+  Both stock Protons put their own files/lib/wine on WINEDLLPATH, so winemetal goes into the
+  tool's own files/lib/wine/{x86_64-windows,x86_64-unix} (Proton 10.0 replaces WINEDLLPATH;
+  Proton Experimental appends the environment's, which is empty for this variant).
 
 - proton takes its directory from argv[0] without resolving symlinks and copies its DXVK set from
   <directory>/files/lib/wine/dxvk/<arch>-windows into the prefix on every launch: DXMT's
@@ -83,7 +87,7 @@ class Variant:
     name: str           # Steam's compatibility tool name
     directory: str      # under compatibilitytools.d
     display: str
-    source: str         # the stock Proton, under steamapps/common
+    sources: tuple      # stock Protons under steamapps/common, in preference order
     arch: str           # <arch>-windows / <arch>-unix in the payload and in Wine's tree
     pe_machines: tuple  # accepted PE machine types of the payload's DLLs
     pe_kind: str
@@ -91,6 +95,11 @@ class Variant:
     required: tuple     # stock files the tool needs
     winemetal: str      # tool directory holding <arch>-windows/winemetal.dll and <arch>-unix/winemetal.so
     dllpath: bool       # `run` puts `winemetal` on WINEDLLPATH (Proton 11.0 keeps the environment's)
+
+    @property
+    def source(self):
+        """The preferred stock Proton (first installed candidate)."""
+        return self.sources[0]
 
     @property
     def real(self):
@@ -112,14 +121,14 @@ class Variant:
 VARIANTS = {
     "arm64ec": Variant(
         name="steamac_dxmt_arm64ec", directory="steamac-dxmt-arm64ec", display="SteamMac DXMT (ARM64EC)",
-        source="Proton 11.0 (ARM64)", arch="aarch64", pe_machines=(0xaa64, 0xa641), pe_kind="ARM64X/ARM64EC",
+        sources=("Proton 11.0 (ARM64)",), arch="aarch64", pe_machines=(0xaa64, 0xa641), pe_kind="ARM64X/ARM64EC",
         elf_machine=183,
         required=("proton", "version", "toolmanifest.vdf", "files/bin-arm64/wine",
                   "files/lib/wine/aarch64-unix/ntdll.so", "files/lib/wine/dxvk/aarch64-windows/d3d11.dll"),
         winemetal="dxmt", dllpath=True),
     "x86_64": Variant(
         name="steamac_dxmt_x86_64", directory="steamac-dxmt-x86-64", display="SteamMac DXMT (x86-64)",
-        source="Proton 10.0", arch="x86_64", pe_machines=(0x8664,), pe_kind="x86-64", elf_machine=62,
+        sources=("Proton 10.0", "Proton - Experimental"), arch="x86_64", pe_machines=(0x8664,), pe_kind="x86-64", elf_machine=62,
         required=("proton", "version", "toolmanifest.vdf",
                   "files/lib/wine/x86_64-unix/ntdll.so", "files/lib/wine/dxvk/x86_64-windows/d3d11.dll"),
         winemetal="files/lib/wine", dllpath=False),
@@ -336,9 +345,50 @@ def install(variant, source, payload, destination):
             shutil.rmtree(stage)
 
 
-def paths(variant):
-    steam = Path(os.environ.get("STEAMAC_STEAM_ROOT", str(Path.home() / ".local/share/Steam")))
-    return steam / "steamapps/common" / variant.source, steam / "compatibilitytools.d" / variant.directory
+def default_steam_root():
+    return Path(os.environ.get("STEAMAC_STEAM_ROOT", str(Path.home() / ".local/share/Steam")))
+
+
+def source_candidates(variant, steam=None):
+    steam = steam or default_steam_root()
+    return [(name, steam / "steamapps/common" / name) for name in variant.sources]
+
+
+def paths(variant, source_name=None):
+    steam = default_steam_root()
+    return (steam / "steamapps/common" / (source_name or variant.source),
+            steam / "compatibilitytools.d" / variant.directory)
+
+
+def install_variant(variant, steam, payload):
+    """Build from the first usable stock Proton; remove the managed tool if none is usable."""
+    destination = steam / "compatibilitytools.d" / variant.directory
+    errors = []
+    usable = []
+    for name, source in source_candidates(variant, steam):
+        if not source.is_dir():
+            continue
+        try:
+            source_receipt(variant, source.resolve())
+        except (OSError, ValueError) as error:
+            errors.append(name + ": " + str(error))
+            continue
+        usable.append((name, source))
+    if not usable:
+        remove_managed(destination)
+        detail = "; ".join(errors) if errors else "no supported Proton installed (" + ", ".join(variant.sources) + ")"
+        print("steam-dxmt-tool: " + variant.display + ": " + detail, file=sys.stderr)
+        return False
+    for name, source in usable:
+        try:
+            if install(variant, source, payload, destination):
+                print("steam-dxmt-tool: " + variant.display + " ready (" + name + ")", file=sys.stderr)
+            return True
+        except (OSError, ValueError) as error:
+            # A tool in use (or another build failure) leaves the previous managed tool intact.
+            errors.append(name + ": " + str(error))
+    print("steam-dxmt-tool: " + variant.display + ": " + "; ".join(errors), file=sys.stderr)
+    return False
 
 
 def main():
@@ -347,20 +397,18 @@ def main():
         if len(sys.argv) != 3 or sys.argv[2] not in VARIANTS:
             raise ValueError("usage: steam-dxmt-tool [--check " + "|".join(VARIANTS) + "]")
         variant = VARIANTS[sys.argv[2]]
-        source, destination = paths(variant)
-        sys.exit(0 if available(variant, source, payload, destination) else 1)
+        _, destination = paths(variant)
+        ok = any(available(variant, source, payload, destination)
+                 for _, source in source_candidates(variant))
+        sys.exit(0 if ok else 1)
     if len(sys.argv) != 1:
         raise ValueError("usage: steam-dxmt-tool [--check " + "|".join(VARIANTS) + "]")
+    steam = default_steam_root()
     failed = False
     for variant in VARIANTS.values():
         if not (payload / (variant.arch + "-unix/winemetal.so")).is_file():
             continue
-        source, destination = paths(variant)
-        try:
-            if install(variant, source, payload, destination):
-                print("steam-dxmt-tool: " + variant.display + " ready", file=sys.stderr)
-        except (OSError, ValueError) as error:
-            print("steam-dxmt-tool: " + variant.display + ": " + str(error), file=sys.stderr)
+        if not install_variant(variant, steam, payload):
             failed = True
     sys.exit(1 if failed else 0)
 

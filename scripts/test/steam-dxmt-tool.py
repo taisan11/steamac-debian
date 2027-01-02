@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Thin DXMT tools (ARM64EC over Proton 11.0 ARM64, x86-64 over Proton 10.0): stock isolation, the run entry
-point, architecture checks, upgrades and rollback."""
+"""Thin DXMT tools (ARM64EC over Proton 11.0 ARM64, x86-64 over Proton 10.0 or x86-64 Proton Experimental):
+stock isolation, the run entry point, architecture checks, upgrades and rollback."""
 import importlib.machinery
 import importlib.util
 import json
@@ -56,9 +56,9 @@ def payload_pe(variant):
     return pe(variant.pe_machines[0])
 
 
-def make_fixture(steam, payload, variant):
+def make_fixture(steam, payload, variant, source_name=None):
     """A stock Proton for the variant under steam, and the variant's DXMT files in payload."""
-    source = steam / "steamapps/common" / variant.source
+    source = steam / "steamapps/common" / (source_name or variant.source)
     arch = variant.arch
     for name in variant.required[3:] + ("version", "files/lib/wine/" + arch + "-windows/kernel32.dll",
                                         "files/share/fonts/arial.ttf", "dist.lock", "user_settings.py"):
@@ -353,6 +353,73 @@ class X86_64ToolTests(ToolTests, unittest.TestCase):
 
 
 class MainTests(unittest.TestCase):
+    def test_x86_64_falls_back_to_x86_64_proton_experimental(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            steam, payload = root / "Steam", root / "payload"
+            env = dict(os.environ, STEAMAC_STEAM_ROOT=str(steam), STEAMAC_DXMT_DIR=str(payload))
+            def run():
+                return subprocess.run([sys.executable, str(SCRIPT)], env=env, capture_output=True, text=True)
+            def check(name="x86_64"):
+                return subprocess.run([sys.executable, str(SCRIPT), "--check", name], env=env).returncode
+
+            experimental = make_fixture(steam, payload, VARIANTS["x86_64"], "Proton - Experimental")
+            result = run()
+            self.assertEqual(result.returncode, 0, result.stderr)
+            dest = steam / "compatibilitytools.d" / VARIANTS["x86_64"].directory
+            self.assertEqual(check(), 0)
+            receipt = json.loads((dest / tool_builder.RECEIPT).read_text())
+            self.assertEqual(receipt["source"], str(experimental.resolve()))
+            stamp = (dest / tool_builder.RECEIPT).stat().st_mtime_ns
+            # A second run is a no-op while the Experimental source matches.
+            result = run()
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual((dest / tool_builder.RECEIPT).stat().st_mtime_ns, stamp)
+
+            # Proton 10.0 appears: it is the preferred source and the tool follows it.
+            proton10 = make_fixture(steam, payload, VARIANTS["x86_64"])
+            result = run()
+            self.assertEqual(result.returncode, 0, result.stderr)
+            receipt = json.loads((dest / tool_builder.RECEIPT).read_text())
+            self.assertEqual(receipt["source"], str(proton10.resolve()))
+            self.assertEqual(check(), 0)
+
+    def test_incomplete_proton_10_falls_back_to_valid_experimental(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            steam, payload = root / "Steam", root / "payload"
+            env = dict(os.environ, STEAMAC_STEAM_ROOT=str(steam), STEAMAC_DXMT_DIR=str(payload))
+            # Proton 10.0 directory exists but lacks its x86_64-unix ntdll.so (partial install).
+            proton10 = steam / "steamapps/common/Proton 10.0"
+            proton10.mkdir(parents=True)
+            (proton10 / "version").write_text("partial")
+            experimental = make_fixture(steam, payload, VARIANTS["x86_64"], "Proton - Experimental")
+            result = subprocess.run([sys.executable, str(SCRIPT)], env=env, capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            dest = steam / "compatibilitytools.d" / VARIANTS["x86_64"].directory
+            check = subprocess.run([sys.executable, str(SCRIPT), "--check", "x86_64"], env=env)
+            self.assertEqual(check.returncode, 0)
+            receipt = json.loads((dest / tool_builder.RECEIPT).read_text())
+            self.assertEqual(receipt["source"], str(experimental.resolve()))
+
+    def test_incomplete_experimental_fallback_is_rejected_and_removed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            steam, payload = root / "Steam", root / "payload"
+            env = dict(os.environ, STEAMAC_STEAM_ROOT=str(steam), STEAMAC_DXMT_DIR=str(payload))
+            experimental = make_fixture(steam, payload, VARIANTS["x86_64"], "Proton - Experimental")
+            result = subprocess.run([sys.executable, str(SCRIPT)], env=env, capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            dest = steam / "compatibilitytools.d" / VARIANTS["x86_64"].directory
+            self.assertTrue(dest.exists())
+            # An ARM64 Proton Experimental has no x86_64-unix ntdll.so: the tool must not survive.
+            (experimental / VARIANTS["x86_64"].required[3]).unlink()
+            result = subprocess.run([sys.executable, str(SCRIPT)], env=env, capture_output=True, text=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertFalse(dest.exists())
+            self.assertNotEqual(subprocess.run([sys.executable, str(SCRIPT), "--check", "x86_64"],
+                                               env=env).returncode, 0)
+
     def test_builds_each_tool_whose_payload_the_layer_carries(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp).resolve()

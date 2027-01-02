@@ -103,7 +103,7 @@ Mac のタイムゾーンと 12/24 時間形式は常に `steamac.tz=` と `stea
 - **KosmicKrisp のみ**: MoltenVK と `--vulkan-driver moltenvk` は削除されました。すべての Vulkan 処理は
   Venus → virglrenderer → KosmicKrisp → Metal を通ります。
 - **DXMT が既定**: `Allow DXMT` は既定でオンです。`steam-dxmt-tool` はインストール済みの Proton 上に
-  薄い互換ツールをビルドします (ARM64EC は Proton 11 ARM64 上、x86-64 は Proton 10.0 上)。
+  薄い互換ツールをビルドします (ARM64EC は Proton 11 ARM64 上、x86-64 は Proton 10.0 または x86-64 Proton Experimental 上)。
   `steam-compat-default` が DXMT ゲームを対応するツールに割り当てます。`steam-gfx-path` は古いレイヤーで
   入れ替えられた Proton ファイルを復元します。D3D12 とネイティブ Vulkan は Venus のままで、DXMT が
   D3D11/D3D10 を扱います。DXMT のプロセス内エグゼキューターは VM のセキュリティ境界ではありません。

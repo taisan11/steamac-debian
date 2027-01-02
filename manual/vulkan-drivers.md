@@ -31,8 +31,9 @@ rebuilt on the first start after an update.
   both x86-64 and ARM64EC payloads (`guest/layer` installs them under `/usr/lib/steamac/dxmt/`).
 - Before Steam starts, `steam-dxmt-tool` creates thin compatibility tools over installed Protons:
   **SteamMac DXMT (ARM64EC)** from **Proton 11.0 (ARM64)** with the ARM64EC payload, and
-  **SteamMac DXMT (x86-64)** from **Proton 10.0** with the x86-64 payload. Tools use symlinks into
-  the installed Proton, so Proton updates apply automatically.
+  **SteamMac DXMT (x86-64)** from **Proton 10.0**, or from **x86-64 Proton Experimental** when
+  Proton 10.0 is not installed, with the x86-64 payload. Tools use symlinks into the installed
+  Proton, so Proton updates apply automatically.
 - `steam-compat-default` maps eligible Windows games to the matching DXMT tool (ARM64EC when
   available, else x86-64) when DXMT is allowed. Eligible titles are installed Windows games
   (`libraryfolders.vdf`/`appcache`), excluding titles with a user-chosen Steam compatibility tool.
