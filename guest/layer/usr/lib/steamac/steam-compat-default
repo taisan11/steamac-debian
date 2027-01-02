@@ -420,6 +420,20 @@ def main(mode):
                 wanted[appid] = tool
         if x86_only:
             log("x86-64 anti-cheat/compat tool: " + " ".join(sorted(x86_only)))
+        # Dual-platform games whose Linux build failed Valve's test already fall back to Proton.
+        # An explicit DXMT profile choice moves an installed one to DXMT only with a ready thin
+        # tool: stock Proton 10.0 is only the bootstrap for downloading the x86-64 tool's source.
+        explicit_dxmt = {appid for appid, profile in profiles.items()
+                         if isinstance(profile, dict) and profile.get("gfx") == "dxmt"}
+        promoted = installed_apps(steam) & chosen.keys() & explicit_dxmt
+        if promoted and tool != BOOTSTRAP:
+            info = steam / "appcache/appinfo.vdf"
+            promoted_infos = read_appinfo(info, promoted) if info.exists() else {}
+            promoted_x86 = x86_only_games(steam, promoted, profiles, promoted_infos)
+            for appid in sorted(promoted):
+                selected = x86_tool if appid in promoted_x86 else tool
+                if selected and selected != BOOTSTRAP:
+                    wanted[appid] = selected
 
     retained = owned.keys() & wanted.keys()
     removed = sorted(owned.keys() - wanted.keys())

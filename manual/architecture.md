@@ -111,8 +111,8 @@ the guest's `/usr/lib/steamac/steam-keyboard` applies it to gamescope's Xwayland
 - **Per-game GPU identity**: a profile can set `STEAMAC_GPU_VENDOR=amd|nvidia`;
   `steam-title-defaults` maps it to `DXVK_CONFIG`/`DXMT_CONFIG` `dxgi.customVendorId` /
   `customDeviceId` / `customDeviceDesc`. Mesa patch
-  `0011-venus-per-game-gpu-identity.patch` makes the Venus physical device report the selected
-  PCI identity to the game. Patch `0012-venus-DOOM-Eternal-optional-device-features.patch` and
+  `0013-venus-per-game-gpu-identity.patch` makes the Venus physical device report the selected
+  PCI identity to the game. Patch `0011-venus-create-devices-without-missing-raster-features.patch` and
   `/usr/lib/steamac/doom-eternal` handle DOOM Eternal's launcher/feature requests.
 - **Title defaults**: `steam-title-defaults` maintains built-in launch-option entries (Dragon's
   Dogma 2, PRAGMATA, DOOM Eternal) and profile-provided environment words, preserving user edits

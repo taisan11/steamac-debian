@@ -110,8 +110,8 @@ Mac のタイムゾーンと 12/24 時間形式は常に `steamac.tz=` と `stea
 - **ゲーム別 GPU identity**: プロファイルで `STEAMAC_GPU_VENDOR=amd|nvidia` を設定でき、
   `steam-title-defaults` がそれを `DXVK_CONFIG`/`DXMT_CONFIG` の `dxgi.customVendorId` /
   `customDeviceId` / `customDeviceDesc` に変換します。Mesa パッチ
-  `0011-venus-per-game-gpu-identity.patch` は Venus の物理デバイスが選択された PCI identity をゲームに
-  報告するようにします。パッチ `0012-venus-DOOM-Eternal-optional-device-features.patch` と
+  `0013-venus-per-game-gpu-identity.patch` は Venus の物理デバイスが選択された PCI identity をゲームに
+  報告するようにします。パッチ `0011-venus-create-devices-without-missing-raster-features.patch` と
   `/usr/lib/steamac/doom-eternal` が DOOM Eternal のランチャー/機能要求を処理します。
 - **Title defaults**: `steam-title-defaults` は組み込みの起動オプション項目 (Dragon's Dogma 2、PRAGMATA、
   DOOM Eternal) とプロファイル指定の環境変数語を管理し、Steam 内でのユーザー編集を保持しつつ、ドライバーが

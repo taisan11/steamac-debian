@@ -20,8 +20,8 @@
 #   0010 Venus: VK_EXT_device_generated_commands (D3D12 ExecuteIndirect that changes root constants).
 #        The protocol for it is generated from host/virglrenderer/patches/venus-protocol-dgc.diff,
 #        the same file the host side is built with.
-#   0011 Venus: expose a per-process GPU identity for game compatibility (steamac.gpu_vendor).
-#   0012 Venus: normalize DOOM Eternal's optional feature requests.
+#   0011 Venus: create devices without depthBounds/wideLines the device lacks (DOOM Eternal; #172).
+#   0013 Venus: expose a per-process GPU identity for game compatibility (steamac.gpu_vendor).
 #   aarch64 (native: Steam, Proton ARM64EC/WoW64 unix side, gamescope, zink)
 #   x86_64 + i386 (FEX-emulated x86 apps; installed into the fex-mesa pressure-vessel provider),
 #   plus the x86_64 fault reporter for emulated games (/usr/lib/steamac/x86_64/fault-report.so)

@@ -61,15 +61,14 @@ the profile's launch environment. Before Steam starts, `steam-title-defaults` co
 - `amd`: `dxgi.customVendorId=1002;dxgi.customDeviceId=73bf;dxgi.customDeviceDesc="AMD Radeon RX 6800 XT"`
 - `nvidia`: `dxgi.customVendorId=10de;dxgi.customDeviceId=2484;dxgi.customDeviceDesc="NVIDIA GeForce RTX 3070"`
 
-The Venus guest driver patch `guest/mesa/patches/0011-venus-per-game-gpu-identity.patch` also makes
+The Venus guest driver patch `guest/mesa/patches/0013-venus-per-game-gpu-identity.patch` also makes
 the Vulkan physical device report that PCI vendor/device/name when the process has
 `STEAMAC_GPU_VENDOR` set (the underlying device UUID is preserved for adapter matching). Rebuild
 the Debian Mesa (`scripts/debian/build-mesa.sh`) after changing Mesa patches.
 
 ## DOOM Eternal and title defaults
 
-- Patch `guest/mesa/patches/0012-venus-DOOM-Eternal-optional-device-features.patch` normalizes
-  DOOM Eternal's optional device feature requests on Venus.
+- Patch `guest/mesa/patches/0011-venus-create-devices-without-missing-raster-features.patch` creates a device without `depthBounds`/`wideLines` when an application enables those unsupported features without checking (DOOM Eternal and others).
 - `/usr/lib/steamac/doom-eternal` launches `DOOMEternalx64vk.exe` directly instead of the optional
   idTech launcher, defaults `STEAMAC_GPU_VENDOR=amd`, and sets `VN_PERF=no_async_set_alloc` so the
   host handles the frame pool's sampler allocation. `steam-title-defaults` installs the wrapper

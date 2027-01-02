@@ -62,15 +62,14 @@ Settings → Games (ゲーム別プロファイル) → **GPU identity** は `ST
 - `amd`: `dxgi.customVendorId=1002;dxgi.customDeviceId=73bf;dxgi.customDeviceDesc="AMD Radeon RX 6800 XT"`
 - `nvidia`: `dxgi.customVendorId=10de;dxgi.customDeviceId=2484;dxgi.customDeviceDesc="NVIDIA GeForce RTX 3070"`
 
-Venus ゲストドライバーのパッチ `guest/mesa/patches/0011-venus-per-game-gpu-identity.patch` はさらに、
+Venus ゲストドライバーのパッチ `guest/mesa/patches/0013-venus-per-game-gpu-identity.patch` はさらに、
 プロセスに `STEAMAC_GPU_VENDOR` が設定されているとき、Vulkan 物理デバイスがその PCI vendor/device/name を
 報告するようにします (アダプター照合用に基盤デバイスの UUID は保持されます)。Mesa パッチを変更した後は
 Debian Mesa を再ビルドしてください (`scripts/debian/build-mesa.sh`)。
 
 ## DOOM Eternal と title defaults
 
-- パッチ `guest/mesa/patches/0012-venus-DOOM-Eternal-optional-device-features.patch` は DOOM Eternal の
-  任意デバイス機能要求を Venus 上で正規化します。
+- パッチ `guest/mesa/patches/0011-venus-create-devices-without-missing-raster-features.patch` は、アプリが未対応の `depthBounds`/`wideLines` を有効にしてデバイスを作ろうとした場合に、その2機能だけを外して作成します (DOOM Eternal など)。
 - `/usr/lib/steamac/doom-eternal` は任意の idTech ランチャーではなく `DOOMEternalx64vk.exe` を直接起動し、
   `STEAMAC_GPU_VENDOR=amd` を既定にし、`VN_PERF=no_async_set_alloc` を設定してホストがフレームプールの
   サンプラー割り当てを扱えるようにします。`steam-title-defaults` はユーザー編集を保持しつつ、このラッパーを
